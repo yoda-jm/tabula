@@ -417,7 +417,7 @@ card captured without writing (the monitor). See
 | Method | Path | Body | Answer |
 |---|---|---|---|
 | GET | `/api/cue` | | `CueView` |
-| POST | `/api/cue/monitor` | `{"on": bool}` | `CueView`: captures the card without writing, or stops it; 409 while recording (CUE listens to the recording), testing the input, or finishing the last recording. A recording starting stops it and it starts again once the recording is over |
+| POST | `/api/cue/monitor` | `{"on": bool}` | `CueView`: captures the card without writing, or stops it; while recording, whether it does once the recording is over (CUE listens to the recording meanwhile); 409 while testing the input or finishing the last recording. A recording starting stops it and it starts again once the recording is over |
 | PUT | `/api/cue/laptop` | `{"channels": [3]}` or `[23, 24]`; `[]` stops | `CueView`: plays on the output of the machine running tabula (stereo s32le to the player of the local replay), following whichever capture runs; 400 for more than two channels or one the card does not send |
 | GET | `/api/cue/stream?ch=3` or `?ch=23,24` | | the channels as they are captured: raw signed 16-bit little-endian PCM, interleaved, chunked, until the capture ends (ask again); headers `X-Cue-Rate`, `X-Cue-Channels`. 409 when the card is not captured, 400 for a bad channel. A listener that does not keep up loses blocks (about 0.3 s queued at most) |
 

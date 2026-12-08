@@ -167,8 +167,13 @@ func TestCueRecording(t *testing.T) {
 	if !v.Monitor {
 		t.Errorf("the monitor does not wait for the recording: %+v", v)
 	}
-	if code := post(t, ts.URL+"/api/cue/monitor", `{"on":true}`); code != http.StatusConflict {
-		t.Errorf("monitor while recording: %d", code)
+	// while recording, the monitor is what happens after it: off, then on again
+	post(t, ts.URL+"/api/cue/monitor", `{"on":false}`)
+	if v := getCueView(t, ts.URL); v.Monitor || v.Source != cueRecording {
+		t.Errorf("no monitor after the recording: %+v", v)
+	}
+	if code := post(t, ts.URL+"/api/cue/monitor", `{"on":true}`); code != http.StatusOK || !getCueView(t, ts.URL).Monitor {
+		t.Errorf("monitor after the recording: %d", code)
 	}
 	during := listen(t, ts.URL, "5", 5)
 	if code := post(t, ts.URL+"/api/record/stop", `{}`); code != http.StatusOK {

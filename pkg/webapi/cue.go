@@ -161,6 +161,8 @@ func (s *Server) getCue(w http.ResponseWriter, r *http.Request) {
 }
 
 // cueMonitor turns listening without recording on or off: {"on": true}.
+// While recording, it says whether the card is captured without recording
+// once the recording is over.
 func (s *Server) cueMonitor(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		On bool `json:"on"`
@@ -191,7 +193,10 @@ func (s *Server) startMonitor() (int, error) {
 	case s.cue.closed:
 		busy = "tabula is ending"
 	case s.rec != nil || s.recStarting != nil:
-		busy = "a recording is running: CUE listens to its capture"
+		// CUE listens to the recording's capture: the monitor waits for it
+		s.cue.resume = true
+		s.mu.Unlock()
+		return 0, nil
 	case s.audio.testing:
 		busy = "the audio input is being tested: try again in a few seconds"
 	case running(s.cue.mon):
@@ -227,9 +232,12 @@ func (s *Server) startMonitor() (int, error) {
 	}
 	s.mu.Lock()
 	if s.cue.closed || s.rec != nil {
+		if !s.cue.closed {
+			s.cue.resume = true // a recording started meanwhile: after it
+		}
 		s.mu.Unlock()
 		c.Stop()
-		return http.StatusConflict, errors.New("a recording started meanwhile: CUE listens to its capture")
+		return 0, nil
 	}
 	s.cue.mon, s.cue.resume = c, false
 	s.mu.Unlock()

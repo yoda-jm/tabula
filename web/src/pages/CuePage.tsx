@@ -140,26 +140,42 @@ export function CuePage() {
       <section className="card">
         <header className="section-head">
           <h3>Capture</h3>
-          <button
-            type="button"
-            className={"btn toggle" + (view.monitor ? " lit" : "")}
-            disabled={busy || (view.source === "recording" && !view.monitor)}
-            onClick={() => void act(() => cueApi.monitor(!view.monitor))}
-            title="Capture the card without recording, to listen to it"
-          >
-            Listen without recording
-          </button>
+          {view.source === "recording" ? (
+            <button
+              type="button"
+              className={"btn toggle" + (view.monitor ? " lit" : "")}
+              disabled={busy}
+              onClick={() => void act(() => cueApi.monitor(!view.monitor))}
+              title="After this recording, keep the card captured (nothing written) to go on listening"
+            >
+              {view.monitor ? "Listen after the recording: on" : "Listen after the recording: off"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={"btn toggle" + (view.monitor ? " lit" : "")}
+              disabled={busy}
+              onClick={() => void act(() => cueApi.monitor(!view.monitor))}
+              title="Capture the card without recording, to listen to it"
+            >
+              Listen without recording
+            </button>
+          )}
         </header>
+        {view.source === "recording" && (
+          <p className="cue-recording">
+            <b>A recording is running:</b> pick any channel below, it is heard from the recording's own capture. Nothing more is written,
+            the files and the recording are not touched, and there is nothing to turn on.
+            {view.monitor
+              ? " Once the recording stops, the card stays captured without recording, and listening goes on."
+              : " Once the recording stops, listening stops too, unless Listen after the recording is on."}
+          </p>
+        )}
         {view.error && <p className="error">Audio settings: {view.error} (Record page)</p>}
         {view.monitor_error && <p className="error">Listening stopped: {view.monitor_error}</p>}
         {!view.enabled && !captured && (
           <p className="muted">
             Audio tracks are off on the Record page: listening without recording still uses its device ({view.channels} channels).
-          </p>
-        )}
-        {view.source === "recording" && (
-          <p className="muted">
-            Listening to the recording's capture.{view.monitor ? " Listening without recording starts again once it stops." : ""}
           </p>
         )}
         {view.status?.warnings?.map((w) => (
@@ -226,7 +242,7 @@ export function CuePage() {
 }
 
 function Source({ view }: { view: CueView }) {
-  if (view.source === "recording") return <span className="pill ok">Recording</span>;
+  if (view.source === "recording") return <span className="pill cue-rec">Recording: listening to its capture</span>;
   if (view.source === "monitor") return <span className="pill ok">Listening, not recording</span>;
   if (view.monitor) return <span className="pill busy">Waiting for the card</span>;
   return <span className="pill">Card not captured</span>;
