@@ -238,7 +238,8 @@ engineer checks a source in the phones during the show.
   the pair 23/24 is the room's mix, from anywhere in the room.
 - **Mono** lists the card's channels, named after what the routing sends
   there; **Stereo pairs** lists main L/R first (when recorded), then 1/2,
-  3/4…, heard left and right. A tap listens, a second tap stops.
+  3/4…, heard left and right. A tap listens, a second tap stops;
+  another channel crossfades with the one heard (40 ms): no click, no gap.
 - **The card must be captured**: the card opens once, so CUE listens to
   the recording's capture while one runs. Without a recording, **Listen
   without recording** captures the card and writes nothing (the audio

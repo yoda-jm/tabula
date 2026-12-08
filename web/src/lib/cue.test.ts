@@ -79,13 +79,28 @@ describe("CUE samples", () => {
 /** A fake WebAudio: blocks played are recorded. */
 function fakeAudio() {
   const started: { at: number; frames: number; data: Float32Array[] }[] = [];
+  /** the gain of each stream heard, and what was asked of it: [what, value, time] */
+  const gains: { ramps: [string, number, number][]; connected: boolean }[] = [];
   const ctx = {
     currentTime: 1,
     sampleRate: 48000,
     destination: {},
     resume: vi.fn(async () => undefined),
     close: vi.fn(async () => undefined),
-    createGain: () => ({ gain: { value: 1 }, connect: () => undefined }),
+    createGain: () => {
+      const g = { ramps: [] as [string, number, number][], connected: false };
+      gains.push(g);
+      return {
+        gain: {
+          value: 1,
+          setValueAtTime: (v: number, t: number) => g.ramps.push(["set", v, t]),
+          linearRampToValueAtTime: (v: number, t: number) => g.ramps.push(["ramp", v, t]),
+          cancelScheduledValues: () => undefined,
+        },
+        connect: () => (g.connected = true),
+        disconnect: () => (g.connected = false),
+      };
+    },
     createBuffer: (channels: number, frames: number) => {
       const data = Array.from({ length: channels }, () => new Float32Array(frames));
       return { length: frames, data, copyToChannel: (src: Float32Array, c: number) => data[c].set(src) };
@@ -100,18 +115,18 @@ function fakeAudio() {
       return node;
     },
   };
-  return { ctx, started };
+  return { ctx, started, gains };
 }
 
 /** stream answers a CUE stream of frames of one channel, the value of each sample its frame number. */
-function stream(frames: number, channels = 1) {
+function stream(frames: number, channels = 1, end = true) {
   const pcm = new Int16Array(frames * channels);
   for (let i = 0; i < pcm.length; i++) pcm[i] = Math.floor(i / channels);
   const bytes = new Uint8Array(pcm.buffer);
   const body = new ReadableStream<Uint8Array>({
     start(c) {
       for (let i = 0; i < bytes.length; i += 1001) c.enqueue(bytes.slice(i, i + 1001)); // cut through samples
-      c.close();
+      if (end) c.close();
     },
   });
   return new Response(body, { headers: { "X-Cue-Rate": "48000", "X-Cue-Channels": String(channels) } });
@@ -150,6 +165,39 @@ describe("CuePlayer", () => {
     p.play([1, 2]);
     await vi.waitFor(() => expect(whys).toEqual(["the card is not captured"]));
     p.close();
-    expect(ctx.close).toHaveBeenCalled();
+    await vi.waitFor(() => expect(ctx.close).toHaveBeenCalled()); // once faded out
+  });
+
+  it("crossfades from one channel to the next, and fades out on stop", async () => {
+    const { ctx, gains } = fakeAudio();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => stream(3000, 1, false)),
+    ); // streams that go on
+    const p = new CuePlayer({ state: () => undefined }, ctx as unknown as AudioContext);
+    // gains[0] is the volume; each stream gets its own
+    p.play([3]);
+    await vi.waitFor(() =>
+      expect(gains[1]?.ramps).toEqual([
+        ["set", 0, 1.15],
+        ["ramp", 1, 1.15 + 0.04],
+      ]),
+    );
+    ctx.currentTime = 1.1;
+    p.play([4]);
+    await vi.waitFor(() => expect(gains[2]?.ramps.length).toBe(2));
+    const at = gains[2].ramps[0][2];
+    expect(at).toBeCloseTo(1.25);
+    expect(gains[2].ramps[1]).toEqual(["ramp", 1, at + 0.04]); // the new one fades in…
+    expect(gains[1].ramps.slice(2)).toEqual([
+      ["set", 1, at],
+      ["ramp", 0, at + 0.04],
+    ]); // …as the old one fades out
+    ctx.currentTime = 2;
+    p.stop();
+    expect(gains[2].ramps.slice(2)).toEqual([
+      ["set", 1, 2],
+      ["ramp", 0, 2.04],
+    ]);
   });
 });

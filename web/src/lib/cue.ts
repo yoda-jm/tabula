@@ -161,19 +161,33 @@ export interface PlayerEvents {
 /** BLOCK is how many frames are gathered before they are played (about 40 ms at 48 kHz). */
 const BLOCK = 2048;
 
+/** FADE is how long a change of channel crossfades (s): no click, no gap. */
+export const FADE = 0.04;
+
+/** A Voice is one stream as heard: its own gain, to fade it in and out. */
+interface Voice {
+  gain: GainNode;
+  /** when its last block ends (audio clock) */
+  next: number;
+  /** a block of it is scheduled: it is heard, or fading in */
+  live: boolean;
+}
+
 /**
  * CuePlayer plays a CUE stream in this browser. It is created by a tap
  * (browsers, iOS above all, start audio on a user gesture only), asks
  * again when the stream ends (a recording taking the card, the network)
- * and stops when told.
+ * and stops when told. A change of channel crossfades: what played goes
+ * on until the new channel's first block, then fades out as it fades in.
  */
 export class CuePlayer {
   private ctx: AudioContext;
   private gain: GainNode;
   private abort: AbortController | null = null;
   private stopped = false;
-  private next = 0;
   private channels: number[] = [];
+  /** the stream heard (or fading in) */
+  private voice: Voice | null = null;
 
   constructor(
     private ev: PlayerEvents,
@@ -194,7 +208,7 @@ export class CuePlayer {
     this.gain.gain.value = v;
   }
 
-  /** play listens to channels (one, or left and right), in place of what played. */
+  /** play listens to channels (one, or left and right), in place of what played: they crossfade. */
   play(channels: number[]) {
     this.channels = channels;
     this.stopped = false;
@@ -205,18 +219,30 @@ export class CuePlayer {
     void this.loop(ctl);
   }
 
-  /** stop stops listening; the player may play again. */
+  /** stop stops listening, fading out; the player may play again. */
   stop() {
     this.stopped = true;
     this.abort?.abort();
     this.abort = null;
+    if (this.voice) this.retire(this.voice, this.ctx.currentTime);
+    this.voice = null;
     this.ev.state("idle");
   }
 
   /** close stops and lets the audio go. */
   close() {
     this.stop();
-    void this.ctx.close();
+    setTimeout(() => void this.ctx.close(), FADE * 1000 + 50);
+  }
+
+  /** retire fades a voice out from at, then lets it go (its blocks still queued play silent). */
+  private retire(v: Voice, at: number) {
+    const p = v.gain.gain;
+    p.cancelScheduledValues(at);
+    p.setValueAtTime(1, at);
+    p.linearRampToValueAtTime(0, at + FADE);
+    const until = Math.max(v.next, at + FADE) - this.ctx.currentTime;
+    setTimeout(() => v.gain.disconnect(), until * 1000 + 100);
   }
 
   private async loop(ctl: AbortController) {
@@ -257,7 +283,10 @@ export class CuePlayer {
   private async read(reader: ReadableStreamDefaultReader<Uint8Array>, channels: number, rate: number, ctl: AbortController) {
     const frameBytes = 2 * channels;
     let pending = new Uint8Array(0);
-    this.next = 0;
+    const g = this.ctx.createGain();
+    g.gain.value = 0;
+    g.connect(this.gain);
+    const v: Voice = { gain: g, next: 0, live: false };
     let first = true;
     const onAbort = () => void reader.cancel().catch(() => undefined);
     ctl.signal.addEventListener("abort", onAbort);
@@ -278,26 +307,35 @@ export class CuePlayer {
           continue;
         }
         pending = joined.slice(whole * frameBytes);
-        this.playBlock(decode(joined.subarray(0, whole * frameBytes), channels), rate);
+        this.playBlock(v, decode(joined.subarray(0, whole * frameBytes), channels), rate);
       }
     } finally {
       ctl.signal.removeEventListener("abort", onAbort);
+      if (!v.live) g.disconnect(); // never heard
     }
   }
 
-  private playBlock(data: Float32Array[], rate: number) {
+  private playBlock(v: Voice, data: Float32Array[], rate: number) {
     const frames = data[0].length;
     const dur = frames / rate;
-    const { at, next } = schedule(this.next, this.ctx.currentTime, dur);
-    this.next = next;
+    const { at, next } = schedule(v.next, this.ctx.currentTime, dur);
+    v.next = next;
     this.ev.level?.(peak(data));
     if (at === null) return;
+    if (!v.live) {
+      // heard from at: it fades in as what played fades out
+      v.live = true;
+      v.gain.gain.setValueAtTime(0, at);
+      v.gain.gain.linearRampToValueAtTime(1, at + FADE);
+      if (this.voice && this.voice !== v) this.retire(this.voice, at);
+      this.voice = v;
+    }
     const buf = this.ctx.createBuffer(2, frames, rate);
     buf.copyToChannel(data[0], 0);
     buf.copyToChannel(data[1] ?? data[0], 1);
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
-    src.connect(this.gain);
+    src.connect(v.gain);
     src.start(at);
   }
 }

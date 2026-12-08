@@ -51,14 +51,40 @@ type cueState struct {
 
 // cueLaptop plays channels on this machine's output.
 type cueLaptop struct {
-	chans  []int
+	// change carries a new choice, crossfaded with what plays; nil fades
+	// out and stops
+	change chan []int
+	player *audio.Player
 	cancel context.CancelFunc
 	done   chan struct{}
 	device string
 
 	mu      sync.Mutex
+	chans   []int
 	playing bool
 	err     string
+}
+
+// choose asks for other channels (nil: stop), in place of a choice not
+// taken yet.
+func (l *cueLaptop) choose(chans []int) {
+	for {
+		select {
+		case l.change <- chans:
+			return
+		default:
+			select {
+			case <-l.change:
+			default:
+			}
+		}
+	}
+}
+
+func (l *cueLaptop) channels() []int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.chans
 }
 
 // Where CUE listens.
@@ -422,6 +448,16 @@ func (s *Server) cueLaptopPut(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	old := s.cue.laptop
+	if old != nil && len(body.Channels) > 0 && doneOpen(old.done) {
+		// the player goes on: the new channels crossfade with the old ones
+		old.mu.Lock()
+		old.chans = body.Channels
+		old.mu.Unlock()
+		old.choose(body.Channels)
+		s.mu.Unlock()
+		writeJSON(w, http.StatusOK, s.cueView())
+		return
+	}
 	s.cue.laptop = nil
 	closed, sink := s.cue.closed, s.cue.sink
 	s.mu.Unlock()
@@ -434,7 +470,7 @@ func (s *Server) cueLaptopPut(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		l := &cueLaptop{chans: body.Channels, cancel: cancel, done: make(chan struct{}), device: cfg.PlayTo}
+		l := &cueLaptop{chans: body.Channels, change: make(chan []int, 1), player: pl, cancel: cancel, done: make(chan struct{}), device: cfg.PlayTo}
 		s.mu.Lock()
 		s.cue.laptop = l
 		s.mu.Unlock()
@@ -443,13 +479,51 @@ func (s *Server) cueLaptopPut(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.cueView())
 }
 
-// stop stops the laptop's CUE and waits for its player to be gone.
+// doneOpen tells whether a done channel is still open.
+func doneOpen(done chan struct{}) bool {
+	select {
+	case <-done:
+		return false
+	default:
+		return true
+	}
+}
+
+// stop fades the laptop's CUE out and waits for its player to be gone.
 func (l *cueLaptop) stop() {
 	if l == nil {
 		return
 	}
+	l.choose(nil)
+	select {
+	case <-l.done:
+	case <-time.After(300 * time.Millisecond): // nothing flowing to fade, or the player stuck
+	}
 	l.cancel()
+	l.player.Close() // a write to it returns
 	<-l.done
+}
+
+// cueFade is how many frames a channel fades in over (40 ms at 48 kHz);
+// what played fades out over the block before it.
+const cueFade = 1920
+
+// fade scales the frames of b (k samples each) by a gain going from g0
+// (frame 0) to g1 (frame frames), then held.
+func fade(b []int32, k int, g0, g1 float64, frames int) {
+	n := len(b) / k
+	for i := range n {
+		g := g1
+		if i < frames {
+			g = g0 + (g1-g0)*float64(i)/float64(frames)
+		}
+		if g == 1 {
+			continue
+		}
+		for j := range k {
+			b[i*k+j] = int32(float64(b[i*k+j]) * g)
+		}
+	}
 }
 
 // cueRetry is how often the laptop's CUE looks for a capture to listen to.
@@ -457,6 +531,8 @@ var cueRetry = 300 * time.Millisecond
 
 // playLaptop feeds the player with the channels of whichever capture runs
 // (the monitor, then a recording, then the monitor again…) until stopped.
+// A change of channels fades what plays out over a block, then the new
+// channels in: no click.
 func (s *Server) playLaptop(ctx context.Context, l *cueLaptop, pl *audio.Player) {
 	defer close(l.done)
 	defer pl.Close()
@@ -466,13 +542,16 @@ func (s *Server) playLaptop(ctx context.Context, l *cueLaptop, pl *audio.Player)
 		l.mu.Unlock()
 	}
 	var out []byte
+	chans := l.channels()
+	faded := 0 // frames of the fade in played
+outer:
 	for ctx.Err() == nil {
 		s.mu.Lock()
 		c, _ := s.cueSourceLocked()
 		s.mu.Unlock()
 		var tp *audio.Tap
 		if c != nil {
-			tp, _ = c.Tap(l.chans)
+			tp, _ = c.Tap(chans)
 		}
 		if tp == nil {
 			set(false, "")
@@ -481,11 +560,19 @@ func (s *Server) playLaptop(ctx context.Context, l *cueLaptop, pl *audio.Player)
 			case <-pl.Done():
 				set(false, "playing on this machine: "+errString(pl.Err()))
 				return
+			case nc := <-l.change:
+				if nc == nil {
+					return
+				}
+				chans = nc
 			case <-time.After(cueRetry):
 			}
+			faded = 0
 			continue
 		}
 		set(true, "")
+		var next []int
+		changing := false
 	feed:
 		for {
 			select {
@@ -495,17 +582,37 @@ func (s *Server) playLaptop(ctx context.Context, l *cueLaptop, pl *audio.Player)
 				c.Untap(tp)
 				set(false, "playing on this machine: "+errString(pl.Err()))
 				return
+			case nc := <-l.change:
+				next, changing = nc, true
 			case b, ok := <-tp.C():
 				if !ok {
+					faded = 0
 					break feed
 				}
-				out = stereo32(out[:0], b, len(tp.Channels))
+				k := len(tp.Channels)
+				if faded < cueFade { // fading in
+					n := len(b) / k
+					fade(b, k, float64(faded)/cueFade, min(1, float64(faded+n)/cueFade), n)
+					faded += n
+				}
+				if changing { // fading out over this block
+					fade(b, k, 1, 0, len(b)/k)
+				}
+				out = stereo32(out[:0], b, k)
 				if _, err := pl.Write(out); err != nil {
 					if ctx.Err() == nil {
 						set(false, "playing on this machine: "+err.Error())
 					}
 					c.Untap(tp)
 					return
+				}
+				if changing {
+					c.Untap(tp)
+					if next == nil {
+						return
+					}
+					chans, faded = next, 0
+					continue outer
 				}
 			}
 		}

@@ -220,6 +220,31 @@ func TestCueLaptop(t *testing.T) {
 		t.Errorf("nothing captured yet: %+v", v.Laptop)
 	}
 	post(t, ts.URL+"/api/cue/monitor", `{"on":true}`)
+	// until reads frames until one is l and r at full level, and says how
+	// many in between were neither silence nor that (a fade); none may be
+	// louder than the loudest channel.
+	until := func(l, r int) int {
+		t.Helper()
+		frame := make([]byte, 8)
+		faded := 0
+		for n := 0; n < 48000; n++ {
+			if _, err := io.ReadFull(sink.r, frame); err != nil {
+				t.Fatal(err)
+			}
+			a, b := int32(binary.LittleEndian.Uint32(frame)), int32(binary.LittleEndian.Uint32(frame[4:]))
+			if a == int32(l<<24) && b == int32(r<<24) {
+				return faded
+			}
+			if a < 0 || b < 0 || a > 24<<24 || b > 24<<24 {
+				t.Fatalf("frame %d: %#x %#x", n, a, b)
+			}
+			if a != 0 {
+				faded++
+			}
+		}
+		t.Fatalf("never %d/%d", l, r)
+		return 0
+	}
 	read := func(l, r int) {
 		t.Helper()
 		buf := make([]byte, 480*8)
@@ -232,14 +257,22 @@ func TestCueLaptop(t *testing.T) {
 			}
 		}
 	}
+	// it fades in: the frames reach the channels' level, then stay there
+	if faded := until(23, 24); faded < 1000 {
+		t.Errorf("faded in over %d frames", faded)
+	}
 	read(23, 24)
 	waitCue(t, ts.URL, "playing", func(v cueView) bool { return v.Laptop.Playing })
 	first := sink.r
 	if code := put(`{"channels":[7]}`); code != http.StatusOK {
 		t.Fatalf("laptop: %d", code)
 	}
-	if _, err := io.Copy(io.Discard, first); err != nil {
-		t.Errorf("the first player: %v", err)
+	// the same player: 23/24 fade out, 7 fades in, nothing louder meanwhile
+	if faded := until(7, 7); faded < 1000 {
+		t.Errorf("crossfaded over %d frames", faded)
+	}
+	if sink.r != first {
+		t.Error("a new player for other channels")
 	}
 	read(7, 7)
 	if code := put(`{"channels":[]}`); code != http.StatusOK {
