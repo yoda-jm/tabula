@@ -148,7 +148,7 @@ export function CuePage() {
               onClick={() => void act(() => cueApi.monitor(!view.monitor))}
               title="After this recording, keep the card captured (nothing written) to go on listening"
             >
-              {view.monitor ? "Listen after the recording: on" : "Listen after the recording: off"}
+              {view.monitor ? "Continue listening: on" : "Continue listening: off"}
             </button>
           ) : (
             <button
@@ -168,7 +168,7 @@ export function CuePage() {
             the files and the recording are not touched, and there is nothing to turn on.
             {view.monitor
               ? " Once the recording stops, the card stays captured without recording, and listening goes on."
-              : " Once the recording stops, listening stops too, unless Listen after the recording is on."}
+              : " Once the recording stops, listening stops too, unless Continue listening is on."}
           </p>
         )}
         {view.error && <p className="error">Audio settings: {view.error} (Record page)</p>}
