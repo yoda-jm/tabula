@@ -140,27 +140,17 @@ export function CuePage() {
       <section className="card">
         <header className="section-head">
           <h3>Capture</h3>
-          {view.source === "recording" ? (
-            <button
-              type="button"
-              className={"btn toggle" + (view.monitor ? " lit" : "")}
-              disabled={busy}
-              onClick={() => void act(() => cueApi.monitor(!view.monitor))}
-              title="After this recording, keep the card captured (nothing written) to go on listening"
-            >
-              {view.monitor ? "Continue listening: on" : "Continue listening: off"}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={"btn toggle" + (view.monitor ? " lit" : "")}
-              disabled={busy}
-              onClick={() => void act(() => cueApi.monitor(!view.monitor))}
-              title="Capture the card without recording, to listen to it"
-            >
-              Listen without recording
-            </button>
-          )}
+          <Switch
+            on={view.monitor}
+            disabled={busy}
+            onChange={(on) => void act(() => cueApi.monitor(on))}
+            label={view.source === "recording" ? "Continue listening after the recording" : "Listen without recording"}
+            title={
+              view.source === "recording"
+                ? "Once this recording stops, keep the card captured (nothing written), so listening goes on"
+                : "Capture the card without recording, to listen to it"
+            }
+          />
         </header>
         {view.source === "recording" && (
           <p className="cue-recording">
@@ -168,7 +158,7 @@ export function CuePage() {
             the files and the recording are not touched, and there is nothing to turn on.
             {view.monitor
               ? " Once the recording stops, the card stays captured without recording, and listening goes on."
-              : " Once the recording stops, listening stops too, unless Continue listening is on."}
+              : " Once the recording stops, listening stops too, unless Continue listening after the recording is on."}
           </p>
         )}
         {view.error && <p className="error">Audio settings: {view.error} (Record page)</p>}
@@ -238,6 +228,26 @@ export function CuePage() {
         )}
       </section>
     </div>
+  );
+}
+
+/** Switch is an on/off setting: a label and a sliding switch. */
+function Switch(p: { on: boolean; disabled?: boolean; label: string; title?: string; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={p.on}
+      className={"cue-switch" + (p.on ? " on" : "")}
+      disabled={p.disabled}
+      title={p.title}
+      onClick={() => p.onChange(!p.on)}
+    >
+      <span className="cue-switch-label">{p.label}</span>
+      <span className="cue-switch-track" aria-hidden="true">
+        <span className="cue-switch-knob" />
+      </span>
+    </button>
   );
 }
 
