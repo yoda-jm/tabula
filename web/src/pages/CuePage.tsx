@@ -169,7 +169,7 @@ export function CuePage() {
         ))}
       </section>
 
-      <section className="card">
+      <section className="card cue-listen">
         <header className="section-head cue-head">
           <div className="seg" role="group" aria-label="Hear on">
             <button type="button" className={"btn seg-btn" + (where === "here" ? " lit" : "")} onClick={() => setWhere("here")}>
