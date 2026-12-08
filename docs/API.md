@@ -407,6 +407,28 @@ most) for an input test running, or a recording ended by a disconnect, to
 free the card; 409 if it does not. `Record.error` says when the console's
 changes cannot be written (a full disk): those after it are lost.
 
+## Live CUE
+
+A channel of the console's card (or a pair, left and right) heard live
+while it is captured: the recording's capture while one runs, else the
+card captured without writing (the monitor). See
+[recording](recording.md#live-cue). Engineer only.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/api/cue` | | `CueView` |
+| POST | `/api/cue/monitor` | `{"on": bool}` | `CueView`: captures the card without writing, or stops it; 409 while recording (CUE listens to the recording), testing the input, or finishing the last recording. A recording starting stops it and it starts again once the recording is over |
+| PUT | `/api/cue/laptop` | `{"channels": [3]}` or `[23, 24]`; `[]` stops | `CueView`: plays on the output of the machine running tabula (stereo s32le to the player of the local replay), following whichever capture runs; 400 for more than two channels or one the card does not send |
+| GET | `/api/cue/stream?ch=3` or `?ch=23,24` | | the channels as they are captured: raw signed 16-bit little-endian PCM, interleaved, chunked, until the capture ends (ask again); headers `X-Cue-Rate`, `X-Cue-Channels`. 409 when the card is not captured, 400 for a bad channel. A listener that does not keep up loses blocks (about 0.3 s queued at most) |
+
+`CueView`: `{"source": "recording"|"monitor"|"", "status"?: AudioStatus (of
+that capture), "monitor" (listening without recording is on, waiting while a
+recording has the card), "monitor_error"?, "enabled", "error"? (the audio
+settings), "channels", "rate", "names"? (what the routing sends to each card
+channel), "main": [l, r] (card channels recording main L and R, 0 if none),
+"laptop": {"channels"?, "playing", "device", "error"?}, "listeners"
+(browsers streaming now)}`.
+
 ## Taking a show home
 
 A whole session, downloaded as one zip or copied to a disk plugged into

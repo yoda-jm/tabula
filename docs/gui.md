@@ -46,7 +46,7 @@ the console's name in the top bar is followed by what goes wrong
 every page (once signed in, when an engineer password is set). Other
 devices get a role from an access link: viewers see the Mixer, Channel,
 Meters and Browser pages read-only; musicians only get their in-ear mix.
-Monitor, Routing, Patch list, FX, Scenes, USB, In-ears, Check, Record,
+Monitor, Routing, Patch list, FX, Scenes, USB, In-ears, Check, Record, CUE,
 Access and Connect are engineer pages. See [access](access.md).
 
 ## Mixer
@@ -648,6 +648,16 @@ the disk has room first, shows its progress and can be cancelled
 not be read (a recording cut short by a power cut), the details say how many
 changes are missing, and where. See [recording](recording.md#replaying-a-session) and the
 [API](API.md#recording-and-replay) for the session format.
+
+## CUE
+
+Listen to a channel of the console's card live, on this device (a phone
+too) or on the machine running tabula: tap a channel (**Mono**) or a pair
+(**Stereo pairs**, heard left and right), tap again to stop. The page says
+what is heard: the card's signal as recorded, after the headamp and before
+EQ, dynamics, effects and fader, 0.2 to 0.6 s late on a phone. The card
+must be captured: while recording, or with **Listen without recording**.
+See [recording](recording.md#live-cue).
 
 ## Access
 

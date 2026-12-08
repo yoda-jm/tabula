@@ -3922,3 +3922,101 @@ code.wrap {
 .mark-row.invalid .input[aria-invalid="true"] {
   border-color: var(--danger);
 }
+
+/* ---------- live CUE ---------- */
+
+.cue-lead {
+  margin: 0 0 8px;
+}
+.cue-about summary {
+  cursor: pointer;
+  color: var(--muted);
+  min-height: 32px;
+}
+.cue-notes {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+.cue-notes li {
+  margin: 4px 0;
+}
+.cue-notes b {
+  color: var(--text);
+}
+.cue-warn {
+  color: var(--busy);
+  margin: 4px 0;
+}
+.cue-head {
+  flex-wrap: wrap;
+}
+.cue-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.cue-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.cue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.cue-grid.pairs {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.btn.cue-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 64px;
+  padding: 6px 8px;
+  text-align: left;
+  min-width: 0;
+}
+.btn.cue-btn.lit {
+  background: #3a2f12;
+  border-color: var(--accent);
+}
+.cue-num {
+  font-family: var(--mono);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.btn.cue-btn.lit .cue-num {
+  color: var(--accent);
+}
+.cue-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cue-meters {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cue-meter {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.cue-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.cue-meter.big {
+  width: 140px;
+  height: 8px;
+}

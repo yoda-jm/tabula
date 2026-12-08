@@ -150,6 +150,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, ready fun
 	}
 	defer api.Disconnect()
 	defer api.StopRecording() // first: a recording ends cleanly, then the console is let go
+	defer api.StopCue()       // before: no monitor starting again once the recording ends
 	if *consoleA != "" {
 		api.Connect(*consoleA)
 	}

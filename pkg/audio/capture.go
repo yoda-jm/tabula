@@ -109,6 +109,10 @@ type Options struct {
 	// Notify, if set, is told when the audio stops mid-recording and when
 	// it is back (the session marks them).
 	Notify func(event string)
+	// Monitor is a capture that writes nothing but runs as long as it is
+	// not stopped, to listen to the card (Tap): like a recording, a
+	// recorder that stops or stalls is started again.
+	Monitor bool
 
 	freeSpace func(string) (uint64, error)
 	create    func(string) (file, error)
@@ -185,6 +189,11 @@ type Capture struct {
 	lostMS    float64
 	stderr    []string // last lines
 	warnDisk  string
+
+	// the listeners (tap.go), fed as the stream is read
+	tapMu    sync.Mutex
+	taps     []*Tap
+	tapsOver bool
 }
 
 // Start runs the recorder and writes the selected tracks into dir, one WAV
@@ -392,13 +401,14 @@ func (c *Capture) run() {
 		if len(c.stderr) > 0 {
 			msg += ": " + strings.Join(c.stderr, " / ")
 		}
-		again := !c.stopping && c.err == nil && len(c.files) > 0 && c.readTotal > 0
+		again := !c.stopping && c.err == nil && c.keeps() && c.readTotal > 0
 		c.mu.Unlock()
 		if !again || !c.restart(withHint(msg)) {
 			break
 		}
 	}
 	c.finishFiles()
+	c.closeTaps()
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -446,6 +456,10 @@ func (c *Capture) restart(why string) bool {
 	}
 }
 
+// keeps tells a capture that runs until stopped (a recording, a monitor)
+// from a test of the input.
+func (c *Capture) keeps() bool { return len(c.files) > 0 || c.opt.Monitor }
+
 func (c *Capture) notify(event string) {
 	if c.opt.Notify != nil {
 		c.opt.Notify(event)
@@ -483,6 +497,7 @@ func (c *Capture) read(src io.Reader, chunks chan<- chunk, size int) {
 		return // nothing at all: the recorder failed (see run)
 	}
 	frameBytes := int64(format.size * c.cfg.Channels)
+	tap := c.newTapper(format)
 	var bytes int64 // of this stream, whole frames counted in readTotal
 	buf := make([]byte, size)
 	for {
@@ -516,6 +531,7 @@ func (c *Capture) read(src io.Reader, chunks chan<- chunk, size int) {
 				c.log.Info(back)
 				c.notify(back)
 			}
+			tap.feed(buf[:n])
 			chunks <- chunk{data: append([]byte(nil), buf[:n]...)}
 		}
 		if err != nil {
@@ -701,7 +717,7 @@ func (c *Capture) pad(frames int64) {
 // without the recorder noticing): it is started again (run).
 func (c *Capture) watch(now time.Time) {
 	c.mu.Lock()
-	stalled := c.state == Recording && !c.stopping && !c.killed && len(c.files) > 0 && now.Sub(c.lastData) > stallAfter
+	stalled := c.state == Recording && !c.stopping && !c.killed && c.keeps() && now.Sub(c.lastData) > stallAfter
 	if stalled {
 		c.killed = true
 	}

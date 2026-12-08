@@ -3,6 +3,19 @@
 ## Unreleased
 
 ### tabula
+- **Live CUE**: a new CUE page listens to a channel of the console's card
+  live, as it is captured, on the phone or computer showing the page or
+  on the machine running tabula (its headphones): tap a channel, or a
+  stereo pair (main L/R, a matrix pair sent to the card: the front of
+  house from anywhere in the room). The raw signal, after the headamp and
+  before EQ, dynamics and fader, as the page explains, with its latency
+  (0.2 to 0.6 s on a phone, about 50 ms on tabula's machine). It listens
+  to the recording's capture, or **Listen without recording** captures
+  the card and writes nothing; a recording starting takes the card over
+  and listening goes on with it. Each listener gets a copy of its
+  channels as the stream is read and loses audio when late: the
+  recording never waits. `/api/cue…`; `audio.Capture.Tap`,
+  `Options.Monitor`, `audio.StartPlayer`.
 - **Tap tempo** on the FX page, for the delays and the modulations: tap
   TAP or the T key on the beat, type a tempo, or take the song's from the
   setlist. The delay's `Time` (or a speed in Hz) is set to a note value of

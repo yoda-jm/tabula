@@ -1,0 +1,529 @@
+package webapi
+
+import (
+	"context"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/yoda-jm/tabula/pkg/audio"
+)
+
+// Live CUE: listening to a channel of the console's card (or a pair: L
+// and R) while it is captured, as an engineer checks a source in the
+// phones. What is heard is the card's signal as recorded: after the
+// headamp, before the console's EQ, dynamics and fader (or the output the
+// routing sends to that track: a matrix, the main).
+//
+// The card is opened once: CUE listens to the capture of the recording
+// while one runs, else to a capture that writes nothing (the monitor),
+// started on request. A recording starting takes the card from the
+// monitor, which starts again once the recording is over.
+//
+// It is heard two ways, as many listeners at once as wanted:
+//   - on this machine's output (the laptop's headphones): a player
+//     program, like the local replay's;
+//   - in a browser, a phone's too: GET /api/cue/stream sends the samples
+//     as raw 16-bit PCM, which the page plays (WebAudio).
+//
+// Each listener receives a copy of its channels as the stream is read
+// (audio.Tap); one that does not keep up loses audio, the recording never
+// waits for it.
+
+type cueState struct {
+	mon *audio.Capture // the monitor: the card captured, nothing written
+	// resume: the monitor gave the card to a recording, it starts again
+	// once the recording is over
+	resume bool
+	closed bool // tabula is ending: no monitor any more
+	laptop *cueLaptop
+	// streams is how many browsers listen now
+	streams int
+	sink    func() (io.WriteCloser, error) // tests: replaces the laptop's player
+}
+
+// cueLaptop plays channels on this machine's output.
+type cueLaptop struct {
+	chans  []int
+	cancel context.CancelFunc
+	done   chan struct{}
+	device string
+
+	mu      sync.Mutex
+	playing bool
+	err     string
+}
+
+// Where CUE listens.
+const (
+	cueRecording = "recording"
+	cueMonitor   = "monitor"
+)
+
+func (s *Server) cueRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/cue", s.getCue)
+	mux.HandleFunc("POST /api/cue/monitor", s.cueMonitor)
+	mux.HandleFunc("PUT /api/cue/laptop", s.cueLaptopPut)
+	mux.HandleFunc("GET /api/cue/stream", s.cueStream)
+}
+
+// running tells whether a capture is still going.
+func running(c *audio.Capture) bool {
+	if c == nil {
+		return false
+	}
+	select {
+	case <-c.Done():
+		return false
+	default:
+		return true
+	}
+}
+
+// cueSourceLocked is the capture CUE listens to: the recording's while it
+// runs, else the monitor's; nil when the card is not captured.
+func (s *Server) cueSourceLocked() (*audio.Capture, string) {
+	if c := s.audio.cap; running(c) && c.Status().State != audio.Failed {
+		return c, cueRecording
+	}
+	if running(s.cue.mon) {
+		return s.cue.mon, cueMonitor
+	}
+	return nil, ""
+}
+
+type cueLaptopView struct {
+	Channels []int  `json:"channels,omitempty"` // what plays (1 channel, or L and R)
+	Playing  bool   `json:"playing"`            // the channels reach the player now
+	Device   string `json:"device"`             // this machine's output
+	Error    string `json:"error,omitempty"`
+}
+
+type cueView struct {
+	// Source is the capture listened to: "recording", "monitor", or ""
+	// when the card is not captured (nothing to hear).
+	Source string        `json:"source"`
+	Status *audio.Status `json:"status,omitempty"` // of that capture (peaks of its tracks)
+	// Monitor: listening without recording is on (waiting while a
+	// recording has the card); MonitorError why it stopped.
+	Monitor      bool   `json:"monitor"`
+	MonitorError string `json:"monitor_error,omitempty"`
+	Enabled      bool   `json:"enabled"`         // audio tracks are recorded with the sessions
+	Error        string `json:"error,omitempty"` // what is wrong with the audio configuration
+	Channels     int    `json:"channels"`        // the card's
+	Rate         int    `json:"rate"`
+	// Names is what the console's routing sends to each card channel.
+	Names     []string      `json:"names,omitempty"`
+	Main      [2]int        `json:"main"` // the card channels recording main L and R, 0 if none
+	Laptop    cueLaptopView `json:"laptop"`
+	Listeners int           `json:"listeners"` // browsers listening now
+}
+
+func (s *Server) cueView() cueView {
+	s.mu.Lock()
+	cfg, mirror := s.audio.cfg.Normalized(), s.mirror
+	c, src := s.cueSourceLocked()
+	v := cueView{Source: src, Monitor: running(s.cue.mon) || s.cue.resume, Enabled: cfg.Enabled,
+		Channels: cfg.Channels, Rate: cfg.Rate, Listeners: s.cue.streams}
+	if m := s.cue.mon; m != nil && !running(m) {
+		v.MonitorError = m.Status().Error
+	}
+	if l := s.cue.laptop; l != nil {
+		l.mu.Lock()
+		v.Laptop = cueLaptopView{Channels: l.chans, Playing: l.playing, Error: l.err}
+		l.mu.Unlock()
+	}
+	s.mu.Unlock()
+	v.Laptop.Device = listenDevice(cfg.Recorder)
+	if c != nil {
+		st := c.Status()
+		v.Status, v.Channels, v.Rate = &st, st.Channels, st.Rate
+	}
+	if err := cfg.Validate(); err != nil {
+		v.Error = err.Error()
+	}
+	if mirror != nil {
+		v.Names = audio.TrackNames(mirror)
+		v.Main[0], v.Main[1] = audio.MainTracks(mirror)
+	}
+	return v
+}
+
+func (s *Server) getCue(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.cueView())
+}
+
+// cueMonitor turns listening without recording on or off: {"on": true}.
+func (s *Server) cueMonitor(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		On bool `json:"on"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpError(w, http.StatusBadRequest, err)
+		return
+	}
+	if body.On {
+		if code, err := s.startMonitor(); err != nil {
+			httpError(w, code, err)
+			return
+		}
+	} else {
+		s.stopMonitor()
+	}
+	writeJSON(w, http.StatusOK, s.cueView())
+}
+
+// startMonitor captures the card without writing, to listen to it.
+func (s *Server) startMonitor() (int, error) {
+	s.audio.probeMu.Lock() // a recording starting holds it: one opens the card at a time
+	defer s.audio.probeMu.Unlock()
+	s.mu.Lock()
+	ending := s.audio.ending
+	busy := ""
+	switch {
+	case s.cue.closed:
+		busy = "tabula is ending"
+	case s.rec != nil || s.recStarting != nil:
+		busy = "a recording is running: CUE listens to its capture"
+	case s.audio.testing:
+		busy = "the audio input is being tested: try again in a few seconds"
+	case running(s.cue.mon):
+		s.mu.Unlock()
+		return 0, nil
+	}
+	if ending != nil {
+		select {
+		case <-ending:
+		default:
+			busy = "the last recording is still being finished: try again in a few seconds"
+		}
+	}
+	cfg, source, mirror := s.audio.cfg.Normalized(), s.audio.source, s.mirror
+	s.mu.Unlock()
+	if busy != "" {
+		return http.StatusConflict, errors.New(busy)
+	}
+	if err := cfg.Validate(); err != nil {
+		return http.StatusBadRequest, fmt.Errorf("the audio settings: %w", err)
+	}
+	opt := audio.Options{Log: s.log, Source: source, Monitor: true}
+	if mirror != nil {
+		opt.Names = audio.TrackNames(mirror)
+	}
+	c, err := audio.Start(cfg, "", opt)
+	if err != nil {
+		msg := "listening: " + err.Error()
+		if h := audio.Hint(msg); h != "" {
+			msg += ". " + h
+		}
+		return http.StatusConflict, errors.New(msg)
+	}
+	s.mu.Lock()
+	if s.cue.closed || s.rec != nil {
+		s.mu.Unlock()
+		c.Stop()
+		return http.StatusConflict, errors.New("a recording started meanwhile: CUE listens to its capture")
+	}
+	s.cue.mon, s.cue.resume = c, false
+	s.mu.Unlock()
+	s.log.Info("CUE: the card is captured without recording", "device", cfg.Device)
+	return 0, nil
+}
+
+// stopMonitor stops listening without recording.
+func (s *Server) stopMonitor() {
+	s.mu.Lock()
+	m := s.cue.mon
+	s.cue.mon, s.cue.resume = nil, false
+	s.mu.Unlock()
+	if running(m) {
+		m.Stop()
+		s.log.Info("CUE: the card is no longer captured")
+	}
+}
+
+// yieldMonitor gives the card to a recording starting: the monitor stops,
+// and starts again once the recording is over (resumeMonitor). Called
+// with s.audio.probeMu held.
+func (s *Server) yieldMonitor() {
+	s.mu.Lock()
+	m := s.cue.mon
+	if running(m) {
+		s.cue.mon, s.cue.resume = nil, true
+	}
+	s.mu.Unlock()
+	if running(m) {
+		m.Stop()
+		s.log.Info("CUE: the recording takes the card; listening without recording again once it stops")
+	}
+}
+
+// resumeMonitor starts the monitor again after a recording, if it gave
+// the card to it.
+func (s *Server) resumeMonitor() {
+	s.mu.Lock()
+	again := s.cue.resume && !s.cue.closed && s.rec == nil && s.recStarting == nil
+	s.mu.Unlock()
+	if !again {
+		return
+	}
+	if _, err := s.startMonitor(); err != nil {
+		s.log.Warn("CUE: listening without recording does not start again", "err", err)
+		s.mu.Lock()
+		if s.rec == nil { // else it waits for this recording too
+			s.cue.resume = false
+		}
+		s.mu.Unlock()
+	}
+}
+
+// StopCue ends every CUE: tabula is ending.
+func (s *Server) StopCue() {
+	s.mu.Lock()
+	s.cue.closed = true
+	l := s.cue.laptop
+	s.cue.laptop = nil
+	s.mu.Unlock()
+	l.stop()
+	s.stopMonitor()
+}
+
+// parseCueChannels reads "3" (one channel) or "23,24" (L and R).
+func parseCueChannels(s string) ([]int, error) {
+	var chans []int
+	for _, f := range strings.Split(s, ",") {
+		if f = strings.TrimSpace(f); f == "" {
+			continue
+		}
+		n, err := strconv.Atoi(f)
+		if err != nil || n < 1 {
+			return nil, fmt.Errorf("channel %q: a card channel, from 1", f)
+		}
+		chans = append(chans, n)
+	}
+	if len(chans) > 2 {
+		return nil, errors.New("CUE takes one channel, or two (left and right)")
+	}
+	return chans, nil
+}
+
+// pcm16 rounds a sample to 16 bits.
+func pcm16(v int32) uint16 {
+	return uint16(int16(min(int64(v)+1<<15, int64(1<<31-1)) >> 16))
+}
+
+// cueStream sends the channels ?ch=3 (or ?ch=23,24: left and right) as
+// they are captured, as raw signed 16-bit little-endian PCM, interleaved;
+// the X-Cue-Rate and X-Cue-Channels headers give the format. It ends when
+// the capture does (a recording taking the card from the monitor, or
+// over): the page asks again.
+func (s *Server) cueStream(w http.ResponseWriter, r *http.Request) {
+	chans, err := parseCueChannels(r.URL.Query().Get("ch"))
+	if err == nil && len(chans) == 0 {
+		err = errors.New("choose a channel: ?ch=3, or ?ch=23,24 for left and right")
+	}
+	if err != nil {
+		httpError(w, http.StatusBadRequest, err)
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		httpError(w, http.StatusInternalServerError, errors.New("streaming unsupported"))
+		return
+	}
+	s.mu.Lock()
+	c, _ := s.cueSourceLocked()
+	s.mu.Unlock()
+	if c == nil {
+		httpError(w, http.StatusConflict, errors.New("the card is not captured: record, or listen without recording"))
+		return
+	}
+	tp, err := c.Tap(chans)
+	if err != nil {
+		httpError(w, http.StatusConflict, err)
+		return
+	}
+	defer c.Untap(tp)
+	s.mu.Lock()
+	s.cue.streams++
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.cue.streams--
+		s.mu.Unlock()
+	}()
+	h := w.Header()
+	h.Set("Content-Type", "application/octet-stream")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Cue-Rate", strconv.Itoa(tp.Rate))
+	h.Set("X-Cue-Channels", strconv.Itoa(len(chans)))
+	w.WriteHeader(http.StatusOK)
+	flusher.Flush()
+	var buf []byte
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case b, ok := <-tp.C():
+			if !ok {
+				return
+			}
+			buf = buf[:0]
+			for _, v := range b {
+				buf = binary.LittleEndian.AppendUint16(buf, pcm16(v))
+			}
+			if _, err := w.Write(buf); err != nil {
+				return
+			}
+			if len(tp.C()) == 0 { // sent together when late
+				flusher.Flush()
+			}
+		}
+	}
+}
+
+// cueLaptopPut plays channels on this machine's output:
+// {"channels": [3]} or [23, 24] (left and right); [] stops.
+func (s *Server) cueLaptopPut(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Channels []int `json:"channels"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpError(w, http.StatusBadRequest, err)
+		return
+	}
+	if len(body.Channels) > 2 {
+		httpError(w, http.StatusBadRequest, errors.New("CUE takes one channel, or two (left and right)"))
+		return
+	}
+	s.mu.Lock()
+	cfg := s.audio.cfg.Normalized()
+	for _, ch := range body.Channels {
+		if ch < 1 || ch > cfg.Channels {
+			s.mu.Unlock()
+			httpError(w, http.StatusBadRequest, fmt.Errorf("channel %d: the card sends %d", ch, cfg.Channels))
+			return
+		}
+	}
+	old := s.cue.laptop
+	s.cue.laptop = nil
+	closed, sink := s.cue.closed, s.cue.sink
+	s.mu.Unlock()
+	old.stop()
+	if len(body.Channels) > 0 && !closed {
+		cfg.PlayTo, cfg.PlayCommand = listenDevice(cfg.Recorder), ""
+		pl, err := audio.StartPlayer(cfg, 2, cfg.Rate, sink, s.log)
+		if err != nil {
+			httpError(w, http.StatusConflict, fmt.Errorf("playing on this machine: %w", err))
+			return
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		l := &cueLaptop{chans: body.Channels, cancel: cancel, done: make(chan struct{}), device: cfg.PlayTo}
+		s.mu.Lock()
+		s.cue.laptop = l
+		s.mu.Unlock()
+		go s.playLaptop(ctx, l, pl)
+	}
+	writeJSON(w, http.StatusOK, s.cueView())
+}
+
+// stop stops the laptop's CUE and waits for its player to be gone.
+func (l *cueLaptop) stop() {
+	if l == nil {
+		return
+	}
+	l.cancel()
+	<-l.done
+}
+
+// cueRetry is how often the laptop's CUE looks for a capture to listen to.
+var cueRetry = 300 * time.Millisecond
+
+// playLaptop feeds the player with the channels of whichever capture runs
+// (the monitor, then a recording, then the monitor again…) until stopped.
+func (s *Server) playLaptop(ctx context.Context, l *cueLaptop, pl *audio.Player) {
+	defer close(l.done)
+	defer pl.Close()
+	set := func(playing bool, err string) {
+		l.mu.Lock()
+		l.playing, l.err = playing, err
+		l.mu.Unlock()
+	}
+	var out []byte
+	for ctx.Err() == nil {
+		s.mu.Lock()
+		c, _ := s.cueSourceLocked()
+		s.mu.Unlock()
+		var tp *audio.Tap
+		if c != nil {
+			tp, _ = c.Tap(l.chans)
+		}
+		if tp == nil {
+			set(false, "")
+			select {
+			case <-ctx.Done():
+			case <-pl.Done():
+				set(false, "playing on this machine: "+errString(pl.Err()))
+				return
+			case <-time.After(cueRetry):
+			}
+			continue
+		}
+		set(true, "")
+	feed:
+		for {
+			select {
+			case <-ctx.Done():
+				break feed
+			case <-pl.Done():
+				c.Untap(tp)
+				set(false, "playing on this machine: "+errString(pl.Err()))
+				return
+			case b, ok := <-tp.C():
+				if !ok {
+					break feed
+				}
+				out = stereo32(out[:0], b, len(tp.Channels))
+				if _, err := pl.Write(out); err != nil {
+					if ctx.Err() == nil {
+						set(false, "playing on this machine: "+err.Error())
+					}
+					c.Untap(tp)
+					return
+				}
+			}
+		}
+		c.Untap(tp)
+	}
+}
+
+// stereo32 writes samples of one channel (heard in both ears) or two (left
+// and right) as stereo s32le frames.
+func stereo32(out []byte, b []int32, channels int) []byte {
+	if channels == 1 {
+		for _, v := range b {
+			out = binary.LittleEndian.AppendUint32(out, uint32(v))
+			out = binary.LittleEndian.AppendUint32(out, uint32(v))
+		}
+		return out
+	}
+	for _, v := range b {
+		out = binary.LittleEndian.AppendUint32(out, uint32(v))
+	}
+	return out
+}
+
+func errString(err error) string {
+	if err == nil {
+		return "it stopped"
+	}
+	return err.Error()
+}

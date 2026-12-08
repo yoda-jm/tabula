@@ -141,7 +141,7 @@ func (s *Server) listDevices(ctx context.Context, probe bool) []audio.Device {
 	}
 	s.mu.Lock()
 	list := s.audio.devices
-	busy := s.audio.testing || s.audio.cap != nil && s.audio.cap.Status().State != audio.Failed
+	busy := s.audio.testing || s.audio.cap != nil && s.audio.cap.Status().State != audio.Failed || running(s.cue.mon)
 	s.mu.Unlock()
 	if list != nil {
 		return list(ctx)
@@ -334,6 +334,7 @@ func (s *Server) endRecordingLocked() {
 			s.mu.Unlock()
 		}
 		s.publishRecord()
+		s.resumeMonitor()
 	}()
 }
 
@@ -564,14 +565,19 @@ func (s *Server) audioTest(w http.ResponseWriter, r *http.Request) {
 	cfg := s.audio.cfg
 	// a capture that failed holds no device: test the fix before restarting it
 	busy := s.audio.cap != nil && s.audio.cap.Status().State != audio.Failed || s.audio.testing
+	listened := running(s.cue.mon)
 	source, mirror := s.audio.source, s.mirror
-	if !busy {
+	if !busy && !listened {
 		s.audio.testing = true
 	}
 	s.mu.Unlock()
 	s.audio.probeMu.Unlock()
-	if busy {
+	switch {
+	case busy:
 		httpError(w, http.StatusConflict, errors.New("the audio input is in use (recording or testing)"))
+		return
+	case listened:
+		httpError(w, http.StatusConflict, errors.New("the card is listened to without recording (CUE): stop it to test the input"))
 		return
 	}
 	defer func() {

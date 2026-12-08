@@ -66,6 +66,7 @@ type Server struct {
 	lib   libraryState    // library.go
 	audio audioState      // audio.go
 	sc    soundcheckState // soundcheck.go
+	cue   cueState        // cue.go
 
 	scenesDir string         // scenefiles.go
 	scenes    sceneLoadState // scenefiles.go
@@ -129,6 +130,7 @@ func (s *Server) Handler(ui http.Handler) http.Handler {
 	s.sceneFileRoutes(mux)
 	s.setlistRoutes(mux)
 	s.localRoutes(mux)
+	s.cueRoutes(mux)
 	s.compressRoutes(mux)
 	s.patchlistRoutes(mux)
 	s.usbRoutes(mux)

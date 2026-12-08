@@ -223,6 +223,44 @@ moved meanwhile moves there, until the session changes it again. Not
 while recording, nor during a replay onto the console; recording waits
 until the band is closed.
 
+## Live CUE
+
+The **CUE** page listens to a channel of the console's card **live**, while
+it is captured: on the phone or computer showing the page, or on the
+machine running tabula (its own output, the laptop's headphones), as an
+engineer checks a source in the phones during the show.
+
+- **What is heard** is the card's signal as it is recorded: the input
+  after its headamp (gain, 48 V), **before** the console's EQ, gate,
+  compressor, effects and fader. An output the routing sends to the card
+  (a matrix pair, the main) is heard as the console sends it: with the
+  front of house on Matrix 1/2 and those sent to card channels 23/24,
+  the pair 23/24 is the room's mix, from anywhere in the room.
+- **Mono** lists the card's channels, named after what the routing sends
+  there; **Stereo pairs** lists main L/R first (when recorded), then 1/2,
+  3/4…, heard left and right. A tap listens, a second tap stops.
+- **The card must be captured**: the card opens once, so CUE listens to
+  the recording's capture while one runs. Without a recording, **Listen
+  without recording** captures the card and writes nothing (the audio
+  settings' device, all its channels). A recording starting takes the
+  card over: listening goes on with it after a second of silence, and
+  listening without recording starts again once the recording stops.
+  The input test waits until it is off.
+- **This device** plays in the browser (WebAudio): 0.2 to 0.6 s late,
+  over the Wi-Fi (about 0.8 Mbit/s per channel); a tap starts the sound
+  (a browser, an iPhone above all, plays on a gesture only). The sound
+  stops when the phone locks or the page is hidden; the page keeps the
+  screen on where the browser lets it (HTTPS, mostly). On an iPhone the
+  silent switch may mute it. A late device loses audio rather than
+  falling further behind; the recording never waits for a listener.
+- **tabula's machine** plays on its output (`default` for aplay and
+  ffmpeg, `@DEFAULT_SINK@` for pacat), by the player of the local
+  replay: about 50 ms late. It goes on when the page is closed, until
+  **Stop**.
+
+Engineer only. `GET /api/cue`, `POST /api/cue/monitor`, `PUT
+/api/cue/laptop`, `GET /api/cue/stream` ([API](API.md#live-cue)).
+
 ## Virtual soundcheck
 
 A session recorded with its audio can be played back **through the

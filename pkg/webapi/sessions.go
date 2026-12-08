@@ -76,7 +76,12 @@ func (s *Server) publishRecord() { s.hub.publish("record", s.recordStatus()) }
 // input test would find it busy, and be recorded without its audio. The
 // files are created and the recorder started without s.mu: every other
 // request goes on meanwhile; the recording shows once it runs.
-func (s *Server) StartRecording(note string) error {
+func (s *Server) StartRecording(note string) (err error) {
+	defer func() {
+		if err != nil { // the card given for nothing: listening without recording again
+			go s.resumeMonitor()
+		}
+	}()
 	s.mu.Lock()
 	busy, local := s.rec != nil || s.recStarting != nil, s.local != nil || s.localOpening
 	s.mu.Unlock()
@@ -94,6 +99,11 @@ func (s *Server) StartRecording(note string) error {
 	defer s.audio.probeMu.Unlock()
 	s.mu.Lock()
 	console := s.mirror != nil && !s.connecting
+	if console || s.audio.cfg.Enabled {
+		s.mu.Unlock()
+		s.yieldMonitor() // listening without recording: the recording takes the card (cue.go)
+		s.mu.Lock()
+	}
 	switch {
 	case !console && !s.audio.cfg.Enabled:
 		s.mu.Unlock()
@@ -262,6 +272,7 @@ func (s *Server) StopRecording() error {
 		s.audio.last = last
 		s.mu.Unlock()
 	}
+	s.resumeMonitor()
 	return err
 }
 
