@@ -7,7 +7,8 @@
   style, docs with each change), issue forms (bug, remote app or console
   compatibility with `unhandled.jsonl`, idea) and a pull request template.
 - The README and the site's front page say what has been tried on a real
-  console (an M32C at two shows) and what only against `tabula-emu`.
+  console (an M32C: two shows, the GUI's writes) and what only against
+  `tabula-emu`.
 
 ## v0.4.0 — guided soundcheck, live CUE, local replay
 
