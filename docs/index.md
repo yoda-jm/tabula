@@ -51,6 +51,38 @@ test it before a show ([recording](recording.md#on-macos-and-windows)).
 Versioned releases, with their notes, are on the
 [releases page](https://github.com/yoda-jm/tabula/releases).
 
+## Tried on a real console
+
+On a Midas M32C with a DL32 stage box, at two shows, from a Linux laptop:
+
+- connecting, the full sync, and every move of the console followed and
+  recorded (sessions of an hour and more);
+- the audio tracks of the console's DN32-USB card, through `arecord`
+  (17 tracks, two sets of an hour, no dropout);
+- after the show, on those recordings: FLAC compression, the local replay
+  with CUE, markers, YouTube chapters, the [concert video](concert-video.md).
+
+Checked against `tabula-emu` only so far, so try them on your console
+before a show depends on them:
+
+- writes from the GUI (mixer, channel, routing, effects, scenes, undo);
+- [replaying a session onto the console](recording.md#replaying-a-session),
+  and the [virtual soundcheck](recording.md#virtual-soundcheck);
+- the console's USB stick (player, backup recording) and loading scene files;
+- the read-back of changes lost on the Wi-Fi, and the audio recovering by
+  itself mid-show (simulated);
+- live CUE (with a simulated card);
+- recording through ffmpeg on macOS and Windows;
+- X32 consoles: only an M32C has been tried. Of the remote apps, M32-Edit
+  runs against `tabula-emu` and a user reports X32-Mix's faders working;
+  X32-Edit and Mixing Station have not been tried
+  ([testing with editors](testing-with-editors.md)).
+
+Tried something of this list? Please say how it went in an
+[issue](https://github.com/yoda-jm/tabula/issues/new/choose): there is a
+form for results with a console or a remote app
+([contributing](https://github.com/yoda-jm/tabula/blob/main/CONTRIBUTING.md)).
+
 ## New in v0.4.0
 
 A guided soundcheck, listening from anywhere in the room, and a replay
@@ -286,6 +318,7 @@ Later: more band-specific screens.
 The protocol work relies on Patrick-Gilles Maillot's *Unofficial X32/M32 OSC
 Remote Protocol* and his tools: <https://sites.google.com/site/patrickmaillot/x32>.
 
-Source code: <https://github.com/yoda-jm/tabula>
+Source code: <https://github.com/yoda-jm/tabula>, and how to
+[contribute](https://github.com/yoda-jm/tabula/blob/main/CONTRIBUTING.md).
 
 Licence: [GNU AGPL, version 3 or later](https://github.com/yoda-jm/tabula/blob/main/LICENSE)

@@ -1,0 +1,48 @@
+name: Bug report
+description: Something in tabula or tabula-emu does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: program
+    attributes:
+      label: Program
+      options:
+        - tabula (the client and its web GUI)
+        - tabula-emu (the emulator)
+        - both
+        - the concert-video skill
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: On the GUI's *This tabula* card (Connect page) and in the first lines of its log (`tabula.log` in the sessions folder), for example `v0.3.0` or `dev 760bcfc`.
+    validations:
+      required: true
+  - type: input
+    id: console
+    attributes:
+      label: Console
+      description: Model and firmware, or "tabula-emu" if it happened against the emulator.
+      placeholder: M32C firmware 4.13, X32 Rack 4.06, tabula-emu…
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and browser
+      placeholder: Ubuntu 24.04, Firefox; iPhone Safari for the in-ear page…
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The lines of `tabula.log` (in the sessions folder) around the problem. Leave out anything private.
+      render: text

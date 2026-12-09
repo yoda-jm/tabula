@@ -67,6 +67,8 @@ namespace: `nsenter -t <emulator pid> -U -n --preserve-credentials <command>`.
 
 ## Report
 
-Send `var/unhandled.jsonl` (or the debug page's JSON at
+Open an issue with the *Remote app / console compatibility* form
+(<https://github.com/yoda-jm/tabula/issues/new/choose>): say what works and
+what does not, and attach `var/unhandled.jsonl` (or the debug page's JSON at
 <http://localhost:8032/api/unhandled>) — it is enough to implement what is
 missing.

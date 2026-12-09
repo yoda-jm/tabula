@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://yoda-jm.github.io/tabula/
+    about: How to run tabula and tabula-emu, the pages of the GUI, recording and replay.
