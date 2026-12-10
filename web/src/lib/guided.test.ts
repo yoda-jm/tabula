@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRESETS, PROFILES, PeakWindow, RING_FRAMES, RingWatch, STEPS, findRing, formatGain, gainState, guessProfile, hz, lineCheck, planCut, plan, report, screenKey, suggestGain, summarize } from "./guided";
+import { PEAK_FALL, PEAK_HOLD_MS, PRESETS, PROFILES, PeakHold, PeakWindow, RING_FRAMES, RingWatch, STEPS, findRing, formatGain, gainState, guessProfile, hz, lineCheck, planCut, plan, report, screenKey, suggestGain, summarize, rtaTop } from "./guided";
 
 describe("guided soundcheck", () => {
   it("guesses profiles from the channel names, French and English", () => {
@@ -141,4 +141,23 @@ describe("ringing out", () => {
     expect(hz(2512)).toBe("2.5 kHz");
   });
 
+});
+
+describe("ring-out analyser", () => {
+  it("holds a peak, then lets it fall", () => {
+    const h = new PeakHold();
+    h.push([-40, -30], 0);
+    expect(h.push([-60, -50], 100)).toEqual([-40, -30]);
+    expect(h.peak(0, PEAK_HOLD_MS + 1000)).toBeCloseTo(-40 - PEAK_FALL);
+    expect(h.push([-20, -70], PEAK_HOLD_MS + 1000)[0]).toBe(-20);
+  });
+  it("keeps a steady scale above the loudest peak", () => {
+    expect(rtaTop(NaN, -20)).toBe(-12);
+    expect(rtaTop(-12, -22)).toBe(-12);
+    expect(rtaTop(-12, -10)).toBe(-6);
+    expect(rtaTop(-12, -40)).toBe(-30);
+    expect(rtaTop(-6, -30)).toBe(-24);
+    expect(rtaTop(-12, 5)).toBe(0);
+    expect(rtaTop(-12, NaN)).toBe(-12);
+  });
 });

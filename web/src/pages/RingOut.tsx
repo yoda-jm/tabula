@@ -5,23 +5,27 @@
 // wedge. It never raises a level: the engineer makes the wedge ring.
 
 import { useEffect, useRef, useState } from "react";
-import { rtaRects } from "../components/RtaBars";
-import { useRtaWindow } from "../components/Geq";
 import type { EqBand, Ring } from "../lib/guided";
-import { RingWatch, findRing, hz, planCut } from "../lib/guided";
+import { PeakHold, RTA_RANGE, RingWatch, findRing, hz, planCut, rtaTop } from "../lib/guided";
 import { range, two } from "../lib/num";
 import { RTA_POST, rtaFreq } from "../lib/rta";
 import { fromDisplay, prettyText, toDisplay } from "../lib/values";
 import { useCanWrite, useMeterGroup, useNodes, useValue } from "../store/hooks";
 import { store } from "../store/store";
 
-const W = 720;
-const H = 220;
-const PAD = 34;
-const F_LO = 20;
+// the analyser: a log frequency axis from 20 Hz to 20 kHz, a dB axis
+// RTA_RANGE high under a top that follows the loudest peak
+const W = 900;
+const H = 300;
+const LEFT = 40;
+const RIGHT = W - 6;
+const F_LO = 18;
 const F_HI = 20000;
-const x = (f: number) => PAD + ((W - PAD - 8) * Math.log(f / F_LO)) / Math.log(F_HI / F_LO);
-const TICKS = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
+const x = (f: number) => LEFT + ((RIGHT - LEFT) * Math.log(f / F_LO)) / Math.log(F_HI / F_LO);
+const LABELS = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+const MINOR = [30, 40, 60, 70, 80, 90, 300, 400, 600, 700, 800, 900, 3000, 4000, 6000, 7000, 8000, 9000];
+const HALF_BAND = Math.pow(2, 1 / 20); // a band spans a tenth of an octave
+const freqLabel = (f: number) => (f >= 1000 ? `${f / 1000}k` : String(f));
 
 /** busRtaSource is the RTA source of bus n (1-16) after its EQ. */
 export const busRtaSource = (n: number) => 47 + n + RTA_POST;
@@ -79,7 +83,16 @@ export function RingOut({ wedge, onWedge }: { wedge: number; onWedge(n: number):
   const listening = Number(src?.value) === want;
 
   const rta = useMeterGroup("15");
-  const win = useRtaWindow();
+  const hold = useRef(new PeakHold());
+  const peaks = useRef<number[]>([]);
+  const top = useRef(NaN);
+  useEffect(() => hold.current.clear(), [wedge]);
+  useEffect(() => {
+    if (!listening || !rta) return;
+    peaks.current = hold.current.push(rta, Date.now());
+  }, [rta]); // eslint-disable-line react-hooks/exhaustive-deps
+  top.current = rtaTop(top.current, Math.max(-Infinity, ...peaks.current.filter(Number.isFinite)));
+  const y = (db: number) => Math.max(0, Math.min(H, ((top.current - db) / RTA_RANGE) * H));
   const watch = useRef(new RingWatch());
   const [heard, setHeard] = useState<Heard[]>([]);
   const now = listening && rta ? findRing(rta, rtaFreq) : null;
@@ -130,35 +143,90 @@ export function RingOut({ wedge, onWedge }: { wedge: number; onWedge(n: number):
           {on ? "Mute the wedge" : "Unmute the wedge"}
         </button>
       </div>
-      <svg className="ringout-rta" viewBox={`0 0 ${W} ${H + 22}`} role="img" aria-label={`RTA of ${name(wedge)} after its EQ`}>
-        <rect x={PAD} y={0} width={W - PAD - 8} height={H} className="ringout-bg" />
-        {TICKS.map((f) => (
+      <svg className="ringout-rta" viewBox={`0 0 ${W} ${H + 24}`} role="img" aria-label={`RTA of ${name(wedge)} after its EQ`}>
+        <defs>
+          <linearGradient id="ringout-level" gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={H} y2={0}>
+            <stop offset="0" stopColor="#24548a" />
+            <stop offset="0.6" stopColor="#5aa4ef" />
+            <stop offset="0.82" stopColor="#8fd0ff" />
+            <stop offset="1" stopColor="#f2c14e" />
+          </linearGradient>
+        </defs>
+        <rect x={LEFT} y={0} width={RIGHT - LEFT} height={H} className="ringout-bg" />
+        {MINOR.map((f) => (
+          <line key={f} x1={x(f)} x2={x(f)} y1={0} y2={H} className="ringout-grid minor" />
+        ))}
+        {LABELS.map((f) => (
           <g key={f}>
             <line x1={x(f)} x2={x(f)} y1={0} y2={H} className="ringout-grid" />
-            <text x={x(f)} y={H + 16} textAnchor="middle" className="ringout-tick">
-              {f >= 1000 ? `${f / 1000}k` : f}
+            <text x={Math.min(x(f), RIGHT - 10)} y={H + 17} textAnchor="middle" className="ringout-tick">
+              {freqLabel(f)}
             </text>
           </g>
         ))}
-        <g className="ringout-bars">{rta && listening ? rtaRects(rta, win, x, PAD, W - 8, H) : null}</g>
+        {range(0, RTA_RANGE / 12).map((k) => {
+          const db = top.current - 12 * k;
+          return (
+            <g key={k}>
+              <line x1={LEFT} x2={RIGHT} y1={y(db)} y2={y(db)} className="ringout-grid" />
+              <text x={LEFT - 5} y={y(db) + (k === 0 ? 11 : 4)} textAnchor="end" className="ringout-tick">
+                {db < 0 ? `−${-db}` : db}
+              </text>
+            </g>
+          );
+        })}
+        {rta && listening && (
+          <g>
+            {rta.map((v, i) => {
+              const f = rtaFreq(i);
+              const x0 = Math.max(LEFT, x(f / HALF_BAND) + 0.6);
+              const x1 = Math.min(RIGHT, x(f * HALF_BAND) - 0.6);
+              const ring = now && Math.abs(now.band - i) <= 0;
+              const p = peaks.current[i];
+              return x1 > x0 ? (
+                <g key={i}>
+                  {Number.isFinite(v) && y(v) < H && (
+                    <rect x={x0} y={y(v)} width={x1 - x0} height={H - y(v)} className={ring ? "ringout-bar ring" : "ringout-bar"} />
+                  )}
+                  {Number.isFinite(p) && y(p) < H && <rect x={x0} y={y(p) - 1} width={x1 - x0} height={2} className={ring ? "ringout-peak ring" : "ringout-peak"} />}
+                </g>
+              ) : null;
+            })}
+          </g>
+        )}
         {cuts.map((b) => (
           <g key={b.n} className="ringout-cut">
             <line x1={x(b.freq)} x2={x(b.freq)} y1={0} y2={H} />
             <text x={x(b.freq) + 4} y={H - 6}>
-              {b.gain.toFixed(0)} dB
+              {hz(b.freq)} {b.gain.toFixed(0)} dB
             </text>
           </g>
         ))}
-        {now && (
-          <g className="ringout-ring">
-            <line x1={x(now.freq)} x2={x(now.freq)} y1={0} y2={H} />
-            <rect x={Math.min(x(now.freq) + 6, W - 150)} y={6} width={140} height={26} rx={5} />
-            <text x={Math.min(x(now.freq) + 14, W - 142)} y={24}>
-              Ringing ≈ {hz(now.freq)}
-            </text>
-          </g>
-        )}
+        {heard
+          .filter((h) => !now || Math.abs(Math.log2(h.freq / now.freq)) > 1 / 6)
+          .map((h) => (
+            <path key={h.at} d={`M${x(h.freq) - 6},0 L${x(h.freq) + 6},0 L${x(h.freq)},9 Z`} className="ringout-heard-mark">
+              <title>Heard ringing at {hz(h.freq)}</title>
+            </path>
+          ))}
+        {now && (() => {
+          const cx = x(now.freq);
+          const py = Math.max(44, y(peaks.current[now.band] ?? now.level) - 10);
+          const lw = 168;
+          const lx = Math.max(LEFT + 2, Math.min(RIGHT - lw - 2, cx - lw / 2));
+          return (
+            <g className="ringout-ring">
+              <line x1={cx} x2={cx} y1={py} y2={H} />
+              <rect x={lx} y={py - 36} width={lw} height={30} rx={6} />
+              <path d={`M${cx - 6},${py - 7} L${cx + 6},${py - 7} L${cx},${py} Z`} />
+              <text x={lx + lw / 2} y={py - 16} textAnchor="middle">
+                {hz(now.freq)} · +{now.above.toFixed(0)} dB
+              </text>
+            </g>
+          );
+        })()}
       </svg>
+      <p className="muted ringout-legend">RTA of the wedge after its EQ, a tenth of an octave per bar, in dBFS. The thin line over each bar holds its peak a moment; red marks the ringing frequency, ▼ the ones heard before, green dashes the cuts made.</p>
       <p className={"guided-light " + (now ? "bad" : listening ? "ok" : "")}>
         {!can
           ? "Arm writes: the RTA is set on the wedge and the cuts are written to its EQ."

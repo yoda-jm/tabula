@@ -4365,43 +4365,68 @@ code.wrap {
 }
 .ringout-rta {
   width: 100%;
-  max-width: 900px;
   display: block;
-  margin: 8px 0;
+  margin: 8px 0 2px;
 }
 .ringout-bg {
-  fill: var(--bg);
+  fill: #0b0d12;
 }
 .ringout-grid {
-  stroke: var(--line);
+  stroke: #2a3040;
+  stroke-width: 1;
+}
+.ringout-grid.minor {
+  stroke: #1b2029;
 }
 .ringout-tick {
   fill: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
-.ringout-bars rect {
-  fill: var(--focus);
-  opacity: 0.75;
+.ringout-bar {
+  fill: url(#ringout-level);
+}
+.ringout-bar.ring {
+  fill: var(--danger);
+}
+.ringout-peak {
+  fill: #e8edf5;
+  opacity: 0.85;
+}
+.ringout-peak.ring {
+  fill: #ff8a85;
+  opacity: 1;
 }
 .ringout-cut line {
   stroke: var(--ok);
-  stroke-dasharray: 4 3;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
 }
 .ringout-cut text {
   fill: var(--ok);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ringout-heard-mark {
+  fill: #f2994a;
 }
 .ringout-ring line {
   stroke: var(--danger);
-  stroke-width: 2;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
 }
-.ringout-ring rect {
+.ringout-ring rect,
+.ringout-ring path {
   fill: var(--danger);
 }
 .ringout-ring text {
   fill: #fff;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 700;
+}
+.ringout-legend {
+  font-size: 12px;
+  margin: 0 0 8px;
 }
 .ringout-heard {
   margin: 0 0 8px;

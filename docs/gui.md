@@ -600,8 +600,10 @@ back carries on where it was.
    - **Low cut**: on or off, and from which frequency, as the profile says,
      set with a click.
    - **Ring out**: the wedge's bus is chosen and the RTA set on it after
-     its EQ. A band standing 10 dB above the octave around it is marked
-     on the RTA with its frequency the moment it pops up, and kept in a
+     its EQ, drawn as an analyser: a bar per tenth of an octave on a log
+     axis from 20 Hz to 20 kHz, a dBFS scale that follows the level, and
+     each bar's peak held a moment. A band standing 10 dB above the octave around it turns red
+     with its frequency and how far it stands out the moment it pops up, and kept in a
      *Heard ringing* list once it held for five frames (about a quarter of
      a second). *Mute the wedge*, then *Cut*: a narrow parametric cut of
      6 dB on a free band of the bus EQ, 3 dB deeper if it rings again at

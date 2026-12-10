@@ -523,3 +523,55 @@ export function planCut(bands: EqBand[], freq: number): { n: number; freq: numbe
 
 /** formatHz writes a frequency for people: "630 Hz", "2.5 kHz". */
 export const hz = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(f >= 10000 ? 0 : 1)} kHz` : `${Math.round(f)} Hz`);
+
+/** PEAK_HOLD_MS is how long a band's peak stays put before it falls. */
+export const PEAK_HOLD_MS = 1500;
+/** PEAK_FALL is how fast a held peak falls after that, in dB per second. */
+export const PEAK_FALL = 20;
+
+/**
+ * PeakHold keeps each RTA band's highest level for PEAK_HOLD_MS, then lets
+ * it fall at PEAK_FALL dB/s: a ring that popped for a moment stays on the
+ * screen long enough to be read.
+ */
+export class PeakHold {
+  private level: number[] = [];
+  private at: number[] = [];
+  push(values: number[], now: number): number[] {
+    values.forEach((v, i) => {
+      if (!Number.isFinite(v)) return;
+      const held = this.peak(i, now);
+      if (!Number.isFinite(held) || v >= held) {
+        this.level[i] = v;
+        this.at[i] = now;
+      }
+    });
+    return values.map((_, i) => this.peak(i, now));
+  }
+  /** peak is band i's held level at now. */
+  peak(i: number, now: number): number {
+    const l = this.level[i];
+    if (l === undefined) return NaN;
+    const late = now - this.at[i] - PEAK_HOLD_MS;
+    return late > 0 ? l - (PEAK_FALL * late) / 1000 : l;
+  }
+  clear() {
+    this.level = [];
+    this.at = [];
+  }
+}
+
+/** RTA_RANGE is the height of the ring-out analyser, in dB. */
+export const RTA_RANGE = 60;
+
+/**
+ * rtaTop is the analyser's top, in dB on a 6 dB step, following the loudest
+ * held peak with 3 dB of room: raised at once, lowered only once the peak
+ * is 12 dB under it, so the scale does not jump about. -90 to 0.
+ */
+export function rtaTop(previous: number, loudest: number): number {
+  if (!Number.isFinite(loudest)) return Number.isFinite(previous) ? previous : -30;
+  const want = Math.min(0, Math.max(-90 + RTA_RANGE, Math.ceil((loudest + 3) / 6) * 6));
+  if (!Number.isFinite(previous) || want > previous || loudest < previous - 12) return want;
+  return previous;
+}
