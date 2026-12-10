@@ -570,12 +570,11 @@ itself. What it was doing is kept by the browser, so another page and
 back carries on where it was.
 
 1. **Channels**: what must be done before (PA and monitors, stage wiring,
-   patch and names, +48 V, the pre-show check's summary), then the
+   patch and names, +48 V, routing (channels to the main, sends to the
+   monitor buses, buses to their outputs), the pre-show check's summary), then the
    channels to check, each with an **instrument profile** (lead vocal,
    kick, snare, bass, electric guitar…) guessed from its name (*Vx Theo*,
-   *Caisse claire*, *Kick*) and changed from a list; then their **running
-   order**, a position for each or *Group by colour*: musicians do not all
-   arrive together, and the drums are often first.
+   *Caisse claire*, *Kick*) and changed from a list.
 2. **Steps**: line check, front of house, ring out the monitors, gain, low
    cut, EQ, dynamics, the musicians' monitors, the whole band, save; with
    three sets ready: *Quick baseline* (line check, gain, low cut, save),
@@ -584,13 +583,16 @@ back carries on where it was.
 3. **Soundcheck**: one screen per step and per channel. The line check of
    every channel first, then the empty-room steps, then channel by channel
    its gain, low cut, EQ and dynamics, while the musician plays it (or step
-   by step). The channels, in their console colours, sit above each
-   screen: a tap goes to the one on stage now. Each screen says what to
-   do and why, takes a note, and is *Done*, *Skipped* or to *Come back
-   to*.
-   - **Line check**: the channel's meter, *Signal found* from −50 dBFS, and
-     the other chosen channels that hear the same sound (bleed, or lines
-     crossed).
+   by step). The list of the chosen channels, in their console colours,
+   sits above each screen with a green tick on those done: *Done, next*
+   goes on, and a tap on a channel goes straight to it, as musicians do
+   not all arrive together and the drums are often first. Each screen
+   says what to do and why, takes a note, and is *Done*, *Skipped* or to
+   *Come back to*.
+   - **Line check**: the channel's meter, *Signal found* from −50 dBFS,
+     and a red alert when another chosen channel has signal while this
+     one is tested (bleed, or lines crossed): it is marked in the list
+     too.
    - **Gain**: the loudest peak and the average of the last minute against
      the profile's target peak (−15 dBFS for voices and overheads, −12 for
      the rest, ±3 dB), and a button setting the headamp to bring the peak

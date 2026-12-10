@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRESETS, PROFILES, PeakWindow, RING_FRAMES, RingWatch, STEPS, findRing, formatGain, gainState, guessProfile, hz, lineCheck, moveChannel, planCut, plan, report, screenKey, suggestGain, summarize } from "./guided";
+import { PRESETS, PROFILES, PeakWindow, RING_FRAMES, RingWatch, STEPS, findRing, formatGain, gainState, guessProfile, hz, lineCheck, planCut, plan, report, screenKey, suggestGain, summarize } from "./guided";
 
 describe("guided soundcheck", () => {
   it("guesses profiles from the channel names, French and English", () => {
@@ -141,8 +141,4 @@ describe("ringing out", () => {
     expect(hz(2512)).toBe("2.5 kHz");
   });
 
-  it("moves a channel in the running order", () => {
-    expect(moveChannel(["/ch/12", "/ch/01", "/ch/03"], "/ch/03", 0)).toEqual(["/ch/03", "/ch/12", "/ch/01"]);
-    expect(moveChannel(["/ch/12", "/ch/01", "/ch/03"], "/ch/12", 9)).toEqual(["/ch/01", "/ch/03", "/ch/12"]);
-  });
 });

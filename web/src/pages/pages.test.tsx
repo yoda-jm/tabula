@@ -194,7 +194,6 @@ describe("pages", () => {
       index: 0,
       outcomes: { "linecheck:/ch/03": "done", "gain:/ch/12": "redo" },
       notes: { "gain:/ch/12": "louder at the show" },
-      order: ["/ch/12", "/ch/03"],
       wedge: 1,
     };
     let kept = "";
@@ -209,12 +208,12 @@ describe("pages", () => {
       const setup = show({});
       expect(setup).toContain("Before the soundcheck");
       expect(setup).toContain("Vx Theo");
-      expect(setup).toContain("Running order");
-      expect(setup.indexOf("Vx Theo", setup.indexOf("Running order"))).toBeLessThan(setup.indexOf("Snare", setup.indexOf("Running order")));
       expect(show({ phase: "steps" })).toContain("Quick baseline");
       const titles = ["Line check", "Line check", "Front of house", "Ring out the monitors", "Gain", "Low cut", "EQ", "Dynamics", "Gain", "Low cut", "EQ", "Dynamics", "Musicians&#x27; monitors", "Whole band", "Save"];
       titles.forEach((t, index) => expect(show({ phase: "run", index }), String(index)).toContain(t));
-      expect(show({ phase: "run", index: 4 })).toContain("Target peak");
+      const gain = show({ phase: "run", index: 4 });
+      expect(gain).toContain("Target peak");
+      expect(gain).toContain("guided-list");
       const ring = show({ phase: "run", index: 3 });
       expect(ring).toContain("closer to the wedge");
       expect(ring).toContain("Mute the wedge");

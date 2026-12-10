@@ -20,13 +20,12 @@
   profile guessed from its name, the steps are ticked (or *Quick
   baseline*, *Full soundcheck*, *Learning*), then one screen per step and
   channel says what to do and why: the line check finds the signal and
-  the channels that hear it too, the gain shows the last minute's peak
+  raises an alert when another channel has signal too (crossed lines), the gain shows the last minute's peak
   against the profile's target and sets the headamp with a click, the low
   cut is set as the profile suggests, and ringing out a wedge shows its
   RTA with the ringing frequency marked as it pops up, mutes the wedge
-  and cuts it on the bus EQ with a click. The channels go in any order
-  (positions, grouped by colour) and a tap on a channel's colour goes to
-  it. A summary and a text report at the end. It proposes, never raises
+  and cuts it on the bus EQ with a click. The channels, listed at the top with a
+  green tick once done, go in any order: next, or a tap on one. A summary and a text report at the end. It proposes, never raises
   a level by itself (`lib/guided.ts`).
 - **Live CUE**: a new CUE page listens to a channel of the console's card
   live, as it is captured, on the phone or computer showing the page or

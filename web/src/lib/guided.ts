@@ -523,10 +523,3 @@ export function planCut(bands: EqBand[], freq: number): { n: number; freq: numbe
 
 /** formatHz writes a frequency for people: "630 Hz", "2.5 kHz". */
 export const hz = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(f >= 10000 ? 0 : 1)} kHz` : `${Math.round(f)} Hz`);
-
-/** moveChannel moves a channel to a position (0-based) in the running order. */
-export function moveChannel(order: string[], strip: string, to: number): string[] {
-  const rest = order.filter((c) => c !== strip);
-  const at = Math.max(0, Math.min(rest.length, to));
-  return [...rest.slice(0, at), strip, ...rest.slice(at)];
-}

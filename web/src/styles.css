@@ -4286,21 +4286,23 @@ code.wrap {
 .guided-global {
   padding-left: 20px;
 }
-.guided-order {
+.guided-list {
   list-style: none;
   padding: 0;
-  margin: 0;
+  margin: 0 0 12px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
-.guided-order li {
+.guided-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
+  padding: 3px 6px 3px 3px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
 }
-.guided-order .scribble,
-.guided-jump .scribble {
+.guided-item .scribble {
   width: auto;
   min-height: 0;
   flex-direction: row;
@@ -4308,19 +4310,54 @@ code.wrap {
   gap: 6px;
   padding: 4px 10px;
 }
-.guided-order .scribble {
-  min-width: 170px;
-  justify-content: flex-start;
-}
-.guided-jump .scribble.selected {
+.guided-item .scribble.selected {
   outline: 2px solid var(--text);
   outline-offset: 1px;
 }
-.guided-jump {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 10px;
+.guided-tick {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1.5px solid var(--line);
+  font-weight: 800;
+  font-size: 14px;
+}
+.guided-item.done .guided-tick {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #0b0d11;
+}
+.guided-item.redo .guided-tick {
+  border-color: var(--busy);
+  color: var(--busy);
+}
+.guided-item.skipped .guided-tick {
+  color: var(--muted);
+}
+.guided-item.heard {
+  border-color: var(--busy);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--busy) 45%, transparent);
+}
+.guided-heard {
+  color: var(--busy);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.guided-cross {
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  margin-top: 8px;
+  border-left: 4px solid var(--busy);
+  background: color-mix(in srgb, var(--busy) 12%, var(--panel));
+}
+.guided-cross.bad {
+  border-left-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--panel));
+}
+.guided-cross p {
+  margin: 4px 0 0;
 }
 .ringout-bar {
   align-items: flex-end;

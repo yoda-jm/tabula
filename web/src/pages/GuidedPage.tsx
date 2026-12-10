@@ -21,7 +21,7 @@ import {
   guessProfile,
   isNamed,
   lineCheck,
-  moveChannel,
+  SIGNAL,
   plan,
   profileById,
   report,
@@ -53,14 +53,12 @@ export interface GuidedState {
   index: number;
   outcomes: Record<string, Outcome>;
   notes: Record<string, string>;
-  /** the running order of the chosen channels (the ones missing follow in console order) */
-  order: string[];
   /** the wedge being rung out: bus 1-16 */
   wedge: number;
 }
 
 export const GUIDED_KEY = "tabula.guided";
-const START: GuidedState = { phase: "setup", channels: {}, steps: PRESETS[0].steps, preset: "quick", byStep: false, index: 0, outcomes: {}, notes: {}, order: [], wedge: 1 };
+const START: GuidedState = { phase: "setup", channels: {}, steps: PRESETS[0].steps, preset: "quick", byStep: false, index: 0, outcomes: {}, notes: {}, wedge: 1 };
 
 const CHANNELS = range(1, 32).map((n) => `/ch/${two(n)}`);
 
@@ -69,6 +67,7 @@ const PREREQUISITES = [
   "PA and monitors installed, powered and connected",
   "Stage wired: mics, DIs, multicore or stage box",
   "Channels patched and named, +48 V where needed",
+  "Routing set, even if it is quick: channels to the main L/R, monitor sends to their buses, buses and main to their outputs",
   "The pre-show check without a red line",
 ];
 
@@ -88,7 +87,7 @@ export function GuidedPage() {
   const [st, setSt] = usePersistent<GuidedState>(GUIDED_KEY, START);
   const s = { ...START, ...st };
   const update = (p: Partial<GuidedState>) => setSt({ ...s, ...p });
-  const chosen = runningOrder(s);
+  const chosen = chosenOf(s);
   const screens = useMemo(() => plan(chosen, s.steps, s.byStep), [chosen.join(","), s.steps.join(","), s.byStep]); // eslint-disable-line react-hooks/exhaustive-deps
   const preset = PRESETS.find((p) => p.id === s.preset);
 
@@ -139,10 +138,9 @@ interface PhaseProps {
   update(p: Partial<GuidedState>): void;
 }
 
-/** runningOrder is the chosen channels in the order they are checked: as set, then the others in console order. */
-export function runningOrder(st: GuidedState): string[] {
-  const chosen = CHANNELS.filter((c) => st.channels[c]);
-  return [...(st.order ?? []).filter((c) => st.channels[c]), ...chosen.filter((c) => !(st.order ?? []).includes(c))];
+/** chosenOf is the chosen channels, in console order: any of them can be picked at any time during the soundcheck. */
+export function chosenOf(st: GuidedState): string[] {
+  return CHANNELS.filter((c) => st.channels[c]);
 }
 
 function Setup({ st, update }: PhaseProps) {
@@ -196,7 +194,6 @@ function Setup({ st, update }: PhaseProps) {
           ))}
         </ul>
       </section>
-      {count > 0 && <OrderCard st={st} update={update} />}
       <div className="row guided-nav">
         <span className="topbar-gap" />
         <button type="button" className="btn primary" disabled={!count} onClick={() => update({ phase: "steps" })}>
@@ -204,46 +201,6 @@ function Setup({ st, update }: PhaseProps) {
         </button>
       </div>
     </>
-  );
-}
-
-/** OrderCard sets the running order: musicians come when they come, and the drums are often checked first. */
-function OrderCard({ st, update }: PhaseProps) {
-  const order = runningOrder(st);
-  const colour = (c: string) => Number(store.getValue(`${c}/config/color`)?.value ?? 0) % 8;
-  const move = (c: string, to: number) => update({ order: moveChannel(order, c, to) });
-  return (
-    <section className="card">
-      <header className="section-head">
-        <h2>Running order</h2>
-        <button type="button" className="btn" onClick={() => update({ order: [...order].sort((a, b) => colour(a) - colour(b) || order.indexOf(a) - order.indexOf(b)) })}>
-          Group by colour
-        </button>
-      </header>
-      <p className="muted">The order the channels are checked in: whoever is on stage first, the drums before the rest… It can change during the soundcheck too.</p>
-      <ol className="guided-order">
-        {order.map((c, i) => (
-          <li key={c}>
-            <select className="input num" aria-label={`Position of ${channelName(c)}`} value={i} onChange={(e) => move(c, Number(e.target.value))}>
-              {order.map((_, j) => (
-                <option key={j} value={j}>
-                  {j + 1}
-                </option>
-              ))}
-            </select>
-            <Scribble strip={stripByPath(c)!} nameAddr={`${c}/config/name`} colorAddr={`${c}/config/color`} />
-            <span className="muted">{profileById(st.channels[c]).label}</span>
-            <span className="topbar-gap" />
-            <button type="button" className="btn" aria-label="Earlier" disabled={i === 0} onClick={() => move(c, i - 1)}>
-              ↑
-            </button>
-            <button type="button" className="btn" aria-label="Later" disabled={i === order.length - 1} onClick={() => move(c, i + 1)}>
-              ↓
-            </button>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }
 
@@ -346,7 +303,7 @@ function Run({ st, update, screens, explain }: PhaseProps & { screens: Screen[];
       <div className="guided-progress" aria-hidden>
         <span style={{ width: `${((index + 1) / screens.length) * 100}%` }} />
       </div>
-      <JumpBar screens={screens} index={index} order={runningOrder(st)} onJump={(i) => update({ index: i })} />
+      <ChannelList screens={screens} index={index} channels={chosenOf(st)} outcomes={st.outcomes} onJump={(i) => update({ index: i })} />
       <p className="guided-todo">{step.todo}</p>
       <ScreenHelp key={key} screen={screen} channels={st.channels} wedge={st.wedge ?? 1} onWedge={(wedge) => update({ wedge })} />
       <details className="guided-why" open={explain}>
@@ -374,7 +331,7 @@ function Run({ st, update, screens, explain }: PhaseProps & { screens: Screen[];
           Skip
         </button>
         <button type="button" className="btn primary" onClick={() => finish("done")}>
-          Done
+          Done, next
         </button>
       </div>
     </section>
@@ -382,23 +339,39 @@ function Run({ st, update, screens, explain }: PhaseProps & { screens: Screen[];
 }
 
 /**
- * JumpBar goes to another channel at once, in its console colour: the one
- * on stage now. It opens the channel's screen of the same step, else its
- * first screen.
+ * ChannelList is the list of the chosen channels above a channel step, in
+ * their console colours: a green tick once the channel's screen of this
+ * step is done, a tap to go to any of them (whoever is on stage now). On
+ * the line check, a channel other than the one tested that hears a sound
+ * lights up: two lines crossed, or bleed.
  */
-function JumpBar({ screens, index, order, onJump }: { screens: Screen[]; index: number; order: string[]; onJump(i: number): void }) {
+function ChannelList({ screens, index, channels, outcomes, onJump }: { screens: Screen[]; index: number; channels: string[]; outcomes: Record<string, Outcome>; onJump(i: number): void }) {
   const cur = screens[index];
+  const live = cur.step === "linecheck";
+  const others = useMemo(() => (live ? channels.filter((c) => c !== cur.strip) : []), [live, cur.strip, channels.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const w = useWindows(others, CROSS_WINDOW);
+  if (!cur.strip) return null;
   const go = (c: string) => {
     const same = screens.findIndex((s) => s.strip === c && s.step === cur.step);
     const any = screens.findIndex((s) => s.strip === c);
     if (same >= 0 || any >= 0) onJump(same >= 0 ? same : any);
   };
   return (
-    <div className="guided-jump" role="group" aria-label="Go to a channel">
-      {order.map((c) => (
-        <Scribble key={c} strip={stripByPath(c)!} nameAddr={`${c}/config/name`} colorAddr={`${c}/config/color`} selected={cur.strip === c} onClick={() => go(c)} />
-      ))}
-    </div>
+    <ul className="guided-list" aria-label="Channels">
+      {channels.map((c) => {
+        const o = outcomes[screenKey({ step: cur.step, strip: c })];
+        const heard = live && c !== cur.strip && (w.get(c)?.peak ?? -Infinity) >= SIGNAL;
+        return (
+          <li key={c} className={"guided-item" + (o ? " " + o : "") + (heard ? " heard" : "")}>
+            <span className="guided-tick" aria-label={o ? OUTCOME_LABELS[o] : "not done"}>
+              {o === "done" ? "✓" : o === "skipped" ? "–" : o === "redo" ? "↺" : ""}
+            </span>
+            <Scribble strip={stripByPath(c)!} nameAddr={`${c}/config/name`} colorAddr={`${c}/config/color`} selected={cur.strip === c} onClick={() => go(c)} />
+            {heard && <span className="guided-heard">signal</span>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -500,7 +473,7 @@ function PageLink({ page, strip, label }: { page: "channel" | "usb" | "fx" | "mi
 }
 
 /** useWindows keeps a PeakWindow per channel from the input meters while the screen shows. */
-function useWindows(strips: string[]): Map<string, PeakWindow> {
+function useWindows(strips: string[], windowMs = 60_000): Map<string, PeakWindow> {
   const values = useGroup("0");
   const windows = useRef(new Map<string, PeakWindow>());
   useEffect(() => {
@@ -508,22 +481,26 @@ function useWindows(strips: string[]): Map<string, PeakWindow> {
     const now = Date.now();
     strips.forEach((s) => {
       let w = windows.current.get(s);
-      if (!w) windows.current.set(s, (w = new PeakWindow()));
+      if (!w) windows.current.set(s, (w = new PeakWindow(windowMs)));
       w.push(toDbfs(values[Number(s.slice(-2)) - 1] ?? 0), now);
     });
-  }, [values, strips]);
+  }, [values, strips, windowMs]);
   return windows.current;
 }
+
+/** CROSS_WINDOW is how long a sound heard on another channel stays shown during a line check. */
+const CROSS_WINDOW = 5000;
 
 const fmtDb = (db: number) => (Number.isFinite(db) ? `${db.toFixed(1)} dBFS` : "—");
 
 function LineCheckHelp({ strip, hint, others }: { strip: string; hint: string; others: string[] }) {
-  const all = useMemo(() => [strip, ...others], [strip, others.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
-  const w = useWindows(all);
-  const own = w.get(strip)?.peak ?? -Infinity;
+  const mine = useMemo(() => [strip], [strip]);
+  const rest = useMemo(() => others, [others.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const own = useWindows(mine).get(strip)?.peak ?? -Infinity;
+  const w = useWindows(rest, CROSS_WINDOW);
   const v = lineCheck(
     own,
-    others.map((o) => ({ strip: o, peak: w.get(o)?.peak ?? -Infinity })),
+    rest.map((o) => ({ strip: o, peak: w.get(o)?.peak ?? -Infinity })),
   );
   const s = stripByPath(strip)!;
   return (
@@ -535,10 +512,17 @@ function LineCheckHelp({ strip, hint, others }: { strip: string; hint: string; o
           {v.state === "ok" ? `Signal found (peak ${fmtDb(own)}).` : v.state === "elsewhere" ? "Nothing here, but another channel hears it." : "Waiting for a sound…"}
         </p>
         {v.others.length > 0 && (
-          <p className="muted">
-            Also heard on: {v.others.map(channelName).join(", ")}
-            {v.state === "elsewhere" ? ": crossed or mislabelled lines?" : " (bleed, or two lines crossed)"}
-          </p>
+          <div className={"guided-cross " + (v.state === "elsewhere" ? "bad" : "warn")} role="alert">
+            <strong>
+              {v.state === "elsewhere" ? "Heard on another channel: " : "Also heard on: "}
+              {v.others.map(channelName).join(", ")}
+            </strong>
+            <p>
+              {v.state === "elsewhere"
+                ? "This line answers on another channel: crossed cables, or a wrong patch or label. Check the stage box input and the patch."
+                : "If only this source is playing, the other line is crossed with it or patched twice; a little bleed from a loud source nearby is normal."}
+            </p>
+          </div>
         )}
       </div>
     </div>
