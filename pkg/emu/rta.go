@@ -124,10 +124,17 @@ func (s *Server) rta(lv *mixLevels, now time.Time) []uint32 {
 	if b := src % rtaPostEQ; b >= 48 && b < 64 {
 		tones = s.ringing(r, b-47, tap.level)
 	}
+	var room []float64
+	if m := s.cfg.MeasureMic; m > 0 && src%rtaPostEQ == m-1 {
+		room = s.roomBands(r, t)
+	}
 	out := make([]uint32, rtaBands/2)
 	for i := range rtaBands {
 		f := rtaFreq(i)
 		db := base + rtaShape(src%rtaPostEQ, i, t)
+		if room != nil {
+			db = room[i]
+		}
 		for _, fl := range filters {
 			db += fl(f)
 		}

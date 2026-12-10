@@ -43,6 +43,9 @@ type Config struct {
 	Inputs func() [40]float64
 	// Feedback makes buses ring, for trying a ring-out (feedback.go).
 	Feedback []Feedback
+	// MeasureMic, 1-32, is a channel hearing the PA through a room while
+	// the oscillator plays pink noise into the main L/R (room.go).
+	MeasureMic int
 }
 
 // Client is a remote peer seen by the emulator.

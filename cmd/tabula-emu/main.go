@@ -45,6 +45,7 @@ func main() {
 		unhandled = flag.String("unhandled-log", "", "append every unhandled request to this JSON lines file")
 		verbose   = flag.Bool("v", false, "log every unhandled request, not only the first of each kind")
 		feedback  = flag.String("feedback", "", "make buses ring, to try a ring-out: bus:freq[:margin dB], comma separated, e.g. 1:2500:4,1:630:8")
+		measure   = flag.Int("measure-mic", 0, "channel (1-32) hearing the PA through a room while the oscillator plays pink noise into the main L/R, to try a PA EQ")
 		showVer   = flag.Bool("version", false, "print the version and exit")
 	)
 	flag.Parse()
@@ -60,13 +61,13 @@ func main() {
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 	log.Info("tabula-emu", "version", ver)
-	if err := run(log, *listen, *model, *name, *firmware, *sceneFile, *save, *libDir, *presets, *usbDir, *httpAddr, *unhandled, *feedback); err != nil {
+	if err := run(log, *listen, *model, *name, *firmware, *sceneFile, *save, *libDir, *presets, *usbDir, *httpAddr, *unhandled, *feedback, *measure); err != nil {
 		log.Error("tabula-emu", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run(log *slog.Logger, listen, model, name, firmware, sceneFile, save, libDir, presets, usbDir, httpAddr, unhandled, feedback string) error {
+func run(log *slog.Logger, listen, model, name, firmware, sceneFile, save, libDir, presets, usbDir, httpAddr, unhandled, feedback string, measure int) error {
 	model = strings.ToUpper(model)
 	if !contains(models, model) {
 		return fmt.Errorf("unknown model %q (known: %s)", model, strings.Join(models, ", "))
@@ -97,7 +98,10 @@ func run(log *slog.Logger, listen, model, name, firmware, sceneFile, save, libDi
 	if err != nil {
 		return err
 	}
-	srv := emu.New(emu.Config{Model: schema.Model(model), Name: name, Firmware: firmware, UnhandledLog: jsonl, Logger: log, Feedback: fb}, st)
+	if measure < 0 || measure > 32 {
+		return fmt.Errorf("-measure-mic %d: a channel 1-32", measure)
+	}
+	srv := emu.New(emu.Config{Model: schema.Model(model), Name: name, Firmware: firmware, UnhandledLog: jsonl, Logger: log, Feedback: fb, MeasureMic: measure}, st)
 	if libDir != "" {
 		n, err := srv.LoadLibrary(libDir)
 		if err != nil {

@@ -37,13 +37,17 @@ function display(addr: string): number {
 }
 
 /** write sets a parameter from its shown value (dB, Hz), through its type's steps. */
-function write(addr: string, value: number) {
+export function write(addr: string, value: number) {
   const t = store.leaf(addr)?.field.type;
-  if (t) store.set(addr, fromDisplay(t, Math.max(t.min ?? value, Math.min(t.max ?? value, value))));
+  if (!t) return;
+  // a type's ends can run either way (Q goes from 10 down to 0.3)
+  const lo = Math.min(t.min ?? value, t.max ?? value);
+  const hi = Math.max(t.min ?? value, t.max ?? value);
+  store.set(addr, fromDisplay(t, Math.max(lo, Math.min(hi, value))));
 }
 
 /** writeEnum sets an enum parameter by its name. */
-function writeEnum(addr: string, name: string) {
+export function writeEnum(addr: string, name: string) {
   const i = store.leaf(addr)?.field.type.names?.indexOf(name) ?? -1;
   if (i >= 0) store.set(addr, i);
 }

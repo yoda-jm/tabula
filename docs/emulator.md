@@ -149,6 +149,12 @@ muting the bus. While it rings, the bus's RTA shows the tone as feedback
 looks: about −8 dBFS in the one band it falls in, its neighbours far
 below, 30 dB and more above the rest (`feedback.go`).
 
+`-measure-mic ch` makes channel `ch` (1-32) a measurement mic in a room:
+while the oscillator plays pink noise into L, R or L+R, its RTA shows the
+noise through a typical small venue (a low end lifted by the room, a dip
+near 2.8 kHz, the highs falling with distance) and through the main EQ, so
+an EQ drawn from it flattens it (`room.go`).
+
 M32-Edit draws the RTA only above −(range + gain) dB, from the `/-prefs/rta`
 values: 30 dB range and the RTA gain, or 60 dB range and `gain30` when
 `range` is ON.

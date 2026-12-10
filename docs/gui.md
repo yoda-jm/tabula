@@ -599,6 +599,22 @@ back carries on where it was.
      there (*Fine-tune* when it is on target already).
    - **Low cut**: on or off, and from which frequency, as the profile says,
      set with a click.
+   - **Front of house**: a first EQ of the PA on pink noise. The
+     oscillator plays pink noise into L+R (after asking), a mic in the
+     room on a channel is read by the RTA, averaged over 8 seconds and
+     over as many places as wanted. The mic's own response is taken out:
+     measurement mics (Behringer ECM8000, miniDSP UMIK-1, Dayton EMM-6,
+     dbx RTA-M) are taken as flat, or from their calibration file (REW's
+     format, a "frequency dB" line per point), and trusted from 25 Hz to
+     12 kHz, 20 Hz to 16 kHz with the file; vocal mics (Shure SM58, Beta
+     58A, Sennheiser e835, e845, e935, e945) as a fallback, their
+     published curve taken out (approximated, ±2 dB, `lib/mics.ts`), only
+     from 150 Hz to 8 kHz and with broad bands. Up to four bands are
+     fitted on the main EQ (bands 2 to 5) against a flat target or a
+     gentle tilt: cuts to −9 dB, boosts to +3 dB in all and only between
+     100 Hz and 8 kHz, never filling a roll-off (`lib/autoeq.ts`). Applied
+     with a click, measured again, then finished by ear with a reference
+     track.
    - **Ring out**: the wedge's bus is chosen and the RTA set on it after
      its EQ, drawn as an analyser: a bar per tenth of an octave on a log
      axis from 20 Hz to 20 kHz, a dBFS scale that follows the level, and

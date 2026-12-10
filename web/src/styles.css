@@ -4432,3 +4432,69 @@ code.wrap {
   margin: 0 0 8px;
   padding-left: 20px;
 }
+
+.pinkeq-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.pinkeq-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.pinkeq-plot {
+  width: 100%;
+  display: block;
+  margin: 8px 0 2px;
+}
+.pinkeq-out {
+  fill: #2a2f3a;
+  opacity: 0.6;
+}
+.pinkeq-out-label {
+  fill: var(--muted);
+  font-size: 12px;
+}
+.pinkeq-zero {
+  stroke: #56607a;
+  stroke-width: 1.5;
+}
+.pinkeq-heard,
+.pinkeq-eq,
+.pinkeq-after {
+  fill: none;
+  stroke-width: 2.5;
+}
+.pinkeq-heard {
+  stroke: var(--focus);
+}
+.pinkeq-eq {
+  stroke: #f2c14e;
+}
+.pinkeq-after {
+  stroke: var(--ok);
+  stroke-dasharray: 6 4;
+}
+.pinkeq-key {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  vertical-align: middle;
+  margin: 0 4px 0 10px;
+}
+.pinkeq-key.heard {
+  background: var(--focus);
+}
+.pinkeq-key.eq {
+  background: #f2c14e;
+}
+.pinkeq-key.after {
+  background: var(--ok);
+}
+.pinkeq-bands {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}

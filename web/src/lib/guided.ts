@@ -35,8 +35,8 @@ export const STEPS: Step[] = [
     id: "foh",
     label: "Front of house",
     scope: "global",
-    todo: "Play a reference track you know well through the PA and walk the room: front, back, both sides.",
-    why: "Hearing the system with music you know, before the band, tells you what the room and the PA add. Engineers use a well-known track with a natural voice, looped while they walk (Mix, Yamaha).",
+    todo: "A first EQ of the PA on pink noise, with a mic in the room, then a reference track you know well, walking the room: front, back, both sides.",
+    why: "Pink noise measured at a few places shows what the PA and the room add, and a measurement mic hears it as it is (a vocal mic only roughly, between 150 Hz and 8 kHz). The ears finish: a well-known track with a natural voice, looped while walking, tells what the measure cannot (Mix, Yamaha, Rational Acoustics).",
   },
   {
     id: "ringout",

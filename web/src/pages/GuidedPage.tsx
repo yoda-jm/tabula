@@ -38,6 +38,7 @@ import { prettyText, toDisplay } from "../lib/values";
 import { useCanWrite, useNodes, useValue } from "../store/hooks";
 import { store } from "../store/store";
 import { CheckSummaryLine } from "./CheckPage";
+import { PinkEq } from "./PinkEq";
 import { RingOut } from "./RingOut";
 import { Scribble } from "../components/Scribble";
 
@@ -402,7 +403,10 @@ function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; chan
       );
     case "foh":
       return (
-        <Help>
+        <>
+          <PinkEq />
+          <details className="guided-why" open>
+            <summary>Then by ear</summary>
           <ol>
             <li>Play a track you know well, with a natural voice, through a stereo channel (the laptop into the card, or the console's USB player), looped.</li>
             <li>Listen from the front, the back and both sides of the room.</li>
@@ -410,7 +414,8 @@ function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; chan
             <li>Bypass the main EQ to compare: if it sounds worse with your changes, you cut too much.</li>
           </ol>
           <PageLink page="usb" label="Play a track from the console's USB stick" />
-        </Help>
+          </details>
+        </>
       );
     case "ringout":
       return (

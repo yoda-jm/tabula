@@ -27,6 +27,13 @@
   and cuts it on the bus EQ with a click. The channels, listed at the top with a
   green tick once done, go in any order: next, or a tap on one. A summary and a text report at the end. It proposes, never raises
   a level by itself (`lib/guided.ts`).
+- **PA EQ on pink noise**: the soundcheck's front of house step plays
+  pink noise into the main L/R, averages a room mic's RTA over several
+  places, takes the mic's response out (measurement mics, with their
+  calibration file, or vocal mics as a fallback, from 150 Hz to 8 kHz)
+  and fits up to four broad bands on the main EQ, mostly cuts, to apply
+  with a click. `tabula-emu -measure-mic 32` makes a channel hear the PA
+  through a room, to try it.
 - **Ringing buses in the emulator**: `tabula-emu -feedback 1:2500:4`
   makes bus 1 ring at 2.5 kHz, 4 dB over unity: one RTA band far above
   the rest, stopped by a deep enough cut on the bus EQ or by muting it.

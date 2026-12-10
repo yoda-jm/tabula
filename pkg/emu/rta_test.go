@@ -149,3 +149,30 @@ func TestParseFeedback(t *testing.T) {
 		}
 	}
 }
+
+func TestRTAMeasureMic(t *testing.T) {
+	s, _ := start(t)
+	s.cfg.MeasureMic = 32
+	now := time.Now()
+	s.setInt("/-stat/rtasource", 31)
+	quiet := rtaAt(t, s, now)
+	apply(t, s, "/config/osc -20 1k00 1k00 F1 PINK 18")
+	s.setInt("/-stat/osc/on", 1)
+	v := rtaAt(t, s, now)
+	const b100, b1k = 24, 57 // 103 Hz, 1 kHz
+	if v[b1k] < -30 || v[b1k] > -22 || v[b1k] == quiet[b1k] {
+		t.Fatalf("pink noise at 1 kHz: %.1f dB", v[b1k])
+	}
+	if d := v[b100] - v[b1k]; d < 4 {
+		t.Errorf("room bass: %+.1f dB at 100 Hz against 1 kHz", d)
+	}
+	// A main EQ cut at 100 Hz shows on the mic.
+	apply(t, s, "/main/st/eq ON", "/main/st/eq/2 PEQ 100.0 -6.00 1.0")
+	if d := rtaAt(t, s, now)[b100] - v[b100]; d > -4 {
+		t.Errorf("main EQ cut: %+.1f dB at 100 Hz", d)
+	}
+	s.setInt("/-stat/osc/on", 0)
+	if v := rtaAt(t, s, now); v[b1k] < -40 && quiet[b1k] > -40 {
+		t.Errorf("oscillator off: the channel's own sound should be back")
+	}
+}
