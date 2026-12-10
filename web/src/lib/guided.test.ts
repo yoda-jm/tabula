@@ -99,7 +99,7 @@ describe("guided soundcheck", () => {
     expect(summarize(s, outcomes)).toEqual({ done: 1, skipped: 0, redo: 1, open: 1 });
     const r = report(s, outcomes, { "gain:/ch/01": "singer louder at the show" }, () => "Voix", new Date(0));
     expect(r).toContain("done  Line check · Voix");
-    expect(r).toContain("to redo  Gain · Voix: singer louder at the show");
+    expect(r).toContain("to redo  Gain with the musician · Voix: singer louder at the show");
     expect(r).toContain("not done  Save");
   });
 });

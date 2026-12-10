@@ -594,10 +594,12 @@ back carries on where it was.
      and a red alert when another chosen channel has signal while this
      one is tested (bleed, or lines crossed): it is marked in the list
      too.
-   - **Gain**: the loudest peak and the average of the last minute against
+   - **Gain with the musician**: the loudest peak and the average of the last minute against
      the profile's target peak (−15 dBFS for voices and overheads, −12 for
      the rest, ±3 dB), and a button setting the headamp to bring the peak
-     there (*Fine-tune* when it is on target already).
+     there (*Fine-tune* when it is on target already). A vocal mic's
+     gain was set before its ring-out: this screen only fine-tunes it, and
+     says to ring it out again past 3 dB.
    - **Low cut**: on or off, and from which frequency, as the profile says,
      set with a click.
    - **Front of house**: a first EQ of the PA on pink noise. The
@@ -617,11 +619,17 @@ back carries on where it was.
      with a click, measured again, then finished by ear with a reference
      track.
    - **Ring out the PA**, for each vocal mic, before the band: first its
-     gain at service level (the engineer's voice, at the singer's place
+     gain at show level (the engineer's voice, as loud as the singer, at the singer's place
      and distance), then the RTA on the main L/R after its EQ. The mic is
      raised in the PA until it just rings; *Mute the mic*, then *Cut*: a
      narrow cut on the mic's own EQ, so the other sources keep that
      frequency (a frequency ringing on every vocal mic goes on the main EQ).
+     *Small room: the PA rings early* lists what moves the limit before
+     any EQ: mains in front of the mics and as far forward as possible
+     (about 6 dB per doubling of the distance), high and aimed at the
+     audience away from walls and ceiling, a drape on a hard back wall,
+     the singer close to the mic, fewer open mics, a quieter stage; past
+     the room's critical distance moving the speakers no longer helps.
    - **Ring out the monitors**, for the same mic in front of its wedge
      (guessed from the bus named after the singer, or the biggest send
      not to an effect): the RTA on the wedge's bus after its EQ. The RTA

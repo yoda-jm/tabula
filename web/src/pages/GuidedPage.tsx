@@ -71,9 +71,44 @@ const PREREQUISITES = [
   "PA and monitors installed, powered and connected",
   "Stage wired: mics, DIs, multicore or stage box",
   "Channels patched and named, +48 V where needed",
+  "Mains in front of the mic line, aimed at the audience and away from the walls and ceiling",
   "Routing set, even if it is quick: channels to the main L/R, monitor sends to their buses, buses and main to their outputs",
   "The pre-show check without a red line",
 ];
+
+/**
+ * SmallRoom helps when the PA rings early because it is close to the mics or
+ * the room sends it back: what moves the limit, before any EQ.
+ */
+function SmallRoom() {
+  return (
+    <details className="guided-why">
+      <summary>Small room: the PA rings early</summary>
+      <p className="muted">
+        The PA rings when what it sends back into the mic, directly or off the walls, is as loud as the voice. EQ only buys a few dB: the
+        distances and the room set the limit (Shure, HyperPhysics).
+      </p>
+      <ol>
+        <li>
+          Mains in front of the mics, never behind them, as far forward as the room allows: each doubling of the mic-to-speaker distance gives
+          about 6 dB more before it rings (Shure, Yamaha, Sound On Sound).
+        </li>
+        <li>
+          Speakers high, tilted down at the audience, away from walls, ceiling and glass: in a live room the sound bounced back to the stage
+          counts as much as the direct sound (Sound On Sound, ProSoundWeb).
+        </li>
+        <li>
+          Past the room's critical distance the reflected sound dominates, and moving the speakers further away no longer helps: try it, the
+          limit is found by ear (HyperPhysics).
+        </li>
+        <li>A hard wall close behind the singers sends the PA back into the front of the mics: hang a heavy drape if you can (Sound On Sound).</li>
+        <li>The singer close to the mic: halving the mouth-to-mic distance gives about 6 dB (Shure, potential acoustic gain).</li>
+        <li>Fewer open mics, and a quieter stage so the PA need not be as loud (Shure, ProSoundWeb).</li>
+        <li>Then ring out as above: a frequency the room makes ring on every mic goes on the main EQ.</li>
+      </ol>
+    </details>
+  );
+}
 
 /** channelName is a channel's name on the console, or its number. */
 function channelName(strip: string): string {
@@ -394,7 +429,17 @@ function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; chan
     case "linecheck":
       return <LineCheckHelp strip={strip} hint={profile.linecheck} others={Object.keys(channels).filter((c) => c !== strip)} />;
     case "gain":
-      return <GainHelp strip={strip} target={profile.peak} hint={profile.gain} />;
+      return (
+        <>
+          {RING_PROFILES.includes(channels[strip]) && (
+            <p className="guided-note">
+              This mic's gain was set at show level, with your voice, before its ring-out. Only fine-tune it with the singer: more than 3 dB up and the ring-out
+              no longer holds, ring it out again.
+            </p>
+          )}
+          <GainHelp strip={strip} target={profile.peak} hint={profile.gain} />
+        </>
+      );
     case "lowcut":
       return <LowCutHelp strip={strip} hz={profile.lowcut} />;
     case "eq":
@@ -431,8 +476,8 @@ function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; chan
       return (
         <>
           <details className="guided-why" open>
-            <summary>1. The mic's gain at service level</summary>
-            <p className="muted">Speak or sing into it where the singer will stand, at their distance, as loud as they will: the ring-out holds for this gain.</p>
+            <summary>1. The mic's gain at show level</summary>
+            <p className="muted">Speak or sing into it where the singer will stand, at their distance, as loud as they will, and bring the peaks to the target. The faders stay at 0 dB, as at the show: the ring-out holds for this gain.</p>
             <GainHelp strip={strip} target={profile.peak} hint={profile.gain} />
           </details>
           <h4>2. Ring it out in the PA</h4>
@@ -447,6 +492,7 @@ function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; chan
               <li>Again two or three times. A frequency that rings on every vocal mic goes on the main EQ instead.</li>
             </ol>
           </details>
+          <SmallRoom />
         </>
       );
     case "ringout":
@@ -474,6 +520,7 @@ function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; chan
             <li>Every vocal mic open at its level, in the PA and in the wedges.</li>
             <li>Nothing rings: keep a few dB of fader in hand.</li>
             <li>Something rings: lower the master a few dB rather than cutting more; a frequency that rings on every vocal mic can go on the main EQ.</li>
+            <li>An empty room rings sooner than a full one: the audience absorbs sound (Sound On Sound), so the margin found now grows at the show.</li>
           </ol>
         </Help>
       );

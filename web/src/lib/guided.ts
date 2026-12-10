@@ -42,7 +42,7 @@ export const STEPS: Step[] = [
     id: "ringfoh",
     label: "Ring out the PA",
     scope: "mic",
-    todo: "The mic where the singer will stand, its gain at service level (your voice, at the singer's distance): raise it in the PA until it just rings, cut that frequency on the mic's own EQ, and again.",
+    todo: "The mic where the singer will stand, its gain at show level (your voice where the singer stands, at their distance and as loud as they will sing, its peaks on the target): raise it in the PA until it just rings, cut that frequency on the mic's own EQ, and again.",
     why: "Each vocal mic is rung out on its own, the mains first, then the monitors (Yamaha, QSC). The gain is set first because feedback depends on the whole loop's gain, the headamp included (Sound On Sound, QSC). A ring on one mic is cut on that mic's channel, so the other sources keep it; only a frequency that rings on every vocal mic goes to the main EQ (FOH magazine, Sound Design Live).",
   },
   {
@@ -61,10 +61,10 @@ export const STEPS: Step[] = [
   },
   {
     id: "gain",
-    label: "Gain",
+    label: "Gain with the musician",
     scope: "channel",
-    todo: "The musician plays at show level for 30 to 60 seconds: bring the peaks to the target.",
-    why: "The headamp sets the level everything after it works with. 10 to 15 dB between the loudest peaks and clipping is the usual margin (ProSoundWeb); the gain is set before the monitors because it moves every pre-fader send. A vocal mic's gain moved by more than 3 dB since its ring-out calls for ringing it out again (Carvin, soundtech).",
+    todo: "The musician plays at show level for 30 to 60 seconds: bring the peaks to the target. A vocal mic's gain was set at its ring-out: only fine-tune it here.",
+    why: "The headamp sets the level everything after it works with. 10 to 15 dB between the loudest peaks and clipping is the usual margin (ProSoundWeb); the gain is set before the monitors because it moves every pre-fader send. A vocal mic's gain is set first, at show level (the engineer's voice as loud as the singer, at their place), before its ring-out (QSC, Yamaha): here the singer only confirms it, and a move of more than 3 dB calls for ringing it out again (Carvin, soundtech).",
   },
   {
     id: "lowcut",
