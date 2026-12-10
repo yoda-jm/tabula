@@ -26,19 +26,27 @@ describe("guided soundcheck", () => {
     PROFILES.forEach((p) => expect(p.peak).toBeLessThanOrEqual(-10));
   });
 
-  it("plans the line check first, the empty room, then channel by channel", () => {
-    const s = plan(["/ch/01", "/ch/02"], ["save", "gain", "linecheck", "ringout", "lowcut"]);
+  it("plans the line check, the PA, each vocal mic rung out, then channel by channel", () => {
+    const s = plan(["/ch/01", "/ch/02", "/ch/12"], ["save", "gain", "linecheck", "ringout", "ringfoh", "ringall", "foh", "lowcut"], false, ["/ch/12", "/ch/20"]);
     expect(s.map(screenKey)).toEqual([
       "linecheck:/ch/01",
       "linecheck:/ch/02",
-      "ringout",
+      "linecheck:/ch/12",
+      "foh",
+      "ringfoh:/ch/12",
+      "ringout:/ch/12",
+      "ringall",
       "gain:/ch/01",
       "lowcut:/ch/01",
       "gain:/ch/02",
       "lowcut:/ch/02",
+      "gain:/ch/12",
+      "lowcut:/ch/12",
       "save",
     ]);
     expect(plan(["/ch/01", "/ch/02"], ["gain", "lowcut"], true).map(screenKey)).toEqual(["gain:/ch/01", "gain:/ch/02", "lowcut:/ch/01", "lowcut:/ch/02"]);
+    expect(plan(["/ch/01"], ["ringfoh", "ringout", "ringall"], false, []).map(screenKey)).toEqual([]);
+    expect(plan(["/ch/11", "/ch/12"], ["ringfoh", "ringout"], true, ["/ch/11", "/ch/12"]).map(screenKey)).toEqual(["ringfoh:/ch/11", "ringfoh:/ch/12", "ringout:/ch/11", "ringout:/ch/12"]);
   });
 
   it("has presets made of known steps, the full one with every step", () => {

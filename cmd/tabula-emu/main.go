@@ -44,7 +44,7 @@ func main() {
 		httpAddr  = flag.String("http", "", "address of the read-only debug page, e.g. :8032 (disabled if empty)")
 		unhandled = flag.String("unhandled-log", "", "append every unhandled request to this JSON lines file")
 		verbose   = flag.Bool("v", false, "log every unhandled request, not only the first of each kind")
-		feedback  = flag.String("feedback", "", "make buses ring, to try a ring-out: bus:freq[:margin dB], comma separated, e.g. 1:2500:4,1:630:8")
+		feedback  = flag.String("feedback", "", "make buses or the main ring, to try a ring-out: bus:freq[:margin dB[:mic channel]], bus 1-16 or main, comma separated, e.g. 1:2500:4,main:3150:3:12")
 		measure   = flag.Int("measure-mic", 0, "channel (1-32) hearing the PA through a room while the oscillator plays pink noise into the main L/R, to try a PA EQ")
 		showVer   = flag.Bool("version", false, "print the version and exit")
 	)

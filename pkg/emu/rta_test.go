@@ -139,11 +139,11 @@ func TestRTAFeedback(t *testing.T) {
 }
 
 func TestParseFeedback(t *testing.T) {
-	fb, err := ParseFeedback("1:2500, 3:630:8")
-	if err != nil || len(fb) != 2 || fb[0] != (Feedback{1, 2500, 4}) || fb[1] != (Feedback{3, 630, 8}) {
+	fb, err := ParseFeedback("1:2500, 3:630:8,main:3150:3:12")
+	if err != nil || len(fb) != 3 || fb[0] != (Feedback{1, 2500, 4, 0}) || fb[1] != (Feedback{3, 630, 8, 0}) || fb[2] != (Feedback{0, 3150, 3, 12}) {
 		t.Fatalf("%v %v", fb, err)
 	}
-	for _, bad := range []string{"0:1000", "1", "1:5", "1:1000:x"} {
+	for _, bad := range []string{"0:1000", "1", "1:5", "1:1000:x", "main:1000:3:40"} {
 		if _, err := ParseFeedback(bad); err == nil {
 			t.Errorf("%q: no error", bad)
 		}
@@ -174,5 +174,27 @@ func TestRTAMeasureMic(t *testing.T) {
 	s.setInt("/-stat/osc/on", 0)
 	if v := rtaAt(t, s, now); v[b1k] < -40 && quiet[b1k] > -40 {
 		t.Errorf("oscillator off: the channel's own sound should be back")
+	}
+}
+
+func TestRTAFeedbackMain(t *testing.T) {
+	s, _ := start(t)
+	s.cfg.Feedback = []Feedback{{Bus: 0, Freq: 3150, Margin: 3, Channel: 5}}
+	apply(t, s, "/ch/05/mix ON +0.0 ON +0 OFF -oo")
+	s.setInt("/main/st/mix/on", 1)
+	s.setInt("/ch/05/mix/on", 1)
+	s.setInt("/ch/05/mix/st", 1)
+	s.store.Set("/ch/05/mix/fader", osc.Float(0.75), "test")
+	s.store.Set("/main/st/mix/fader", osc.Float(0.75), "test")
+	now := time.Now()
+	const ring = 73 // 3150 Hz
+	s.setInt("/-stat/rtasource", 70+rtaPostEQ)
+	if v := rtaAt(t, s, now); v[ring] < -12 {
+		t.Fatalf("main rings at %.1f dB at 3.15 kHz, want about -8", v[ring])
+	}
+	// A cut on the mic's own EQ stops it, the main EQ left alone.
+	apply(t, s, "/ch/05/eq ON", "/ch/05/eq/3 PEQ 3k15 -6.00 8.0")
+	if v := rtaAt(t, s, now); v[ring] > -20 {
+		t.Errorf("after the cut on the channel: %.1f dB at 3.15 kHz", v[ring])
 	}
 }

@@ -9,13 +9,13 @@
 // (docs/gui.md, "Soundcheck", lists the sources).
 
 /** A step of the soundcheck. */
-export type StepId = "linecheck" | "foh" | "ringout" | "gain" | "lowcut" | "eq" | "dynamics" | "monitors" | "band" | "save";
+export type StepId = "linecheck" | "foh" | "ringfoh" | "ringout" | "ringall" | "gain" | "lowcut" | "eq" | "dynamics" | "monitors" | "band" | "save";
 
 export interface Step {
   id: StepId;
   label: string;
-  /** channel: one screen per channel; global: one screen */
-  scope: "channel" | "global";
+  /** channel: one screen per channel; mic: one per vocal mic; global: one screen */
+  scope: "channel" | "mic" | "global";
   /** what the screen asks for, in one sentence (a channel step adds the profile's own words) */
   todo: string;
   /** why the step exists, for the "Why?" panel */
@@ -39,18 +39,32 @@ export const STEPS: Step[] = [
     why: "Pink noise measured at a few places shows what the PA and the room add, and a measurement mic hears it as it is (a vocal mic only roughly, between 150 Hz and 8 kHz). The ears finish: a well-known track with a natural voice, looped while walking, tells what the measure cannot (Mix, Yamaha, Rational Acoustics).",
   },
   {
+    id: "ringfoh",
+    label: "Ring out the PA",
+    scope: "mic",
+    todo: "The mic where the singer will stand, its gain at service level (your voice, at the singer's distance): raise it in the PA until it just rings, cut that frequency on the mic's own EQ, and again.",
+    why: "Each vocal mic is rung out on its own, the mains first, then the monitors (Yamaha, QSC). The gain is set first because feedback depends on the whole loop's gain, the headamp included (Sound On Sound, QSC). A ring on one mic is cut on that mic's channel, so the other sources keep it; only a frequency that rings on every vocal mic goes to the main EQ (FOH magazine, Sound Design Live).",
+  },
+  {
     id: "ringout",
     label: "Ring out the monitors",
+    scope: "mic",
+    todo: "The same mic in front of its wedge, the wedge in the mic's null: raise the wedge slowly (or bring the mic closer to it), cut the ringing frequency on the wedge's EQ, two or three times.",
+    why: "Each wedge is rung out with the vocal mic in front of it, before the musicians arrive (SoundGirls, Yamaha). The cut goes on the wedge's output EQ, as it rings through that wedge whatever the source (Yamaha, SoundGirls). Stop when several frequencies ring at once, keeping 6 to 10 dB of margin (QSC, ProSoundWeb).",
+  },
+  {
+    id: "ringall",
+    label: "All mics open",
     scope: "global",
-    todo: "For each wedge: one vocal mic in front of it, make it ring (raise the wedge slowly, or bring the mic closer to it), then cut the ringing frequency.",
-    why: "Ringing out before the musicians arrive gives the monitors their headroom before feedback, without hurting anyone's ears on stage (SoundGirls, Yamaha, QSC).",
+    todo: "Every vocal mic open together, at its level, in the PA and the wedges: nothing must ring. If it does, lower the master a few dB rather than cutting more.",
+    why: "Every doubling of the open mics takes about 3 dB of gain before feedback (Shure). Mics rung out one by one are checked together, then a few dB of fader are kept in hand (Sound On Sound).",
   },
   {
     id: "gain",
     label: "Gain",
     scope: "channel",
     todo: "The musician plays at show level for 30 to 60 seconds: bring the peaks to the target.",
-    why: "The headamp sets the level everything after it works with. 10 to 15 dB between the loudest peaks and clipping is the usual margin (ProSoundWeb); the gain is set before the monitors because it moves every pre-fader send.",
+    why: "The headamp sets the level everything after it works with. 10 to 15 dB between the loudest peaks and clipping is the usual margin (ProSoundWeb); the gain is set before the monitors because it moves every pre-fader send. A vocal mic's gain moved by more than 3 dB since its ring-out calls for ringing it out again (Carvin, soundtech).",
   },
   {
     id: "lowcut",
@@ -300,25 +314,35 @@ export interface Screen {
   strip?: string;
 }
 
+/** RING_PROFILES are the profiles of the mics rung out: the voices. */
+export const RING_PROFILES = ["vocal", "backing"];
+
 /** screenKey keys a screen's status and note: "gain:/ch/01", "foh". */
 export const screenKey = (s: Screen) => (s.strip ? `${s.step}:${s.strip}` : s.step);
 
 const PER_CHANNEL: StepId[] = ["gain", "lowcut", "eq", "dynamics"];
 
 /**
- * plan lays out the screens: the line check of every channel, the empty-room
- * steps, then channel by channel its gain, low cut, EQ and dynamics (the
- * musician plays that instrument once), or step by step with byStep, then
- * the monitors, the band and the save.
+ * plan lays out the screens: the line check of every channel, the PA, then
+ * mic by mic (the vocal mics, mics) its ring-out in the PA and in its wedge,
+ * all the mics together, then channel by channel its gain, low cut, EQ and
+ * dynamics (the musician plays that instrument once), or step by step with
+ * byStep, then the monitors, the band and the save.
  */
-export function plan(channels: string[], steps: StepId[], byStep = false): Screen[] {
+export function plan(channels: string[], steps: StepId[], byStep = false, mics: string[] = []): Screen[] {
   const want = new Set(steps);
   const out: Screen[] = [];
+  const each = (per: StepId[], strips: string[]) => {
+    const ss = per.filter((s) => want.has(s));
+    if (byStep) ss.forEach((step) => strips.forEach((strip) => out.push({ step, strip })));
+    else strips.forEach((strip) => ss.forEach((step) => out.push({ step, strip })));
+  };
   if (want.has("linecheck")) channels.forEach((strip) => out.push({ step: "linecheck", strip }));
-  (["foh", "ringout"] as StepId[]).forEach((s) => want.has(s) && out.push({ step: s }));
-  const per = PER_CHANNEL.filter((s) => want.has(s));
-  if (byStep) per.forEach((step) => channels.forEach((strip) => out.push({ step, strip })));
-  else channels.forEach((strip) => per.forEach((step) => out.push({ step, strip })));
+  if (want.has("foh")) out.push({ step: "foh" });
+  const ringMics = mics.filter((m) => channels.includes(m));
+  each(["ringfoh", "ringout"], ringMics);
+  if (want.has("ringall") && ringMics.length) out.push({ step: "ringall" });
+  each(PER_CHANNEL, channels);
   (["monitors", "band", "save"] as StepId[]).forEach((s) => want.has(s) && out.push({ step: s }));
   return out;
 }

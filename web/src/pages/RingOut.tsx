@@ -1,8 +1,10 @@
-// Ringing out a wedge, for the guided soundcheck: the RTA of the wedge's
-// bus after its EQ, the frequency that rings marked the moment it pops up
-// (and kept in a list once it held), a button cutting it on the bus EQ (a
-// narrow parametric cut, deeper at the same place), and one muting the
-// wedge. It never raises a level: the engineer makes the wedge ring.
+// Ringing out a vocal mic, for the guided soundcheck, in its wedge or in the
+// PA: the RTA of the wedge's bus (or of the main L/R) after its EQ, the
+// frequency that rings marked the moment it pops up (and kept in a list once
+// it held), a button cutting it (a narrow parametric cut, deeper at the same
+// place) on the wedge's EQ, or on the mic's own channel EQ for the PA, and
+// one muting the wedge, or the mic. It never raises a level: the engineer
+// makes it ring.
 
 import { useEffect, useRef, useState } from "react";
 import type { EqBand, Ring } from "../lib/guided";
@@ -52,9 +54,9 @@ export function writeEnum(addr: string, name: string) {
   if (i >= 0) store.set(addr, i);
 }
 
-function busBands(bus: string): EqBand[] {
-  return range(1, 6).map((n) => {
-    const p = `${bus}/eq/${n}`;
+function eqBands(path: string, count: number): EqBand[] {
+  return range(1, count).map((n) => {
+    const p = `${path}/eq/${n}`;
     const type = store.leaf(`${p}/type`)?.field.type.names?.[Number(store.getValue(`${p}/type`)?.value)] ?? "";
     return { n, type, freq: display(`${p}/f`), gain: display(`${p}/g`) };
   });
@@ -68,14 +70,62 @@ interface Heard {
   times: number;
 }
 
-export function RingOut({ wedge, onWedge }: { wedge: number; onWedge(n: number): void }) {
-  const bus = `/bus/${two(wedge)}`;
-  useNodes(range(1, 16).map((n) => `/bus/${two(n)}/config`));
-  useNodes([`${bus}/eq`, ...range(1, 6).map((n) => `${bus}/eq/${n}`), `${bus}/mix`]);
-  const can = useCanWrite(`${bus}/eq/1/g`);
+/** MAIN_RTA is the RTA source of the main L/R after its EQ. */
+export const MAIN_RTA = 70 + RTA_POST;
 
-  // the RTA listens to the wedge's bus after its EQ, asked once per wedge when writes are armed
-  const want = busRtaSource(wedge);
+/** FX_BUS tells a bus feeding an effect by its name: not a wedge. */
+const FX_BUS = /fx|rev|verb|hall|plate|room|delay|dly|echo|chorus/i;
+
+/**
+ * guessWedge is the bus named after the channel's singer ("Vx Theo" and
+ * "Theo wedge"), or else the one the channel sends the most to, among its
+ * sends that are on and not to an effect: its wedge. 1 when none.
+ */
+export function guessWedge(strip: string): number {
+  const words = prettyText(store.getValue(`${strip}/config/name`)?.text)
+    .toLowerCase()
+    .split(/[^a-zà-ÿ0-9]+/)
+    .filter((w) => w.length >= 3 && !/^(vox|voc|voix|lead|back|chant|mic)$/.test(w));
+  for (const n of range(1, 16)) {
+    const bus = prettyText(store.getValue(`/bus/${two(n)}/config/name`)?.text).toLowerCase();
+    if (!FX_BUS.test(bus) && words.some((w) => bus.includes(w))) return n;
+  }
+  let best = 1;
+  let level = -1;
+  for (const n of range(1, 16)) {
+    if (FX_BUS.test(prettyText(store.getValue(`/bus/${two(n)}/config/name`)?.text))) continue;
+    const on = Number(store.getValue(`${strip}/mix/${two(n)}/on`)?.value ?? 0) === 1;
+    const l = Number(store.getValue(`${strip}/mix/${two(n)}/level`)?.value ?? 0);
+    if (on && l > level) {
+      best = n;
+      level = l;
+    }
+  }
+  return best;
+}
+
+interface RingOutProps {
+  /** the vocal mic rung out */
+  strip: string;
+  /** in its wedge, or in the PA */
+  target: "wedge" | "main";
+  wedge: number;
+  onWedge(n: number): void;
+}
+
+export function RingOut({ strip, target, wedge, onWedge }: RingOutProps) {
+  const main = target === "main";
+  const bus = `/bus/${two(wedge)}`;
+  // the EQ the cuts go on: the wedge's, or the mic's own for the PA
+  const eqPath = main ? strip : bus;
+  const eqCount = main ? 4 : 6;
+  const mutePath = main ? strip : bus;
+  useNodes(range(1, 16).map((n) => `/bus/${two(n)}/config`));
+  useNodes([`${eqPath}/eq`, ...range(1, eqCount).map((n) => `${eqPath}/eq/${n}`), `${mutePath}/mix`]);
+  const can = useCanWrite(`${eqPath}/eq/1/g`);
+
+  // the RTA listens to the wedge's bus, or the main L/R, after its EQ, asked once when writes are armed
+  const want = main ? MAIN_RTA : busRtaSource(wedge);
   const src = useValue("/-stat/rtasource");
   const asked = useRef(-1);
   useEffect(() => {
@@ -113,41 +163,46 @@ export function RingOut({ wedge, onWedge }: { wedge: number; onWedge(n: number):
     held.current = r;
   }, [rta]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const bands = busBands(bus);
+  const bands = eqBands(eqPath, eqCount);
   const cuts = bands.filter((b) => b.gain < 0);
-  const target = now ?? (heard[0] ? { freq: heard[0].freq } : null);
-  const plan = target ? planCut(bands, target.freq) : null;
+  const ringAt = now ?? (heard[0] ? { freq: heard[0].freq } : null);
+  const plan = ringAt ? planCut(bands, ringAt.freq) : null;
   const cut = () => {
     if (!plan) return;
-    const p = `${bus}/eq/${plan.n}`;
-    store.set(`${bus}/eq/on`, 1);
+    const p = `${eqPath}/eq/${plan.n}`;
+    store.set(`${eqPath}/eq/on`, 1);
     writeEnum(`${p}/type`, "PEQ");
     write(`${p}/f`, plan.freq);
     write(`${p}/q`, plan.q);
     write(`${p}/g`, plan.gain);
   };
-  const on = Number(useValue(`${bus}/mix/on`)?.value ?? 1) === 1;
+  const on = Number(useValue(`${mutePath}/mix/on`)?.value ?? 1) === 1;
+  const what = main ? "mic" : "wedge";
   const name = (n: number) => prettyText(store.getValue(`/bus/${two(n)}/config/name`)?.text) || `Bus ${two(n)}`;
 
   return (
     <div className="guided-help ringout">
       <div className="row ringout-bar">
-        <label className="form-field">
-          <span className="field-label">Wedge</span>
-          <select className="input" value={wedge} onChange={(e) => onWedge(Number(e.target.value))}>
-            {range(1, 16).map((n) => (
-              <option key={n} value={n}>
-                Bus {two(n)} · {name(n)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {main ? (
+          <p className="muted">The main L/R after its EQ; the cuts go on this mic's own EQ, so the other sources keep those frequencies.</p>
+        ) : (
+          <label className="form-field">
+            <span className="field-label">Wedge</span>
+            <select className="input" value={wedge} onChange={(e) => onWedge(Number(e.target.value))}>
+              {range(1, 16).map((n) => (
+                <option key={n} value={n}>
+                  Bus {two(n)} · {name(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <span className="topbar-gap" />
-        <button type="button" className={"btn" + (on ? " danger" : " primary")} disabled={!can} onClick={() => store.set(`${bus}/mix/on`, on ? 0 : 1)}>
-          {on ? "Mute the wedge" : "Unmute the wedge"}
+        <button type="button" className={"btn" + (on ? " danger" : " primary")} disabled={!can} onClick={() => store.set(`${mutePath}/mix/on`, on ? 0 : 1)}>
+          {on ? `Mute the ${what}` : `Unmute the ${what}`}
         </button>
       </div>
-      <svg className="ringout-rta" viewBox={`0 0 ${W} ${H + 24}`} role="img" aria-label={`RTA of ${name(wedge)} after its EQ`}>
+      <svg className="ringout-rta" viewBox={`0 0 ${W} ${H + 24}`} role="img" aria-label={main ? "RTA of the main L/R after its EQ" : `RTA of ${name(wedge)} after its EQ`}>
         <defs>
           <linearGradient id="ringout-level" gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={H} y2={0}>
             <stop offset="0" stopColor="#24548a" />
@@ -230,21 +285,23 @@ export function RingOut({ wedge, onWedge }: { wedge: number; onWedge(n: number):
           );
         })()}
       </svg>
-      <p className="muted ringout-legend">RTA of the wedge after its EQ, a tenth of an octave per bar, in dBFS. The thin line over each bar holds its peak a moment; red marks the ringing frequency, ▼ the ones heard before, green dashes the cuts made.</p>
+      <p className="muted ringout-legend">RTA of the {main ? "main L/R" : "wedge"} after its EQ, a tenth of an octave per bar, in dBFS. The thin line over each bar holds its peak a moment; red marks the ringing frequency, ▼ the ones heard before, green dashes the cuts made.</p>
       <p className={"guided-light " + (now ? "bad" : listening ? "ok" : "")}>
         {!can
-          ? "Arm writes: the RTA is set on the wedge and the cuts are written to its EQ."
+          ? `Arm writes: the RTA is set on the ${main ? "main L/R" : "wedge"} and the cuts are written to the ${main ? "mic's" : "wedge's"} EQ.`
           : !listening
-            ? "Setting the RTA on the wedge…"
+            ? `Setting the RTA on the ${main ? "main L/R" : "wedge"}…`
             : now
               ? `Ringing at about ${hz(now.freq)}, ${now.above.toFixed(0)} dB above the rest.`
-              : "Listening: make the wedge ring (raise it slowly, or bring the mic closer to it)."}
+              : main
+                ? "Listening: raise the mic in the PA slowly (its fader, then the main) until it just rings."
+                : "Listening: make the wedge ring (raise it slowly, or bring the mic closer to it)."}
       </p>
       <p>
         <button type="button" className="btn primary" disabled={!can || !plan} onClick={cut}>
-          {plan ? `${plan.deeper ? "Cut deeper" : "Cut"} ${hz(plan.freq)} (${plan.gain} dB, band ${plan.n})` : target ? "No EQ band left" : "Cut the ring"}
+          {plan ? `${plan.deeper ? "Cut deeper" : "Cut"} ${hz(plan.freq)} (${plan.gain} dB, band ${plan.n})` : ringAt ? "No EQ band left" : "Cut the ring"}
         </button>{" "}
-        <span className="muted">a narrow cut on the wedge's EQ, undoable</span>
+        <span className="muted">a narrow cut on the {main ? "mic's" : "wedge's"} EQ, undoable</span>
       </p>
       {heard.length > 0 && (
         <>
@@ -260,7 +317,7 @@ export function RingOut({ wedge, onWedge }: { wedge: number; onWedge(n: number):
       )}
       {cuts.length > 0 && (
         <p className="muted">
-          Cuts on this wedge: {cuts.map((b) => `${hz(b.freq)} ${b.gain.toFixed(1)} dB`).join(", ")}. Two or three are usually enough: stop when several frequencies ring at once, or with 6-10 dB of margin on the fader.
+          Cuts on this {what}: {cuts.map((b) => `${hz(b.freq)} ${b.gain.toFixed(1)} dB`).join(", ")}. Two or three are usually enough: stop when several frequencies ring at once, or with 6-10 dB of margin on the fader.
         </p>
       )}
     </div>

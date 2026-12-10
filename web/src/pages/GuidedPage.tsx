@@ -15,6 +15,7 @@ import {
   PRESETS,
   PROFILES,
   PeakWindow,
+  RING_PROFILES,
   STEPS,
   formatGain,
   gainState,
@@ -39,7 +40,7 @@ import { useCanWrite, useNodes, useValue } from "../store/hooks";
 import { store } from "../store/store";
 import { CheckSummaryLine } from "./CheckPage";
 import { PinkEq } from "./PinkEq";
-import { RingOut } from "./RingOut";
+import { RingOut, guessWedge } from "./RingOut";
 import { Scribble } from "../components/Scribble";
 
 type Phase = "setup" | "steps" | "run" | "summary";
@@ -56,6 +57,8 @@ export interface GuidedState {
   notes: Record<string, string>;
   /** the wedge being rung out: bus 1-16 */
   wedge: number;
+  /** each vocal mic's wedge, once chosen */
+  wedges?: Record<string, number>;
 }
 
 export const GUIDED_KEY = "tabula.guided";
@@ -89,7 +92,8 @@ export function GuidedPage() {
   const s = { ...START, ...st };
   const update = (p: Partial<GuidedState>) => setSt({ ...s, ...p });
   const chosen = chosenOf(s);
-  const screens = useMemo(() => plan(chosen, s.steps, s.byStep), [chosen.join(","), s.steps.join(","), s.byStep]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mics = chosen.filter((c) => RING_PROFILES.includes(s.channels[c]));
+  const screens = useMemo(() => plan(chosen, s.steps, s.byStep, mics), [chosen.join(","), mics.join(","), s.steps.join(","), s.byStep]); // eslint-disable-line react-hooks/exhaustive-deps
   const preset = PRESETS.find((p) => p.id === s.preset);
 
   return (
@@ -248,7 +252,7 @@ function Steps({ st, update, screens }: PhaseProps & { screens: number }) {
           <li key={s.id}>
             <label>
               <input type="checkbox" checked={st.steps.includes(s.id)} onChange={(e) => toggle(s.id, e.target.checked)} />
-              <strong>{s.label}</strong> <span className="muted">{s.scope === "channel" ? "each channel" : "once"}</span>
+              <strong>{s.label}</strong> <span className="muted">{s.scope === "channel" ? "each channel" : s.scope === "mic" ? "each vocal mic" : "once"}</span>
             </label>
             <p className="muted">{s.todo}</p>
           </li>
@@ -306,7 +310,13 @@ function Run({ st, update, screens, explain }: PhaseProps & { screens: Screen[];
       </div>
       <ChannelList screens={screens} index={index} channels={chosenOf(st)} outcomes={st.outcomes} onJump={(i) => update({ index: i })} />
       <p className="guided-todo">{step.todo}</p>
-      <ScreenHelp key={key} screen={screen} channels={st.channels} wedge={st.wedge ?? 1} onWedge={(wedge) => update({ wedge })} />
+      <ScreenHelp
+        key={key}
+        screen={screen}
+        channels={st.channels}
+        wedge={st.wedges?.[screen.strip ?? ""] ?? guessWedge(screen.strip ?? "")}
+        onWedge={(w) => update({ wedges: { ...st.wedges, [screen.strip ?? ""]: w } })}
+      />
       <details className="guided-why" open={explain}>
         <summary>Why?</summary>
         <p>{step.why}</p>
@@ -417,23 +427,55 @@ function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; chan
           </details>
         </>
       );
-    case "ringout":
+    case "ringfoh":
       return (
         <>
-          <RingOut wedge={wedge} onWedge={onWedge} />
+          <details className="guided-why" open>
+            <summary>1. The mic's gain at service level</summary>
+            <p className="muted">Speak or sing into it where the singer will stand, at their distance, as loud as they will: the ring-out holds for this gain.</p>
+            <GainHelp strip={strip} target={profile.peak} hint={profile.gain} />
+          </details>
+          <h4>2. Ring it out in the PA</h4>
+          <RingOut strip={strip} target="main" wedge={wedge} onWedge={onWedge} />
           <details className="guided-why">
             <summary>The procedure</summary>
             <ol>
-              <li>Low cut on the vocal mic, the wedge's EQ flat, the mic in front of the wedge as the singer will hold it.</li>
+              <li>Low cut on the mic, its EQ flat; the other mics closed (each open mic takes about 3 dB of gain before feedback, Shure).</li>
+              <li>The mic on its stand where the singer will be, facing the way they will.</li>
+              <li>Raise it slowly in the PA until it just rings, then back off.</li>
+              <li>The frequency shows on the RTA: mute the mic, cut it on the mic's EQ (6 dB, narrow; 3 dB deeper if it comes back).</li>
+              <li>Again two or three times. A frequency that rings on every vocal mic goes on the main EQ instead.</li>
+            </ol>
+          </details>
+        </>
+      );
+    case "ringout":
+      return (
+        <>
+          <RingOut strip={strip} target="wedge" wedge={wedge} onWedge={onWedge} />
+          <details className="guided-why">
+            <summary>The procedure</summary>
+            <ol>
+              <li>The mic in front of its wedge as the singer will hold it, the wedge in the mic's null (behind a cardioid, 55° off the back of a supercardioid, Shure).</li>
               <li>
                 Make it ring: raise the wedge's send slowly, or bring the mic closer to the wedge and point it at it. Moving the mic rings at a lower
                 level, easier on the ears; check again at show level at the end.
               </li>
-              <li>The frequency shows on the RTA as it pops up: mute the wedge, then cut it (a narrow 6 dB cut, 3 dB deeper if it comes back).</li>
-              <li>Again two or three times. Stop when several frequencies ring at once, or with 6-10 dB of margin left on the fader.</li>
+              <li>The frequency shows on the RTA as it pops up: mute the wedge, then cut it on the wedge's EQ (6 dB, narrow; 3 dB deeper if it comes back).</li>
+              <li>Again two or three times. Stop when several frequencies ring at once, keeping 6-10 dB of margin on the fader.</li>
             </ol>
           </details>
         </>
+      );
+    case "ringall":
+      return (
+        <Help>
+          <ol>
+            <li>Every vocal mic open at its level, in the PA and in the wedges.</li>
+            <li>Nothing rings: keep a few dB of fader in hand.</li>
+            <li>Something rings: lower the master a few dB rather than cutting more; a frequency that rings on every vocal mic can go on the main EQ.</li>
+          </ol>
+        </Help>
       );
     case "monitors":
       return (
@@ -627,7 +669,8 @@ function Summary({ st, update, screens, onRestart }: PhaseProps & { screens: Scr
   const [copied, setCopied] = useState("");
   useNodes(CHANNELS.map((c) => `${c}/config`));
   const chosen = CHANNELS.filter((c) => st.channels[c]);
-  const perChannel = STEPS.filter((s) => s.scope === "channel" && st.steps.includes(s.id));
+  const perChannel = STEPS.filter((s) => s.scope !== "global" && st.steps.includes(s.id));
+  const planned = new Set(screens.map(screenKey));
   const global = screens.filter((s) => !s.strip);
   const text = () => report(screens, st.outcomes, st.notes, channelName, new Date());
   const cell = (k: string) => {
@@ -675,7 +718,15 @@ function Summary({ st, update, screens, onRestart }: PhaseProps & { screens: Scr
                 <th>
                   {channelName(c)} <span className="muted">{profileById(st.channels[c]).label}</span>
                 </th>
-                {perChannel.map((s) => cell(`${s.id}:${c}`))}
+                {perChannel.map((s) =>
+                  planned.has(`${s.id}:${c}`) ? (
+                    cell(`${s.id}:${c}`)
+                  ) : (
+                    <td key={s.id} className="muted">
+                      –
+                    </td>
+                  ),
+                )}
               </tr>
             ))}
           </tbody>

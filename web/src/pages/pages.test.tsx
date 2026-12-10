@@ -188,7 +188,7 @@ describe("pages", () => {
     const base: GuidedState = {
       phase: "setup",
       channels: { "/ch/12": "vocal", "/ch/03": "snare" },
-      steps: ["linecheck", "foh", "ringout", "gain", "lowcut", "eq", "dynamics", "monitors", "band", "save"],
+      steps: ["linecheck", "foh", "ringfoh", "ringout", "ringall", "gain", "lowcut", "eq", "dynamics", "monitors", "band", "save"],
       preset: "learn",
       byStep: false,
       index: 0,
@@ -209,12 +209,16 @@ describe("pages", () => {
       expect(setup).toContain("Before the soundcheck");
       expect(setup).toContain("Vx Theo");
       expect(show({ phase: "steps" })).toContain("Quick baseline");
-      const titles = ["Line check", "Line check", "Front of house", "Ring out the monitors", "Gain", "Low cut", "EQ", "Dynamics", "Gain", "Low cut", "EQ", "Dynamics", "Musicians&#x27; monitors", "Whole band", "Save"];
+      const titles = ["Line check", "Line check", "Front of house", "Ring out the PA", "Ring out the monitors", "All mics open", "Gain", "Low cut", "EQ", "Dynamics", "Gain", "Low cut", "EQ", "Dynamics", "Musicians&#x27; monitors", "Whole band", "Save"];
       titles.forEach((t, index) => expect(show({ phase: "run", index }), String(index)).toContain(t));
-      const gain = show({ phase: "run", index: 4 });
+      const gain = show({ phase: "run", index: 6 });
       expect(gain).toContain("Target peak");
       expect(gain).toContain("guided-list");
-      const ring = show({ phase: "run", index: 3 });
+      const pa = show({ phase: "run", index: 3 });
+      expect(pa).toContain("service level");
+      expect(pa).toContain("Mute the mic");
+      expect(pa).toContain("on this mic&#x27;s own EQ");
+      const ring = show({ phase: "run", index: 4 });
       expect(ring).toContain("closer to the wedge");
       expect(ring).toContain("Mute the wedge");
       expect(ring).toContain("Theo IEM");

@@ -121,8 +121,11 @@ func (s *Server) rta(lv *mixLevels, now time.Time) []uint32 {
 	t := now.Sub(s.started).Seconds()
 	base := linToDB(tap.level)
 	var tones []float64
-	if b := src % rtaPostEQ; b >= 48 && b < 64 {
+	switch b := src % rtaPostEQ; {
+	case b >= 48 && b < 64:
 		tones = s.ringing(r, b-47, tap.level)
+	case b == 70:
+		tones = s.ringing(r, 0, tap.level)
 	}
 	var room []float64
 	if m := s.cfg.MeasureMic; m > 0 && src%rtaPostEQ == m-1 {

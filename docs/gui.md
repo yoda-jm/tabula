@@ -575,15 +575,16 @@ back carries on where it was.
    channels to check, each with an **instrument profile** (lead vocal,
    kick, snare, bass, electric guitar…) guessed from its name (*Vx Theo*,
    *Caisse claire*, *Kick*) and changed from a list.
-2. **Steps**: line check, front of house, ring out the monitors, gain, low
-   cut, EQ, dynamics, the musicians' monitors, the whole band, save; with
+2. **Steps**: line check, front of house, ring out the PA, ring out the
+   monitors, all mics open, gain, low cut, EQ, dynamics, the musicians' monitors, the whole band, save; with
    three sets ready: *Quick baseline* (line check, gain, low cut, save),
    *Full soundcheck* and *Learning* (every step, each with its *Why?*
    open).
 3. **Soundcheck**: one screen per step and per channel. The line check of
-   every channel first, then the empty-room steps, then channel by channel
-   its gain, low cut, EQ and dynamics, while the musician plays it (or step
-   by step). The list of the chosen channels, in their console colours,
+   every channel first, then the PA, then vocal mic by vocal mic (the Lead
+   and Backing vocal profiles) its ring-out in the PA and in its wedge,
+   all the mics open together, then channel by channel its gain, low cut,
+   EQ and dynamics, while the musician plays it (or step by step). The list of the chosen channels, in their console colours,
    sits above each screen with a green tick on those done: *Done, next*
    goes on, and a tap on a channel goes straight to it, as musicians do
    not all arrive together and the drums are often first. Each screen
@@ -615,17 +616,30 @@ back carries on where it was.
      100 Hz and 8 kHz, never filling a roll-off (`lib/autoeq.ts`). Applied
      with a click, measured again, then finished by ear with a reference
      track.
-   - **Ring out**: the wedge's bus is chosen and the RTA set on it after
-     its EQ, drawn as an analyser: a bar per tenth of an octave on a log
-     axis from 20 Hz to 20 kHz, a dBFS scale that follows the level, and
-     each bar's peak held a moment. A band standing 10 dB above the octave around it turns red
-     with its frequency and how far it stands out the moment it pops up, and kept in a
-     *Heard ringing* list once it held for five frames (about a quarter of
-     a second). *Mute the wedge*, then *Cut*: a narrow parametric cut of
-     6 dB on a free band of the bus EQ, 3 dB deeper if it rings again at
-     the same place, down to 12 dB. The wedge is made to ring by raising
-     it slowly or by bringing the mic closer to it: tabula never raises a
-     level.
+   - **Ring out the PA**, for each vocal mic, before the band: first its
+     gain at service level (the engineer's voice, at the singer's place
+     and distance), then the RTA on the main L/R after its EQ. The mic is
+     raised in the PA until it just rings; *Mute the mic*, then *Cut*: a
+     narrow cut on the mic's own EQ, so the other sources keep that
+     frequency (a frequency ringing on every vocal mic goes on the main EQ).
+   - **Ring out the monitors**, for the same mic in front of its wedge
+     (guessed from the bus named after the singer, or the biggest send
+     not to an effect): the RTA on the wedge's bus after its EQ. The RTA
+     is drawn as an analyser: a bar per tenth of an octave on a log axis
+     from 20 Hz to 20 kHz, a dBFS scale that follows the level, each bar's
+     peak held a moment. A band standing 10 dB above the octave around it
+     turns red with its frequency and how far it stands out the moment it
+     pops up, and is kept in a *Heard ringing* list once it held for five
+     frames (about a quarter of a second). *Mute the wedge*, then *Cut*: a
+     narrow cut of 6 dB on a free band of the bus EQ, 3 dB deeper if it
+     rings again at the same place, down to 12 dB. The wedge is made to
+     ring by raising it slowly or by bringing the mic closer to it.
+   - **All mics open**: every vocal mic up together, in the PA and the
+     wedges; nothing must ring (each doubling of open mics costs about
+     3 dB of gain before feedback). tabula never raises a level: the
+     engineer makes it ring. The order and the rules follow Yamaha, QSC,
+     Sound On Sound, Shure, SoundGirls and FOH magazine (cited in the
+     steps' *Why?*).
    - The others: what to listen for, and a link to the page that does it.
 4. **Summary**: channels × steps, the notes, and the report to copy or
    download as text.

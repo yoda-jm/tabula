@@ -22,9 +22,11 @@
   channel says what to do and why: the line check finds the signal and
   raises an alert when another channel has signal too (crossed lines), the gain shows the last minute's peak
   against the profile's target and sets the headamp with a click, the low
-  cut is set as the profile suggests, and ringing out a wedge shows its
-  RTA with the ringing frequency marked as it pops up, mutes the wedge
-  and cuts it on the bus EQ with a click. The channels, listed at the top with a
+  cut is set as the profile suggests. Each vocal mic is rung out before
+  the band, its gain at service level first: in the PA (the main's RTA,
+  cut on the mic's own EQ), then in its wedge (the bus's RTA, cut on the
+  bus EQ), the ringing frequency marked as it pops up; then all the mics
+  open together. The channels, listed at the top with a
   green tick once done, go in any order: next, or a tap on one. A summary and a text report at the end. It proposes, never raises
   a level by itself (`lib/guided.ts`).
 - **PA EQ on pink noise**: the soundcheck's front of house step plays
@@ -37,6 +39,8 @@
 - **Ringing buses in the emulator**: `tabula-emu -feedback 1:2500:4`
   makes bus 1 ring at 2.5 kHz, 4 dB over unity: one RTA band far above
   the rest, stopped by a deep enough cut on the bus EQ or by muting it.
+  `main:3150:3:12` makes the main L/R ring through channel 12's mic once
+  its fader is up, stopped by a cut on the channel's EQ too.
 - **Live CUE**: a new CUE page listens to a channel of the console's card
   live, as it is captured, on the phone or computer showing the page or
   on the machine running tabula (its headphones): tap a channel, or a
