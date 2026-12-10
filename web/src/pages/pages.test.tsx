@@ -24,6 +24,8 @@ import { ChannelPage } from "./ChannelPage";
 import { CheckLines, CheckPage } from "./CheckPage";
 import { ConnectPage } from "./ConnectPage";
 import { FxPage } from "./FxPage";
+import { GUIDED_KEY, GuidedPage } from "./GuidedPage";
+import type { GuidedState } from "./GuidedPage";
 import { MixerPage } from "./MixerPage";
 import { MetersPage } from "./MetersPage";
 import { MixPage, MusicianApp } from "./MixPage";
@@ -180,6 +182,42 @@ describe("pages", () => {
     const html = render(<CheckLines view={check} />);
     for (const id of ["Console", "Card mode", "Sample rate", "Disk", "Power", "Sleep", "Phones"]) expect(html).toContain(id);
     expect(html).toContain("tabula-emu · M32C · fw 4.06: connected and synced");
+  });
+
+  it("the guided soundcheck, every stage and every screen", () => {
+    const base: GuidedState = {
+      phase: "setup",
+      channels: { "/ch/12": "vocal", "/ch/03": "snare" },
+      steps: ["linecheck", "foh", "ringout", "gain", "lowcut", "eq", "dynamics", "monitors", "band", "save"],
+      preset: "learn",
+      byStep: false,
+      index: 0,
+      outcomes: { "linecheck:/ch/03": "done", "gain:/ch/12": "redo" },
+      notes: { "gain:/ch/12": "louder at the show" },
+    };
+    let kept = "";
+    const g = globalThis as { window?: unknown };
+    const had = g.window;
+    g.window = { localStorage: { getItem: (k: string) => (k === GUIDED_KEY ? kept : null), setItem: noop } };
+    const show = (st: Partial<GuidedState>) => {
+      kept = JSON.stringify({ ...base, ...st });
+      return render(<GuidedPage />);
+    };
+    try {
+      const setup = show({});
+      expect(setup).toContain("Before the soundcheck");
+      expect(setup).toContain("Vx Theo");
+      expect(show({ phase: "steps" })).toContain("Quick baseline");
+      const titles = ["Line check", "Line check", "Front of house", "Ring out the monitors", "Gain", "Low cut", "EQ", "Dynamics", "Gain", "Low cut", "EQ", "Dynamics", "Musicians&#x27; monitors", "Whole band", "Save"];
+      titles.forEach((t, index) => expect(show({ phase: "run", index }), String(index)).toContain(t));
+      expect(show({ phase: "run", index: 4 })).toContain("Target peak");
+      expect(show({ phase: "run", index: 3 })).toContain("closer to the wedge");
+      const summary = show({ phase: "summary" });
+      expect(summary).toContain("to redo");
+      expect(summary).toContain("Download the report");
+    } finally {
+      g.window = had;
+    }
   });
 
   it("record, connect, access", () => {

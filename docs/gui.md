@@ -560,6 +560,55 @@ to fix, 1 to look at*), with a link here.
 
 ![The pre-show check: the console and card are fine, the audio device is not connected, the disk is too small for 3 h](img/gui-check.png)
 
+## Soundcheck
+
+A guided soundcheck, for an engineer who wants a clean baseline fast on a
+console they do not know, and for a trainee learning the order of a
+soundcheck. It only proposes: a gain or a low cut is applied by a click,
+armed and undoable like any other write, and it never raises a level by
+itself. What it was doing is kept by the browser, so another page and
+back carries on where it was.
+
+1. **Channels**: what must be done before (PA and monitors, stage wiring,
+   patch and names, +48 V, the pre-show check's summary), then the
+   channels to check, each with an **instrument profile** (lead vocal,
+   kick, snare, bass, electric guitar…) guessed from its name (*Vx Theo*,
+   *Caisse claire*, *Kick*) and changed from a list.
+2. **Steps**: line check, front of house, ring out the monitors, gain, low
+   cut, EQ, dynamics, the musicians' monitors, the whole band, save; with
+   three sets ready: *Quick baseline* (line check, gain, low cut, save),
+   *Full soundcheck* and *Learning* (every step, each with its *Why?*
+   open).
+3. **Soundcheck**: one screen per step and per channel. The line check of
+   every channel first, then the empty-room steps, then channel by channel
+   its gain, low cut, EQ and dynamics, while the musician plays it (or step
+   by step). Each screen says what to do and why, takes a note, and is
+   *Done*, *Skipped* or to *Come back to*.
+   - **Line check**: the channel's meter, *Signal found* from −50 dBFS, and
+     the other chosen channels that hear the same sound (bleed, or lines
+     crossed).
+   - **Gain**: the loudest peak and the average of the last minute against
+     the profile's target peak (−15 dBFS for voices and overheads, −12 for
+     the rest, ±3 dB), and a button setting the headamp to bring the peak
+     there.
+   - **Low cut**: on or off, and from which frequency, as the profile says,
+     set with a click.
+   - **Ring out**: the procedure, making the wedge ring by raising it
+     slowly or by bringing the mic closer to it.
+   - The others: what to listen for, and a link to the page that does it.
+4. **Summary**: channels × steps, the notes, and the report to copy or
+   download as text.
+
+The targets are starting points from published practice: 10 to 15 dB
+between the peaks and clipping ([ProSoundWeb](https://www.prosoundweb.com/setting-sound-system-and-mixing-console-gain-staging/)),
+the low cut per instrument and the ring-out from Yamaha
+([EQ](https://hub.yamaha.com/eq), [feedback](https://hub.yamaha.com/how-to-fight-feedback-part-2)),
+[SoundGirls](https://soundgirls.org/ringing-it-out/) and
+[QSC](https://support.qscaudio.com/en_US/sound-advice/sound-advice-%7C-how-to-ring-out-a-room-mains-and-monitors-to-eliminate-feedback),
+the order from [Yamaha](https://hub.yamaha.com/proaudio/livesound/seven-ways-to-ensure-a-smooth-sound-check).
+
+![The guided soundcheck: ringing out the monitors, the procedure and why](img/gui-soundcheck.png)
+
 ## Record
 
 Without a console connected, **Start recording** records the audio alone

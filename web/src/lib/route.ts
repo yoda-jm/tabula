@@ -1,6 +1,6 @@
 // Hash routes: #/mixer, #/channel/ch/01, #/meters, #/monitor, #/routing,
 // #/patchlist, #/fx (#/fx/5: FX slot 5), #/scenes, #/usb, #/browser, #/check,
-// #/record, #/cue (live CUE), #/connect, #/mix (a musician's in-ear mix; #/mix/3 shows bus 3 to
+// #/record, #/cue (live CUE), #/guided (the guided soundcheck), #/connect, #/mix (a musician's in-ear mix; #/mix/3 shows bus 3 to
 // the engineer), #/access (#/access/tablet: with a link and its QR code for a
 // tablet first, the page the demo launchers open).
 
@@ -20,6 +20,7 @@ export type Page =
   | "check"
   | "record"
   | "cue"
+  | "guided"
   | "connect"
   | "mix"
   | "access";
@@ -36,7 +37,7 @@ export interface Route {
   tablet?: boolean;
 }
 
-const PAGES: Page[] = ["mixer", "channel", "meters", "monitor", "routing", "patchlist", "fx", "scenes", "usb", "browser", "check", "record", "cue", "connect", "mix", "access"];
+const PAGES: Page[] = ["mixer", "channel", "meters", "monitor", "routing", "patchlist", "fx", "scenes", "usb", "browser", "check", "record", "cue", "guided", "connect", "mix", "access"];
 
 export function parseRoute(hash: string): Route | null {
   const h = hash.replace(/^#\/?/, "");

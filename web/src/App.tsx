@@ -16,6 +16,7 @@ import { CheckPage } from "./pages/CheckPage";
 import { ConnectPage } from "./pages/ConnectPage";
 import { CuePage } from "./pages/CuePage";
 import { FxPage } from "./pages/FxPage";
+import { GuidedPage } from "./pages/GuidedPage";
 import { MixPage, MusicianApp } from "./pages/MixPage";
 import { MetersPage } from "./pages/MetersPage";
 import { MixerPage } from "./pages/MixerPage";
@@ -43,6 +44,7 @@ const NAV: { page: Page; label: string; role: Role }[] = [
   { page: "browser", label: "Browser", role: "viewer" },
   { page: "mix", label: "In-ears", role: "engineer" },
   { page: "check", label: "Check", role: "engineer" },
+  { page: "guided", label: "Soundcheck", role: "engineer" },
   { page: "record", label: "Record", role: "engineer" },
   { page: "cue", label: "CUE", role: "engineer" },
   { page: "access", label: "Access", role: "engineer" },
@@ -145,6 +147,8 @@ function ConsoleApp({ role }: { role: Role }) {
           <BrowserPage />
         ) : page === "check" && engineer ? (
           <CheckPage />
+        ) : page === "guided" && engineer ? (
+          <GuidedPage />
         ) : page === "record" && engineer ? (
           <RecordPage />
         ) : page === "cue" && engineer ? (

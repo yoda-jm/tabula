@@ -15,6 +15,15 @@
 - **Connect a tablet**: the Access page opened as `#/access/tablet` starts
   with an engineer link named *Tablet* (made the first time, then kept),
   its QR code with this computer's IP address, and the address to type.
+- **Guided soundcheck**: a Soundcheck page takes the engineer, or a
+  trainee, through a soundcheck. Each chosen channel gets an instrument
+  profile guessed from its name, the steps are ticked (or *Quick
+  baseline*, *Full soundcheck*, *Learning*), then one screen per step and
+  channel says what to do and why: the line check finds the signal and
+  the channels that hear it too, the gain shows the last minute's peak
+  against the profile's target and sets the headamp with a click, the low
+  cut is set as the profile suggests. A summary and a text report at the
+  end. It proposes, never raises a level by itself (`lib/guided.ts`).
 - **Live CUE**: a new CUE page listens to a channel of the console's card
   live, as it is captured, on the phone or computer showing the page or
   on the machine running tabula (its headphones): tap a channel, or a

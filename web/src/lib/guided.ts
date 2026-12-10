@@ -1,0 +1,434 @@
+// The guided soundcheck: an assistant that takes the engineer (or a
+// trainee) through a soundcheck. Each chosen channel gets an instrument
+// profile, the steps to do are ticked, then one screen per step and per
+// channel, each with what to do, why, and for some a live measure (signal
+// found, peaks against the profile's target). It only proposes: every
+// change to the console is a click, armed and undoable like any other.
+//
+// The steps, their order and the numbers come from published practice
+// (docs/gui.md, "Soundcheck", lists the sources).
+
+/** A step of the soundcheck. */
+export type StepId = "linecheck" | "foh" | "ringout" | "gain" | "lowcut" | "eq" | "dynamics" | "monitors" | "band" | "save";
+
+export interface Step {
+  id: StepId;
+  label: string;
+  /** channel: one screen per channel; global: one screen */
+  scope: "channel" | "global";
+  /** what the screen asks for, in one sentence (a channel step adds the profile's own words) */
+  todo: string;
+  /** why the step exists, for the "Why?" panel */
+  why: string;
+}
+
+/** STEPS in the order of a real soundcheck: line check first, the empty room, then each instrument, then monitors and the band. */
+export const STEPS: Step[] = [
+  {
+    id: "linecheck",
+    label: "Line check",
+    scope: "channel",
+    todo: "Get a sound into the channel: scratch or speak into the mic, play a note on a DI.",
+    why: "Every line is proven before anyone plays: a dead cable or two crossed channels found now costs a minute, found with the band on stage it costs the soundcheck.",
+  },
+  {
+    id: "foh",
+    label: "Front of house",
+    scope: "global",
+    todo: "Play a reference track you know well through the PA and walk the room: front, back, both sides.",
+    why: "Hearing the system with music you know, before the band, tells you what the room and the PA add. Engineers use a well-known track with a natural voice, looped while they walk (Mix, Yamaha).",
+  },
+  {
+    id: "ringout",
+    label: "Ring out the monitors",
+    scope: "global",
+    todo: "For each wedge: one vocal mic in front of it, make it ring (raise the wedge slowly, or bring the mic closer to it), then cut the ringing frequency.",
+    why: "Ringing out before the musicians arrive gives the monitors their headroom before feedback, without hurting anyone's ears on stage (SoundGirls, Yamaha, QSC).",
+  },
+  {
+    id: "gain",
+    label: "Gain",
+    scope: "channel",
+    todo: "The musician plays at show level for 30 to 60 seconds: bring the peaks to the target.",
+    why: "The headamp sets the level everything after it works with. 10 to 15 dB between the loudest peaks and clipping is the usual margin (ProSoundWeb); the gain is set before the monitors because it moves every pre-fader send.",
+  },
+  {
+    id: "lowcut",
+    label: "Low cut",
+    scope: "channel",
+    todo: "Set the low cut as the profile suggests: raise it until the sound thins, then back off a little.",
+    why: "What a mic picks up below its instrument (stage rumble, handling, the other instruments) only muddies the mix and feeds back. Vocals, guitars, snare and cymbals take one; kick, toms and bass do not (Yamaha).",
+  },
+  {
+    id: "eq",
+    label: "EQ",
+    scope: "channel",
+    todo: "Listen to the channel alone, then in the mix: cut what is too much before boosting anything.",
+    why: "Cutting first keeps headroom and gain before feedback. One band at a time, and the change checked with the EQ bypassed.",
+  },
+  {
+    id: "dynamics",
+    label: "Dynamics",
+    scope: "channel",
+    todo: "Gate and compressor only if the instrument needs them, as the profile says.",
+    why: "A gate keeps a drum mic from the rest of the kit, a compressor holds a voice that goes from a whisper to a shout. Neither is needed everywhere.",
+  },
+  {
+    id: "monitors",
+    label: "Musicians' monitors",
+    scope: "global",
+    todo: "Each musician asks for their mix: voice first, then what they play with. The In-ears page lets them do it on their phone.",
+    why: "Monitor mixes come after the gains: a gain changed later moves every pre-fader send with it.",
+  },
+  {
+    id: "band",
+    label: "Whole band",
+    scope: "global",
+    todo: "The band plays a full song: balance the mix, and record it for a virtual soundcheck later.",
+    why: "Instruments alone never sound like the band together. A recorded song lets you work on the mix later without the band (Record page, virtual soundcheck).",
+  },
+  {
+    id: "save",
+    label: "Save",
+    scope: "global",
+    todo: "Save the console as a scene, and keep the soundcheck report.",
+    why: "A saved scene is the base to come back to during the show, and the next time with this band (Yamaha).",
+  },
+];
+
+export const stepById = (id: StepId) => STEPS.find((s) => s.id === id)!;
+
+/** A preset: a set of steps, and whether the "Why?" panel opens by itself. */
+export interface Preset {
+  id: "quick" | "full" | "learn";
+  label: string;
+  steps: StepId[];
+  explain: boolean;
+  text: string;
+}
+
+export const PRESETS: Preset[] = [
+  { id: "quick", label: "Quick baseline", steps: ["linecheck", "gain", "lowcut", "save"], explain: false, text: "A clean console in a few minutes." },
+  { id: "full", label: "Full soundcheck", steps: STEPS.map((s) => s.id), explain: false, text: "Every step." },
+  { id: "learn", label: "Learning", steps: STEPS.map((s) => s.id), explain: true, text: "Every step, each explained." },
+];
+
+/** An instrument profile: what the help of each step says and aims at for the channel. */
+export interface Profile {
+  id: string;
+  label: string;
+  /** the loudest peak aimed at by the gain, in dBFS */
+  peak: number;
+  /** the suggested low cut in Hz, or 0 for none */
+  lowcut: number;
+  linecheck: string;
+  gain: string;
+  eq: string;
+  dynamics: string;
+}
+
+/**
+ * PROFILES are starting points, not rules. Peaks: 12 dB under clipping, 15
+ * for what grows louder at the show or varies (voices, overheads), within
+ * the 10 to 15 dB of ProSoundWeb. Low cut on or off as Yamaha advises per
+ * instrument; the frequencies are where to start raising it from.
+ */
+export const PROFILES: Profile[] = [
+  {
+    id: "vocal",
+    label: "Lead vocal",
+    peak: -15,
+    lowcut: 100,
+    linecheck: "Speak into the mic, close.",
+    gain: "Ask for the loudest chorus at full voice: singers sing louder at the show.",
+    eq: "Look at 200-400 Hz if it sounds boxy and around 2.5 kHz if it is harsh; boosting 2-3 kHz makes a voice harsh fast.",
+    dynamics: "A compressor holds the voice steady; no gate.",
+  },
+  {
+    id: "backing",
+    label: "Backing vocal",
+    peak: -15,
+    lowcut: 120,
+    linecheck: "Speak into the mic, close.",
+    gain: "Ask for the loudest harmony, sung as at the show.",
+    eq: "Leave room for the lead: cut rather than boost.",
+    dynamics: "A light compressor if the singer moves a lot; no gate.",
+  },
+  {
+    id: "kick",
+    label: "Kick",
+    peak: -12,
+    lowcut: 0,
+    linecheck: "A few hits on the kick.",
+    gain: "Steady hits at show strength: the peaks are far above the average, set on the peaks.",
+    eq: "Mud is usually around 300-400 Hz; the beater's click sits higher.",
+    dynamics: "A gate keeps the rest of the kit out of it.",
+  },
+  {
+    id: "snare",
+    label: "Snare",
+    peak: -12,
+    lowcut: 80,
+    linecheck: "A few hits on the snare.",
+    gain: "Hits at show strength, rim shots included if the drummer plays them.",
+    eq: "Ring and boxiness live in the mids: cut narrow where it rings.",
+    dynamics: "A gate if the hi-hat bleeds in; a compressor is optional.",
+  },
+  {
+    id: "toms",
+    label: "Tom",
+    peak: -12,
+    lowcut: 0,
+    linecheck: "A few hits on the tom.",
+    gain: "Fills at show strength.",
+    eq: "Cut the boxy low mids rather than boosting the attack.",
+    dynamics: "A gate, set so it opens on every hit.",
+  },
+  {
+    id: "hihat",
+    label: "Hi-hat",
+    peak: -15,
+    lowcut: 200,
+    linecheck: "A few strokes on the hi-hat.",
+    gain: "A groove at show strength.",
+    eq: "There is little below its low cut worth keeping.",
+    dynamics: "None.",
+  },
+  {
+    id: "overheads",
+    label: "Overheads",
+    peak: -15,
+    lowcut: 120,
+    linecheck: "A cymbal crash.",
+    gain: "The whole kit at show strength: overheads hear everything.",
+    eq: "Keep them natural: they are the picture of the kit.",
+    dynamics: "None.",
+  },
+  {
+    id: "percussion",
+    label: "Percussion",
+    peak: -12,
+    lowcut: 0,
+    linecheck: "A few hits.",
+    gain: "The loudest pattern of the show.",
+    eq: "Cut what rings; keep the body of a cajon or a djembe.",
+    dynamics: "Usually none.",
+  },
+  {
+    id: "bass",
+    label: "Bass",
+    peak: -12,
+    lowcut: 0,
+    linecheck: "A note, low.",
+    gain: "Play the loudest part, slap included if any.",
+    eq: "Keep the low end; mud sits around 200-300 Hz.",
+    dynamics: "A compressor evens the notes out.",
+  },
+  {
+    id: "eguitar",
+    label: "Electric guitar",
+    peak: -12,
+    lowcut: 80,
+    linecheck: "A chord.",
+    gain: "The loudest sound of the show, solo or distortion.",
+    eq: "Cut the boom of the amp rather than boosting the presence.",
+    dynamics: "Usually none: the amp compresses already.",
+  },
+  {
+    id: "aguitar",
+    label: "Acoustic guitar",
+    peak: -12,
+    lowcut: 80,
+    linecheck: "A chord.",
+    gain: "Strummed at show strength.",
+    eq: "The body's boom feeds back first: cut it narrow if it rings.",
+    dynamics: "A light compressor if it is strummed and picked.",
+  },
+  {
+    id: "keys",
+    label: "Keys",
+    peak: -12,
+    lowcut: 40,
+    linecheck: "A chord.",
+    gain: "The loudest sound of the set (ask for the patch list).",
+    eq: "Usually little: the sound is made by the player.",
+    dynamics: "None, usually.",
+  },
+  {
+    id: "other",
+    label: "Other",
+    peak: -12,
+    lowcut: 0,
+    linecheck: "A sound into the channel.",
+    gain: "Play the loudest part of the show.",
+    eq: "Cut what is too much before boosting anything.",
+    dynamics: "Only if needed.",
+  },
+];
+
+export const profileById = (id: string | undefined) => PROFILES.find((p) => p.id === id) ?? PROFILES.at(-1)!;
+
+const GUESSES: [RegExp, string][] = [
+  [/ch(oe|œ)ur|\bbv|backing|back voc|harmon/, "backing"],
+  [/voix|vox|\bvx\b|voc|chant|lead|sing|\bmc\b|speech|parole/, "vocal"],
+  [/kick|\bgc\b|grosse|\bbd\b|bass ?drum/, "kick"],
+  [/snare|caisse claire|\bcc\b|\bsn\b|\bcaisse\b/, "snare"],
+  [/tom/, "toms"],
+  [/\bhh\b|hat|charley|charleston/, "hihat"],
+  [/\boh\b|overhead|cymb|ride/, "overheads"],
+  [/basse|bass/, "bass"],
+  [/acc|acou|\bagt\b|folk|nylon|uku/, "aguitar"],
+  [/guit|gtr|\begt\b/, "eguitar"],
+  [/key|clav|piano|synth|orgue|organ|kbd|rhodes/, "keys"],
+  [/perc|cajon|djembe|bongo|conga|hang|shaker|tamb/, "percussion"],
+];
+
+/** isNamed tells a channel name worth choosing: not empty, not a dash. */
+export const isNamed = (name: string) => /[\p{L}\p{N}]/u.test(name);
+
+/** guessProfile guesses a channel's profile from its name ("Kick" → kick); "other" when nothing matches. */
+export function guessProfile(name: string): string {
+  const n = name.toLowerCase();
+  if (!isNamed(n)) return "other";
+  return GUESSES.find(([re]) => re.test(n))?.[1] ?? "other";
+}
+
+/** A screen of the run: a step, for one channel or for all. */
+export interface Screen {
+  step: StepId;
+  /** the channel, e.g. /ch/01, for a channel step */
+  strip?: string;
+}
+
+/** screenKey keys a screen's status and note: "gain:/ch/01", "foh". */
+export const screenKey = (s: Screen) => (s.strip ? `${s.step}:${s.strip}` : s.step);
+
+const PER_CHANNEL: StepId[] = ["gain", "lowcut", "eq", "dynamics"];
+
+/**
+ * plan lays out the screens: the line check of every channel, the empty-room
+ * steps, then channel by channel its gain, low cut, EQ and dynamics (the
+ * musician plays that instrument once), or step by step with byStep, then
+ * the monitors, the band and the save.
+ */
+export function plan(channels: string[], steps: StepId[], byStep = false): Screen[] {
+  const want = new Set(steps);
+  const out: Screen[] = [];
+  if (want.has("linecheck")) channels.forEach((strip) => out.push({ step: "linecheck", strip }));
+  (["foh", "ringout"] as StepId[]).forEach((s) => want.has(s) && out.push({ step: s }));
+  const per = PER_CHANNEL.filter((s) => want.has(s));
+  if (byStep) per.forEach((step) => channels.forEach((strip) => out.push({ step, strip })));
+  else channels.forEach((strip) => per.forEach((step) => out.push({ step, strip })));
+  (["monitors", "band", "save"] as StepId[]).forEach((s) => want.has(s) && out.push({ step: s }));
+  return out;
+}
+
+/** What became of a screen. */
+export type Outcome = "done" | "skipped" | "redo";
+
+/** SIGNAL is the level from which a channel is taken to hear something, in dBFS. */
+export const SIGNAL = -50;
+
+/** LineCheck is what the line check of a channel finds. */
+export interface LineCheck {
+  state: "waiting" | "ok" | "elsewhere";
+  /** other chosen channels hearing a sound while this one is checked */
+  others: string[];
+}
+
+/**
+ * lineCheck reads the peaks heard so far: the channel's, and the other
+ * chosen channels' over the same time. A sound on another channel while
+ * this one hears nothing points at crossed or mislabelled lines.
+ */
+export function lineCheck(own: number, others: { strip: string; peak: number }[]): LineCheck {
+  const lit = others.filter((o) => o.peak >= SIGNAL).map((o) => o.strip);
+  if (own >= SIGNAL) return { state: "ok", others: lit };
+  return { state: lit.length ? "elsewhere" : "waiting", others: lit };
+}
+
+/** PeakWindow keeps the levels of the last windowMs: their loudest peak and their average. */
+export class PeakWindow {
+  private points: { t: number; db: number }[] = [];
+  constructor(private windowMs = 60_000) {}
+
+  push(db: number, t: number) {
+    if (Number.isFinite(db)) this.points.push({ t, db });
+    const from = t - this.windowMs;
+    while (this.points.length && this.points[0].t < from) this.points.shift();
+  }
+
+  clear() {
+    this.points = [];
+  }
+
+  /** peak is the loudest level, -Infinity with none. */
+  get peak(): number {
+    return this.points.reduce((m, p) => Math.max(m, p.db), -Infinity);
+  }
+
+  /** average is the power average of the levels above the floor, in dB; -Infinity with none. */
+  get average(): number {
+    const heard = this.points.filter((p) => p.db > SIGNAL);
+    if (!heard.length) return -Infinity;
+    const power = heard.reduce((s, p) => s + Math.pow(10, p.db / 10), 0) / heard.length;
+    return 10 * Math.log10(power);
+  }
+
+  /** seconds the window holds a sound for */
+  heardFor(): number {
+    const heard = this.points.filter((p) => p.db > SIGNAL);
+    return heard.length < 2 ? 0 : (heard.at(-1)!.t - heard[0].t) / 1000;
+  }
+}
+
+/** GAIN_TOLERANCE is how far from the target a peak still counts as on it, in dB. */
+export const GAIN_TOLERANCE = 3;
+
+export type GainState = "none" | "low" | "ok" | "high";
+
+/** gainState places a peak against the target: none without a sound. */
+export function gainState(peak: number, target: number): GainState {
+  if (!(peak >= SIGNAL)) return "none";
+  if (peak > target + GAIN_TOLERANCE) return "high";
+  if (peak < target - GAIN_TOLERANCE) return "low";
+  return "ok";
+}
+
+/**
+ * suggestGain is the headamp gain that brings the peak to the target, in
+ * 0.5 dB steps within the headamp's range; null without a sound, or when
+ * the change is under half a dB.
+ */
+export function suggestGain(current: number, peak: number, target: number, min = -12, max = 60): number | null {
+  if (!(peak >= SIGNAL) || !Number.isFinite(current)) return null;
+  const next = Math.min(max, Math.max(min, Math.round((current + target - peak) * 2) / 2));
+  return Math.abs(next - current) < 0.5 ? null : next;
+}
+
+/** formatGain writes a gain as the console's text: "+32.5", "-4.0", "0.0". */
+export const formatGain = (db: number) => (db > 0 ? "+" : "") + db.toFixed(1);
+
+/** summarize counts the outcomes of a plan. */
+export function summarize(screens: Screen[], outcomes: Record<string, Outcome>) {
+  const n = { done: 0, skipped: 0, redo: 0, open: 0 };
+  screens.forEach((s) => {
+    const o = outcomes[screenKey(s)];
+    if (o) n[o]++;
+    else n.open++;
+  });
+  return n;
+}
+
+/** report writes the soundcheck as plain text: every screen, its outcome and its note. */
+export function report(screens: Screen[], outcomes: Record<string, Outcome>, notes: Record<string, string>, name: (strip: string) => string, at: Date): string {
+  const lines = [`Soundcheck report, ${at.toLocaleString()}`, ""];
+  screens.forEach((s) => {
+    const k = screenKey(s);
+    const what = stepById(s.step).label + (s.strip ? ` · ${name(s.strip)}` : "");
+    lines.push(`${OUTCOME_LABELS[outcomes[k] ?? "open"]}  ${what}${notes[k] ? `: ${notes[k]}` : ""}`);
+  });
+  return lines.join("\n");
+}
+
+export const OUTCOME_LABELS: Record<Outcome | "open", string> = { done: "done", skipped: "skipped", redo: "to redo", open: "not done" };
