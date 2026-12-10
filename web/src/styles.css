@@ -4286,3 +4286,87 @@ code.wrap {
 .guided-global {
   padding-left: 20px;
 }
+.guided-order {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.guided-order li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guided-order .scribble,
+.guided-jump .scribble {
+  width: auto;
+  min-height: 0;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+}
+.guided-order .scribble {
+  min-width: 170px;
+  justify-content: flex-start;
+}
+.guided-jump .scribble.selected {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.guided-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.ringout-bar {
+  align-items: flex-end;
+  gap: 10px;
+}
+.ringout-rta {
+  width: 100%;
+  max-width: 900px;
+  display: block;
+  margin: 8px 0;
+}
+.ringout-bg {
+  fill: var(--bg);
+}
+.ringout-grid {
+  stroke: var(--line);
+}
+.ringout-tick {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.ringout-bars rect {
+  fill: var(--focus);
+  opacity: 0.75;
+}
+.ringout-cut line {
+  stroke: var(--ok);
+  stroke-dasharray: 4 3;
+}
+.ringout-cut text {
+  fill: var(--ok);
+  font-size: 11px;
+}
+.ringout-ring line {
+  stroke: var(--danger);
+  stroke-width: 2;
+}
+.ringout-ring rect {
+  fill: var(--danger);
+}
+.ringout-ring text {
+  fill: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ringout-heard {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}

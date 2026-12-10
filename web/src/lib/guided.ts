@@ -432,3 +432,101 @@ export function report(screens: Screen[], outcomes: Record<string, Outcome>, not
 }
 
 export const OUTCOME_LABELS: Record<Outcome | "open", string> = { done: "done", skipped: "skipped", redo: "to redo", open: "not done" };
+
+// --- Ringing out: the RTA of a wedge's bus, the frequency that rings, a cut on the bus EQ ---
+
+/** RING_PROMINENCE is how far a band must stand above its octave around to be taken for a ring, in dB. */
+export const RING_PROMINENCE = 10;
+/** RING_FRAMES is how many RTA frames in a row (about 50 ms each) the same band must ring. */
+export const RING_FRAMES = 5;
+/** RING_LOW, RING_HIGH bound the bands searched: feedback lives between them on a wedge. */
+export const RING_LOW = 60;
+export const RING_HIGH = 12000;
+
+export interface Ring {
+  /** the RTA band, 0-99 */
+  band: number;
+  /** its centre frequency, Hz */
+  freq: number;
+  /** its level, dB */
+  level: number;
+  /** how far it stands above the octave around it, dB */
+  above: number;
+}
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? s[Math.floor(s.length / 2)] : -Infinity;
+};
+
+/**
+ * findRing finds the band standing out the most from the octave around it
+ * (five bands each side), between RING_LOW and RING_HIGH: a ringing
+ * frequency is narrow, a loud sound is broad. null when none stands
+ * RING_PROMINENCE above.
+ */
+export function findRing(values: number[], freq: (i: number) => number): Ring | null {
+  let best: Ring | null = null;
+  for (let i = 0; i < values.length; i++) {
+    const f = freq(i);
+    if (f < RING_LOW || f > RING_HIGH || !Number.isFinite(values[i])) continue;
+    const around = values.slice(Math.max(0, i - 5), i).concat(values.slice(i + 1, i + 6)).filter(Number.isFinite);
+    const above = values[i] - median(around);
+    if (above >= RING_PROMINENCE && (!best || above > best.above)) best = { band: i, freq: f, level: values[i], above };
+  }
+  return best;
+}
+
+/** RingWatch confirms a ring once the same band (±1) rang RING_FRAMES frames in a row. */
+export class RingWatch {
+  private band = -1;
+  private count = 0;
+  push(r: Ring | null): Ring | null {
+    if (!r) {
+      this.band = -1;
+      this.count = 0;
+      return null;
+    }
+    this.count = Math.abs(r.band - this.band) <= 1 ? this.count + 1 : 1;
+    this.band = r.band;
+    return this.count >= RING_FRAMES ? r : null;
+  }
+}
+
+/** A band of a bus EQ as read: its number (1-6), type name, frequency (Hz), gain (dB). */
+export interface EqBand {
+  n: number;
+  type: string;
+  freq: number;
+  gain: number;
+}
+
+/** CUT_FIRST, CUT_MORE, CUT_MAX: the first cut on a ring, each next one at the same place, the deepest (dB, parametric). */
+export const CUT_FIRST = -6;
+export const CUT_MORE = -3;
+export const CUT_MAX = -12;
+/** CUT_Q is the width of a cut: narrow, to take the ring and leave the voice. */
+export const CUT_Q = 8;
+
+/**
+ * planCut picks where to cut a ring on a bus EQ: the band already cutting
+ * within a sixth of an octave of it goes 3 dB deeper (down to CUT_MAX);
+ * else the first unused parametric band (2-5, then 1 and 6) takes a narrow
+ * 6 dB cut. null when every band is in use or the cut is at its deepest.
+ */
+export function planCut(bands: EqBand[], freq: number): { n: number; freq: number; gain: number; q: number; deeper: boolean } | null {
+  const near = bands.find((b) => b.gain < 0 && Math.abs(Math.log2(b.freq / freq)) <= 1 / 6);
+  if (near) return near.gain <= CUT_MAX ? null : { n: near.n, freq: near.freq, gain: Math.max(CUT_MAX, near.gain + CUT_MORE), q: CUT_Q, deeper: true };
+  const free = [2, 3, 4, 5, 1, 6].map((n) => bands.find((b) => b.n === n)).find((b) => b && Math.abs(b.gain) < 0.25);
+  return free ? { n: free.n, freq, gain: CUT_FIRST, q: CUT_Q, deeper: false } : null;
+}
+
+/** formatHz writes a frequency for people: "630 Hz", "2.5 kHz". */
+export const hz = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(f >= 10000 ? 0 : 1)} kHz` : `${Math.round(f)} Hz`);
+
+/** moveChannel moves a channel to a position (0-based) in the running order. */
+export function moveChannel(order: string[], strip: string, to: number): string[] {
+  const rest = order.filter((c) => c !== strip);
+  const at = Math.max(0, Math.min(rest.length, to));
+  return [...rest.slice(0, at), strip, ...rest.slice(at)];
+}

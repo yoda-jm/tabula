@@ -573,7 +573,9 @@ back carries on where it was.
    patch and names, +48 V, the pre-show check's summary), then the
    channels to check, each with an **instrument profile** (lead vocal,
    kick, snare, bass, electric guitar…) guessed from its name (*Vx Theo*,
-   *Caisse claire*, *Kick*) and changed from a list.
+   *Caisse claire*, *Kick*) and changed from a list; then their **running
+   order**, a position for each or *Group by colour*: musicians do not all
+   arrive together, and the drums are often first.
 2. **Steps**: line check, front of house, ring out the monitors, gain, low
    cut, EQ, dynamics, the musicians' monitors, the whole band, save; with
    three sets ready: *Quick baseline* (line check, gain, low cut, save),
@@ -582,19 +584,28 @@ back carries on where it was.
 3. **Soundcheck**: one screen per step and per channel. The line check of
    every channel first, then the empty-room steps, then channel by channel
    its gain, low cut, EQ and dynamics, while the musician plays it (or step
-   by step). Each screen says what to do and why, takes a note, and is
-   *Done*, *Skipped* or to *Come back to*.
+   by step). The channels, in their console colours, sit above each
+   screen: a tap goes to the one on stage now. Each screen says what to
+   do and why, takes a note, and is *Done*, *Skipped* or to *Come back
+   to*.
    - **Line check**: the channel's meter, *Signal found* from −50 dBFS, and
      the other chosen channels that hear the same sound (bleed, or lines
      crossed).
    - **Gain**: the loudest peak and the average of the last minute against
      the profile's target peak (−15 dBFS for voices and overheads, −12 for
      the rest, ±3 dB), and a button setting the headamp to bring the peak
-     there.
+     there (*Fine-tune* when it is on target already).
    - **Low cut**: on or off, and from which frequency, as the profile says,
      set with a click.
-   - **Ring out**: the procedure, making the wedge ring by raising it
-     slowly or by bringing the mic closer to it.
+   - **Ring out**: the wedge's bus is chosen and the RTA set on it after
+     its EQ. A band standing 10 dB above the octave around it is marked
+     on the RTA with its frequency the moment it pops up, and kept in a
+     *Heard ringing* list once it held for five frames (about a quarter of
+     a second). *Mute the wedge*, then *Cut*: a narrow parametric cut of
+     6 dB on a free band of the bus EQ, 3 dB deeper if it rings again at
+     the same place, down to 12 dB. The wedge is made to ring by raising
+     it slowly or by bringing the mic closer to it: tabula never raises a
+     level.
    - The others: what to listen for, and a link to the page that does it.
 4. **Summary**: channels × steps, the notes, and the report to copy or
    download as text.

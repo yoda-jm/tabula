@@ -21,6 +21,7 @@ import {
   guessProfile,
   isNamed,
   lineCheck,
+  moveChannel,
   plan,
   profileById,
   report,
@@ -37,6 +38,8 @@ import { prettyText, toDisplay } from "../lib/values";
 import { useCanWrite, useNodes, useValue } from "../store/hooks";
 import { store } from "../store/store";
 import { CheckSummaryLine } from "./CheckPage";
+import { RingOut } from "./RingOut";
+import { Scribble } from "../components/Scribble";
 
 type Phase = "setup" | "steps" | "run" | "summary";
 
@@ -50,10 +53,14 @@ export interface GuidedState {
   index: number;
   outcomes: Record<string, Outcome>;
   notes: Record<string, string>;
+  /** the running order of the chosen channels (the ones missing follow in console order) */
+  order: string[];
+  /** the wedge being rung out: bus 1-16 */
+  wedge: number;
 }
 
 export const GUIDED_KEY = "tabula.guided";
-const START: GuidedState = { phase: "setup", channels: {}, steps: PRESETS[0].steps, preset: "quick", byStep: false, index: 0, outcomes: {}, notes: {} };
+const START: GuidedState = { phase: "setup", channels: {}, steps: PRESETS[0].steps, preset: "quick", byStep: false, index: 0, outcomes: {}, notes: {}, order: [], wedge: 1 };
 
 const CHANNELS = range(1, 32).map((n) => `/ch/${two(n)}`);
 
@@ -81,7 +88,7 @@ export function GuidedPage() {
   const [st, setSt] = usePersistent<GuidedState>(GUIDED_KEY, START);
   const s = { ...START, ...st };
   const update = (p: Partial<GuidedState>) => setSt({ ...s, ...p });
-  const chosen = CHANNELS.filter((c) => s.channels[c]);
+  const chosen = runningOrder(s);
   const screens = useMemo(() => plan(chosen, s.steps, s.byStep), [chosen.join(","), s.steps.join(","), s.byStep]); // eslint-disable-line react-hooks/exhaustive-deps
   const preset = PRESETS.find((p) => p.id === s.preset);
 
@@ -130,6 +137,12 @@ function Stepper({ phase, onGo, canRun }: { phase: Phase; onGo(p: Phase): void; 
 interface PhaseProps {
   st: GuidedState;
   update(p: Partial<GuidedState>): void;
+}
+
+/** runningOrder is the chosen channels in the order they are checked: as set, then the others in console order. */
+export function runningOrder(st: GuidedState): string[] {
+  const chosen = CHANNELS.filter((c) => st.channels[c]);
+  return [...(st.order ?? []).filter((c) => st.channels[c]), ...chosen.filter((c) => !(st.order ?? []).includes(c))];
 }
 
 function Setup({ st, update }: PhaseProps) {
@@ -182,14 +195,55 @@ function Setup({ st, update }: PhaseProps) {
             <ChannelRow key={c} strip={c} profile={st.channels[c]} onChange={(p) => set(c, p)} />
           ))}
         </ul>
-        <div className="row guided-nav">
-          <span className="topbar-gap" />
-          <button type="button" className="btn primary" disabled={!count} onClick={() => update({ phase: "steps" })}>
-            Next: the steps
-          </button>
-        </div>
       </section>
+      {count > 0 && <OrderCard st={st} update={update} />}
+      <div className="row guided-nav">
+        <span className="topbar-gap" />
+        <button type="button" className="btn primary" disabled={!count} onClick={() => update({ phase: "steps" })}>
+          Next: the steps
+        </button>
+      </div>
     </>
+  );
+}
+
+/** OrderCard sets the running order: musicians come when they come, and the drums are often checked first. */
+function OrderCard({ st, update }: PhaseProps) {
+  const order = runningOrder(st);
+  const colour = (c: string) => Number(store.getValue(`${c}/config/color`)?.value ?? 0) % 8;
+  const move = (c: string, to: number) => update({ order: moveChannel(order, c, to) });
+  return (
+    <section className="card">
+      <header className="section-head">
+        <h2>Running order</h2>
+        <button type="button" className="btn" onClick={() => update({ order: [...order].sort((a, b) => colour(a) - colour(b) || order.indexOf(a) - order.indexOf(b)) })}>
+          Group by colour
+        </button>
+      </header>
+      <p className="muted">The order the channels are checked in: whoever is on stage first, the drums before the rest… It can change during the soundcheck too.</p>
+      <ol className="guided-order">
+        {order.map((c, i) => (
+          <li key={c}>
+            <select className="input num" aria-label={`Position of ${channelName(c)}`} value={i} onChange={(e) => move(c, Number(e.target.value))}>
+              {order.map((_, j) => (
+                <option key={j} value={j}>
+                  {j + 1}
+                </option>
+              ))}
+            </select>
+            <Scribble strip={stripByPath(c)!} nameAddr={`${c}/config/name`} colorAddr={`${c}/config/color`} />
+            <span className="muted">{profileById(st.channels[c]).label}</span>
+            <span className="topbar-gap" />
+            <button type="button" className="btn" aria-label="Earlier" disabled={i === 0} onClick={() => move(c, i - 1)}>
+              ↑
+            </button>
+            <button type="button" className="btn" aria-label="Later" disabled={i === order.length - 1} onClick={() => move(c, i + 1)}>
+              ↓
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -292,8 +346,9 @@ function Run({ st, update, screens, explain }: PhaseProps & { screens: Screen[];
       <div className="guided-progress" aria-hidden>
         <span style={{ width: `${((index + 1) / screens.length) * 100}%` }} />
       </div>
+      <JumpBar screens={screens} index={index} order={runningOrder(st)} onJump={(i) => update({ index: i })} />
       <p className="guided-todo">{step.todo}</p>
-      <ScreenHelp key={key} screen={screen} channels={st.channels} />
+      <ScreenHelp key={key} screen={screen} channels={st.channels} wedge={st.wedge ?? 1} onWedge={(wedge) => update({ wedge })} />
       <details className="guided-why" open={explain}>
         <summary>Why?</summary>
         <p>{step.why}</p>
@@ -326,8 +381,29 @@ function Run({ st, update, screens, explain }: PhaseProps & { screens: Screen[];
   );
 }
 
+/**
+ * JumpBar goes to another channel at once, in its console colour: the one
+ * on stage now. It opens the channel's screen of the same step, else its
+ * first screen.
+ */
+function JumpBar({ screens, index, order, onJump }: { screens: Screen[]; index: number; order: string[]; onJump(i: number): void }) {
+  const cur = screens[index];
+  const go = (c: string) => {
+    const same = screens.findIndex((s) => s.strip === c && s.step === cur.step);
+    const any = screens.findIndex((s) => s.strip === c);
+    if (same >= 0 || any >= 0) onJump(same >= 0 ? same : any);
+  };
+  return (
+    <div className="guided-jump" role="group" aria-label="Go to a channel">
+      {order.map((c) => (
+        <Scribble key={c} strip={stripByPath(c)!} nameAddr={`${c}/config/name`} colorAddr={`${c}/config/color`} selected={cur.strip === c} onClick={() => go(c)} />
+      ))}
+    </div>
+  );
+}
+
 /** ScreenHelp is a screen's own help: a measure, the profile's words, links. */
-function ScreenHelp({ screen, channels }: { screen: Screen; channels: Record<string, string> }) {
+function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; channels: Record<string, string>; wedge: number; onWedge(n: number): void }) {
   const strip = screen.strip ?? "";
   const profile = profileById(channels[strip]);
   switch (screen.step) {
@@ -365,19 +441,21 @@ function ScreenHelp({ screen, channels }: { screen: Screen; channels: Record<str
       );
     case "ringout":
       return (
-        <Help>
-          <ol>
-            <li>Low cut on the vocal mic, the wedge's EQ flat, the mic in front of the wedge as the singer will hold it.</li>
-            <li>
-              Make it ring: raise the wedge's send slowly, or bring the mic closer to the wedge and point it at it. Moving the mic rings at a lower level,
-              easier on the ears; check again at show level at the end.
-            </li>
-            <li>Find the ringing frequency (the RTA on the wedge's graphic EQ) and cut it: the nearest graphic EQ band by 3 dB, or a narrow parametric band by 5-6 dB.</li>
-            <li>Again two or three times. Stop when several frequencies ring at once, or with 6-10 dB of margin left on the fader.</li>
-          </ol>
-          <p className="muted">Never leave a wedge ringing: pull its fader down at once. tabula never raises a level by itself.</p>
-          <PageLink page="fx" label="Graphic EQs and the RTA (FX page)" />
-        </Help>
+        <>
+          <RingOut wedge={wedge} onWedge={onWedge} />
+          <details className="guided-why">
+            <summary>The procedure</summary>
+            <ol>
+              <li>Low cut on the vocal mic, the wedge's EQ flat, the mic in front of the wedge as the singer will hold it.</li>
+              <li>
+                Make it ring: raise the wedge's send slowly, or bring the mic closer to the wedge and point it at it. Moving the mic rings at a lower
+                level, easier on the ears; check again at show level at the end.
+              </li>
+              <li>The frequency shows on the RTA as it pops up: mute the wedge, then cut it (a narrow 6 dB cut, 3 dB deeper if it comes back).</li>
+              <li>Again two or three times. Stop when several frequencies ring at once, or with 6-10 dB of margin left on the fader.</li>
+            </ol>
+          </details>
+        </>
       );
     case "monitors":
       return (
@@ -479,7 +557,8 @@ function GainHelp({ strip, target, hint }: { strip: string; target: number; hint
   const peak = w?.peak ?? -Infinity;
   const gain = ha ? display(ha) : NaN;
   const state = gainState(peak, target);
-  const next = ha && (state === "low" || state === "high") ? suggestGain(gain, peak, target) : null;
+  const next = ha ? suggestGain(gain, peak, target) : null;
+  const off = state === "low" || state === "high";
   const s = stripByPath(strip)!;
   return (
     <div className="guided-help guided-measure">
@@ -501,8 +580,8 @@ function GainHelp({ strip, target, hint }: { strip: string; target: number; hint
         </p>
         {next !== null && (
           <p>
-            <button type="button" className="btn primary" disabled={!canWrite} onClick={() => ha && void store.setText(ha, formatGain(next)).then(() => (w?.clear(), force((n) => n + 1)))}>
-              Set the gain to {formatGain(next)} dB
+            <button type="button" className={"btn" + (off ? " primary" : "")} disabled={!canWrite} onClick={() => ha && void store.setText(ha, formatGain(next)).then(() => (w?.clear(), force((n) => n + 1)))}>
+              {off ? "Set the gain to" : "Fine-tune the gain to"} {formatGain(next)} dB
             </button>{" "}
             <span className="muted">
               from {formatGain(gain)} dB{!canWrite && " · arm writes to apply"}

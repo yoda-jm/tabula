@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRESETS, PROFILES, PeakWindow, STEPS, formatGain, gainState, guessProfile, lineCheck, plan, report, screenKey, suggestGain, summarize } from "./guided";
+import { PRESETS, PROFILES, PeakWindow, RING_FRAMES, RingWatch, STEPS, findRing, formatGain, gainState, guessProfile, hz, lineCheck, moveChannel, planCut, plan, report, screenKey, suggestGain, summarize } from "./guided";
 
 describe("guided soundcheck", () => {
   it("guesses profiles from the channel names, French and English", () => {
@@ -93,5 +93,56 @@ describe("guided soundcheck", () => {
     expect(r).toContain("done  Line check · Voix");
     expect(r).toContain("to redo  Gain · Voix: singer louder at the show");
     expect(r).toContain("not done  Save");
+  });
+});
+
+describe("ringing out", () => {
+  const freq = (i: number) => 1250 * Math.pow(2, (i - 60) / 10);
+  const flat = () => Array.from({ length: 100 }, () => -40);
+
+  it("finds a narrow ring, not a broad hump", () => {
+    const v = flat();
+    v[64] = -18; // ~1.65 kHz
+    const r = findRing(v, freq)!;
+    expect(r.band).toBe(64);
+    expect(r.above).toBeCloseTo(22);
+    const hump = flat().map((x, i) => x + 20 * Math.exp(-((i - 50) ** 2) / 200));
+    expect(findRing(hump, freq)).toBeNull();
+    const low = flat();
+    low[5] = -10; // under RING_LOW
+    expect(findRing(low, freq)).toBeNull();
+  });
+
+  it("confirms a ring held a few frames", () => {
+    const w = new RingWatch();
+    const r = { band: 64, freq: 1650, level: -18, above: 20 };
+    for (let i = 1; i < RING_FRAMES; i++) expect(w.push(r)).toBeNull();
+    expect(w.push({ ...r, band: 65 })).not.toBeNull();
+    expect(w.push(null)).toBeNull();
+    expect(w.push(r)).toBeNull();
+  });
+
+  it("plans a cut: a free band, deeper at the same place, none when full", () => {
+    const bands = [
+      { n: 1, type: "LShv", freq: 80, gain: 0 },
+      { n: 2, type: "PEQ", freq: 160, gain: 0 },
+      { n: 3, type: "PEQ", freq: 500, gain: 0 },
+      { n: 4, type: "PEQ", freq: 2000, gain: 0 },
+      { n: 5, type: "PEQ", freq: 5000, gain: 0 },
+      { n: 6, type: "HShv", freq: 10000, gain: 0 },
+    ];
+    expect(planCut(bands, 2500)).toEqual({ n: 2, freq: 2500, gain: -6, q: 8, deeper: false });
+    const cut = bands.map((b) => (b.n === 2 ? { ...b, freq: 2500, gain: -6 } : b));
+    expect(planCut(cut, 2600)).toEqual({ n: 2, freq: 2500, gain: -9, q: 8, deeper: true });
+    expect(planCut(cut, 630)!.n).toBe(3);
+    expect(planCut(bands.map((b) => (b.n === 2 ? { ...b, freq: 2500, gain: -12 } : b)), 2500)).toBeNull();
+    expect(planCut(bands.map((b, i) => ({ ...b, freq: 100 * (i + 1) * 7, gain: -3 })), 50)).toBeNull();
+    expect(hz(630)).toBe("630 Hz");
+    expect(hz(2512)).toBe("2.5 kHz");
+  });
+
+  it("moves a channel in the running order", () => {
+    expect(moveChannel(["/ch/12", "/ch/01", "/ch/03"], "/ch/03", 0)).toEqual(["/ch/03", "/ch/12", "/ch/01"]);
+    expect(moveChannel(["/ch/12", "/ch/01", "/ch/03"], "/ch/12", 9)).toEqual(["/ch/01", "/ch/03", "/ch/12"]);
   });
 });
