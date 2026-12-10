@@ -44,6 +44,7 @@ func main() {
 		httpAddr  = flag.String("http", "", "address of the read-only debug page, e.g. :8032 (disabled if empty)")
 		unhandled = flag.String("unhandled-log", "", "append every unhandled request to this JSON lines file")
 		verbose   = flag.Bool("v", false, "log every unhandled request, not only the first of each kind")
+		feedback  = flag.String("feedback", "", "make buses ring, to try a ring-out: bus:freq[:margin dB], comma separated, e.g. 1:2500:4,1:630:8")
 		showVer   = flag.Bool("version", false, "print the version and exit")
 	)
 	flag.Parse()
@@ -59,13 +60,13 @@ func main() {
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 	log.Info("tabula-emu", "version", ver)
-	if err := run(log, *listen, *model, *name, *firmware, *sceneFile, *save, *libDir, *presets, *usbDir, *httpAddr, *unhandled); err != nil {
+	if err := run(log, *listen, *model, *name, *firmware, *sceneFile, *save, *libDir, *presets, *usbDir, *httpAddr, *unhandled, *feedback); err != nil {
 		log.Error("tabula-emu", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run(log *slog.Logger, listen, model, name, firmware, sceneFile, save, libDir, presets, usbDir, httpAddr, unhandled string) error {
+func run(log *slog.Logger, listen, model, name, firmware, sceneFile, save, libDir, presets, usbDir, httpAddr, unhandled, feedback string) error {
 	model = strings.ToUpper(model)
 	if !contains(models, model) {
 		return fmt.Errorf("unknown model %q (known: %s)", model, strings.Join(models, ", "))
@@ -92,7 +93,11 @@ func run(log *slog.Logger, listen, model, name, firmware, sceneFile, save, libDi
 		jsonl = f
 	}
 
-	srv := emu.New(emu.Config{Model: schema.Model(model), Name: name, Firmware: firmware, UnhandledLog: jsonl, Logger: log}, st)
+	fb, err := emu.ParseFeedback(feedback)
+	if err != nil {
+		return err
+	}
+	srv := emu.New(emu.Config{Model: schema.Model(model), Name: name, Firmware: firmware, UnhandledLog: jsonl, Logger: log, Feedback: fb}, st)
 	if libDir != "" {
 		n, err := srv.LoadLibrary(libDir)
 		if err != nil {
@@ -133,7 +138,7 @@ func run(log *slog.Logger, listen, model, name, firmware, sceneFile, save, libDi
 		log.Info("debug page", "url", "http://"+displayAddr(ln.Addr()))
 	}
 
-	err := srv.ListenAndServe(ctx, listen)
+	err = srv.ListenAndServe(ctx, listen)
 	if save != "" {
 		if serr := saveScene(st, save, header); serr != nil {
 			log.Error("save", "err", serr)

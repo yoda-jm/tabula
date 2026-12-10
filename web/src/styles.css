@@ -4390,8 +4390,8 @@ code.wrap {
   fill: var(--danger);
 }
 .ringout-peak {
-  fill: #e8edf5;
-  opacity: 0.85;
+  fill: #c9d4e3;
+  opacity: 0.4;
 }
 .ringout-peak.ring {
   fill: #ff8a85;

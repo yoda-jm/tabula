@@ -41,6 +41,8 @@ type Config struct {
 	// synthetic signal, once per meter frame: a local replay feeds the
 	// recorded tracks. A strip whose source is off stays silent.
 	Inputs func() [40]float64
+	// Feedback makes buses ring, for trying a ring-out (feedback.go).
+	Feedback []Feedback
 }
 
 // Client is a remote peer seen by the emulator.

@@ -104,3 +104,48 @@ func TestRTABlob(t *testing.T) {
 	drain(p)
 	_ = s
 }
+
+func TestRTAFeedback(t *testing.T) {
+	s, _ := start(t)
+	s.cfg.Feedback = []Feedback{{Bus: 1, Freq: 2500, Margin: 4}}
+	apply(t, s, "/ch/05/mix/01 ON +0.0 +0 PRE")
+	s.setInt("/bus/01/mix/on", 1)
+	now := time.Now()
+	const ring = 70 // 2500 Hz
+	s.setInt("/-stat/rtasource", 48+rtaPostEQ)
+	v := rtaAt(t, s, now)
+	if v[ring] < -12 {
+		t.Fatalf("bus 1 rings at %.1f dB at 2.5 kHz, want about -8", v[ring])
+	}
+	for _, i := range []int{ring - 2, ring + 2, 57} {
+		if d := v[ring] - v[i]; d < 15 {
+			t.Errorf("band %d only %.1f dB under the ring: a ring sits in one band", i, d)
+		}
+	}
+	// A 6 dB cut at 2.5 kHz brings the loop under unity: the ring stops.
+	apply(t, s, "/bus/01/eq ON", "/bus/01/eq/2 PEQ 2k50 -6.00 8.0")
+	if v := rtaAt(t, s, now); v[ring] > -20 {
+		t.Errorf("after the cut: %.1f dB at 2.5 kHz, want the ring gone", v[ring])
+	}
+	// So does muting the wedge.
+	apply(t, s, "/bus/01/eq/2 PEQ 2k50 +0.00 8.0")
+	if v := rtaAt(t, s, now); v[ring] < -12 {
+		t.Fatalf("cut undone: %.1f dB at 2.5 kHz, want the ring back", v[ring])
+	}
+	s.setInt("/bus/01/mix/on", 0)
+	if v := rtaAt(t, s, now); v[ring] > -20 {
+		t.Errorf("muted: %.1f dB at 2.5 kHz, want the ring gone", v[ring])
+	}
+}
+
+func TestParseFeedback(t *testing.T) {
+	fb, err := ParseFeedback("1:2500, 3:630:8")
+	if err != nil || len(fb) != 2 || fb[0] != (Feedback{1, 2500, 4}) || fb[1] != (Feedback{3, 630, 8}) {
+		t.Fatalf("%v %v", fb, err)
+	}
+	for _, bad := range []string{"0:1000", "1", "1:5", "1:1000:x"} {
+		if _, err := ParseFeedback(bad); err == nil {
+			t.Errorf("%q: no error", bad)
+		}
+	}
+}

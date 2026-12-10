@@ -120,12 +120,19 @@ func (s *Server) rta(lv *mixLevels, now time.Time) []uint32 {
 	filters := tap.filters(r)
 	t := now.Sub(s.started).Seconds()
 	base := linToDB(tap.level)
+	var tones []float64
+	if b := src % rtaPostEQ; b >= 48 && b < 64 {
+		tones = s.ringing(r, b-47, tap.level)
+	}
 	out := make([]uint32, rtaBands/2)
 	for i := range rtaBands {
 		f := rtaFreq(i)
 		db := base + rtaShape(src%rtaPostEQ, i, t)
 		for _, fl := range filters {
 			db += fl(f)
+		}
+		for _, tone := range tones {
+			db = addPower(db, feedbackLevel+toneInBand(tone, i)+0.8*math.Sin(t*9+tone))
 		}
 		db = math.Max(-128, math.Min(0, db))
 		out[i/2] |= uint32(uint16(int16(math.Round(db*256)))) << (16 * (i % 2))

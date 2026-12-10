@@ -141,6 +141,14 @@ A source with no signal shows nothing, as on a console: with every fader
 and send down (a fresh scene), the buses, matrices and their graphic EQs
 are silent.
 
+`-feedback bus:freq[:margin]` (comma separated, as `1:2500:4,1:630:8`)
+makes a bus ring, to try a ring-out: the loop of that wedge gains `margin`
+dB (4 by default) over unity at `freq`. The bus EQ is part of the loop: a
+cut deeper than the margin at that frequency stops the ring, and so does
+muting the bus. While it rings, the bus's RTA shows the tone as feedback
+looks: about −8 dBFS in the one band it falls in, its neighbours far
+below, 30 dB and more above the rest (`feedback.go`).
+
 M32-Edit draws the RTA only above −(range + gain) dB, from the `/-prefs/rta`
 values: 30 dB range and the RTA gain, or 60 dB range and `gain30` when
 `range` is ON.

@@ -27,6 +27,9 @@
   and cuts it on the bus EQ with a click. The channels, listed at the top with a
   green tick once done, go in any order: next, or a tap on one. A summary and a text report at the end. It proposes, never raises
   a level by itself (`lib/guided.ts`).
+- **Ringing buses in the emulator**: `tabula-emu -feedback 1:2500:4`
+  makes bus 1 ring at 2.5 kHz, 4 dB over unity: one RTA band far above
+  the rest, stopped by a deep enough cut on the bus EQ or by muting it.
 - **Live CUE**: a new CUE page listens to a channel of the console's card
   live, as it is captured, on the phone or computer showing the page or
   on the machine running tabula (its headphones): tap a channel, or a

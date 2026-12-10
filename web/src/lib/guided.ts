@@ -525,9 +525,9 @@ export function planCut(bands: EqBand[], freq: number): { n: number; freq: numbe
 export const hz = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(f >= 10000 ? 0 : 1)} kHz` : `${Math.round(f)} Hz`);
 
 /** PEAK_HOLD_MS is how long a band's peak stays put before it falls. */
-export const PEAK_HOLD_MS = 1500;
+export const PEAK_HOLD_MS = 1000;
 /** PEAK_FALL is how fast a held peak falls after that, in dB per second. */
-export const PEAK_FALL = 20;
+export const PEAK_FALL = 30;
 
 /**
  * PeakHold keeps each RTA band's highest level for PEAK_HOLD_MS, then lets
