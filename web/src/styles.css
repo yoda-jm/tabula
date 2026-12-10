@@ -4182,6 +4182,35 @@ code.wrap {
 }
 .guided-steps li {
   margin-bottom: 8px;
+  padding-left: 8px;
+  border-left: 3px solid var(--crew);
+}
+.crew-alone {
+  --crew: #6cb6ff;
+}
+.crew-band {
+  --crew: #c297ff;
+}
+.guided-crew {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--crew);
+  border: 1px solid var(--crew);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+h2 .guided-crew {
+  margin-left: 10px;
+}
+.guided-crew-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
 }
 .guided-steps p {
   margin: 2px 0 0 24px;
@@ -4200,7 +4229,7 @@ code.wrap {
 .guided-progress span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--crew, var(--accent));
 }
 .guided-todo {
   font-size: 1.05rem;

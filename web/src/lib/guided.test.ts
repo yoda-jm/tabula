@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PEAK_FALL, PEAK_HOLD_MS, PRESETS, PROFILES, PeakHold, PeakWindow, RING_FRAMES, RingWatch, STEPS, findRing, formatGain, gainState, guessProfile, hz, lineCheck, planCut, plan, report, screenKey, suggestGain, summarize, rtaTop } from "./guided";
+import { PEAK_FALL, PEAK_HOLD_MS, PRESETS, PROFILES, PeakHold, PeakWindow, RING_FRAMES, RingWatch, STEPS, findRing, formatGain, gainState, guessProfile, hz, lineCheck, planCut, plan, report, screenKey, suggestGain, summarize, rtaTop, crewOf, type StepId } from "./guided";
 
 describe("guided soundcheck", () => {
   it("guesses profiles from the channel names, French and English", () => {
@@ -167,5 +167,12 @@ describe("ring-out analyser", () => {
     expect(rtaTop(-6, -30)).toBe(-24);
     expect(rtaTop(-12, 5)).toBe(0);
     expect(rtaTop(-12, NaN)).toBe(-12);
+  });
+});
+
+describe("crewOf", () => {
+  it("tells the steps done alone from those with the musicians", () => {
+    expect(["linecheck", "foh", "ringfoh", "ringout", "ringall", "save"].map((s) => crewOf(s as StepId))).toEqual(Array(6).fill("alone"));
+    expect(["gain", "lowcut", "eq", "dynamics", "monitors", "band"].map((s) => crewOf(s as StepId))).toEqual(Array(6).fill("band"));
   });
 });

@@ -16,6 +16,8 @@ import {
   PROFILES,
   PeakWindow,
   RING_PROFILES,
+  crewOf,
+  CREW_LABELS,
   STEPS,
   formatGain,
   gainState,
@@ -266,6 +268,21 @@ function ChannelRow({ strip, profile, onChange }: { strip: string; profile?: str
   );
 }
 
+/** CrewBadge tells who a step needs: the engineer alone, or the musicians. */
+function CrewBadge({ id }: { id: StepId }) {
+  const c = crewOf(id);
+  return <span className={"guided-crew crew-" + c}>{CREW_LABELS[c]}</span>;
+}
+
+function CrewLegend() {
+  return (
+    <p className="guided-crew-legend muted">
+      <span className="guided-crew crew-alone">{CREW_LABELS.alone}</span> before the band plays, on an empty stage{" · "}
+      <span className="guided-crew crew-band">{CREW_LABELS.band}</span> each musician plays their part
+    </p>
+  );
+}
+
 function Steps({ st, update, screens }: PhaseProps & { screens: number }) {
   const toggle = (id: StepId, on: boolean) => update({ steps: STEPS.map((s) => s.id).filter((s) => (s === id ? on : st.steps.includes(s))), preset: "" });
   return (
@@ -282,12 +299,13 @@ function Steps({ st, update, screens }: PhaseProps & { screens: number }) {
           </button>
         ))}
       </div>
+      <CrewLegend />
       <ol className="guided-steps">
         {STEPS.map((s) => (
-          <li key={s.id}>
+          <li key={s.id} className={"crew-" + crewOf(s.id)}>
             <label>
               <input type="checkbox" checked={st.steps.includes(s.id)} onChange={(e) => toggle(s.id, e.target.checked)} />
-              <strong>{s.label}</strong> <span className="muted">{s.scope === "channel" ? "each channel" : s.scope === "mic" ? "each vocal mic" : "once"}</span>
+              <strong>{s.label}</strong> <CrewBadge id={s.id} /> <span className="muted">{s.scope === "channel" ? "each channel" : s.scope === "mic" ? "each vocal mic" : "once"}</span>
             </label>
             <p className="muted">{s.todo}</p>
           </li>
@@ -335,12 +353,13 @@ function Run({ st, update, screens, explain }: PhaseProps & { screens: Screen[];
               {name} <span className="muted">({profile?.label})</span>
             </>
           )}
+          <CrewBadge id={screen.step} />
         </h2>
         <span className="muted">
           {index + 1} / {screens.length}
         </span>
       </header>
-      <div className="guided-progress" aria-hidden>
+      <div className={"guided-progress crew-" + crewOf(screen.step)} aria-hidden>
         <span style={{ width: `${((index + 1) / screens.length) * 100}%` }} />
       </div>
       <ChannelList screens={screens} index={index} channels={chosenOf(st)} outcomes={st.outcomes} onJump={(i) => update({ index: i })} />

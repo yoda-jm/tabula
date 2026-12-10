@@ -314,6 +314,17 @@ export interface Screen {
   strip?: string;
 }
 
+/** WITH_BAND are the steps done with the musicians; the others the engineer does alone, before they play. */
+export const WITH_BAND: StepId[] = ["gain", "lowcut", "eq", "dynamics", "monitors", "band"];
+
+/** crewOf says who is needed for a step: the engineer alone, or the band. */
+export function crewOf(id: StepId): "alone" | "band" {
+  return WITH_BAND.includes(id) ? "band" : "alone";
+}
+
+/** CREW_LABELS name the two kinds of steps. */
+export const CREW_LABELS = { alone: "Engineer alone", band: "With the musicians" } as const;
+
 /** RING_PROFILES are the profiles of the mics rung out: the voices. */
 export const RING_PROFILES = ["vocal", "backing"];
 

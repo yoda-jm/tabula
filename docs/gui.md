@@ -590,6 +590,10 @@ back carries on where it was.
    not all arrive together and the drums are often first. Each screen
    says what to do and why, takes a note, and is *Done*, *Skipped* or to
    *Come back to*.
+   Steps are tagged by who they need, in the list and on each screen:
+   blue *Engineer alone* (line check, front of house, ring-outs, all
+   mics open, save), before the band plays; purple *With the musicians*
+   (gain, low cut, EQ, dynamics, monitors, whole band).
    - **Line check**: the channel's meter, *Signal found* from −50 dBFS,
      and a red alert when another chosen channel has signal while this
      one is tested (bleed, or lines crossed): it is marked in the list
