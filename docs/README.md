@@ -1,6 +1,7 @@
 # Documentation
 
 - [index.md](index.md) — the site's home page: what tabula is, downloads.
+- [getting-started.md](getting-started.md) — first run, opening it from a tablet or phone, FAQ.
 - [PLAN.md](PLAN.md) — goals, architecture and milestones.
 - [gui.md](gui.md) — the pages of the tabula GUI.
 - [recording.md](recording.md) — recording a show (console and audio), replays, exports.

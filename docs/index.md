@@ -6,6 +6,9 @@ title: tabula
 
 Tools for **Behringer X32 / Midas M32** digital consoles, written in Go.
 
+**New here? [Getting started and FAQ](getting-started.md)**: from the
+download to tabula on a tablet, and what to do when it does not open.
+
 ## Download
 
 The current release is **[v0.3.0](https://github.com/yoda-jm/tabula/releases/tag/v0.3.0)**

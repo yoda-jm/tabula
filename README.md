@@ -29,6 +29,10 @@ Tools for Behringer X32 / Midas M32 digital consoles, in Go.
   console as it moved, every change told in a chat (see
   [concert video](docs/concert-video.md)).
 
+New to tabula? [Getting started and FAQ](docs/getting-started.md): first
+run, opening it from a tablet or a phone, and what to do when it does not
+open.
+
 See [how the emulator simulates the console](docs/emulator.md) (audio flow,
 meters, RTA, effects, linked strips), [the pages of the GUI](docs/gui.md) and
 [docs/PLAN.md](docs/PLAN.md) for the roadmap.
