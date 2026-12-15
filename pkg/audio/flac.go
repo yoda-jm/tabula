@@ -14,8 +14,8 @@ import (
 // ffmpeg reads a WAV track on its standard input and writes FLAC on its
 // output, so nothing is written on this machine's disk on the way.
 
-// FLACAvailable reports whether ffmpeg is there to convert to FLAC (on the
-// PATH or next to tabula, as for recording).
+// FLACAvailable reports whether ffmpeg is there to convert to FLAC
+// (next to tabula or on the PATH, as for recording).
 func FLACAvailable() bool {
 	_, err := exec.LookPath(program("ffmpeg"))
 	return err == nil

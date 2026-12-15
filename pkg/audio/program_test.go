@@ -23,4 +23,9 @@ func TestProgram(t *testing.T) {
 	if got := programIn("go", dir, "linux"); got != "go" { // on the PATH (the tests run with go)
 		t.Errorf("on the PATH: %q", got)
 	}
+	// the one next to tabula comes first, even when the PATH has one too
+	os.WriteFile(filepath.Join(dir, "go"), []byte("x"), 0o755)
+	if got := programIn("go", dir, "linux"); got != filepath.Join(dir, "go") {
+		t.Errorf("next to tabula and on the PATH: %q, want the one next to tabula", got)
+	}
 }

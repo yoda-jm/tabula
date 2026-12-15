@@ -2,15 +2,15 @@ package audio
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 )
 
-// program finds a recorder program: on the PATH, else next to tabula's own
-// executable (ffmpeg.exe unzipped next to tabula.exe on Windows). Without
-// either, it gives name back: running it then says it is not found.
+// program finds a recorder program: next to tabula's own executable first
+// (the ffmpeg the macOS and Windows archives hold, or ffmpeg.exe unzipped
+// next to tabula.exe), else on the PATH. Without either, it gives name back:
+// running it then says it is not found.
 func program(name string) string {
 	dir := ""
 	if exe, err := os.Executable(); err == nil {
@@ -23,9 +23,6 @@ func programIn(name, dir, goos string) string {
 	if strings.ContainsAny(name, `/\`) || dir == "" {
 		return name
 	}
-	if _, err := exec.LookPath(name); err == nil {
-		return name
-	}
 	p := filepath.Join(dir, name)
 	if goos == "windows" && filepath.Ext(p) == "" {
 		p += ".exe"
@@ -33,5 +30,5 @@ func programIn(name, dir, goos string) string {
 	if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
 		return p
 	}
-	return name
+	return name // on the PATH, or not found
 }

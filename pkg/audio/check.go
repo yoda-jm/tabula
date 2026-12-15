@@ -171,7 +171,7 @@ var hints = []struct {
 	{regexp.MustCompile(`(?i)rate (non|not) available|rate doesn't match`),
 		"The device does not run at this rate: set Rate to the console's sample rate."},
 	{regexp.MustCompile(`(?i)executable file not found`),
-		"The recorder program is not installed: arecord comes with alsa-utils; ffmpeg (ffmpeg.exe) can be put next to tabula, or installed with brew install ffmpeg (macOS), winget install Gyan.FFmpeg (Windows) or the system's packages."},
+		"The recorder program is not installed: arecord comes with alsa-utils; ffmpeg (ffmpeg.exe) comes next to tabula in the macOS and Windows archives (put it back there), or install it with brew install ffmpeg (macOS), winget install Gyan.FFmpeg (Windows) or the system's packages."},
 }
 
 // Hint says in plain words what to do about a recorder error, or "".
