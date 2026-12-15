@@ -8,7 +8,48 @@ From the download to tabula open on a tablet or a phone, in a few minutes,
 then the questions that come up the first time. No console needed: the
 emulator stands in for one.
 
-## 1. Download and unpack
+## The simplest: double-click
+
+Download the archive for your system from the [download table](index.md#download)
+and unpack it in a folder of its own. Next to the programs is a launcher:
+
+| System | Double-click |
+|---|---|
+| macOS | `Start tabula demo.command` |
+| Windows | `Start tabula demo.bat` |
+| Linux | `Start tabula demo.sh` |
+
+It starts the emulator with a demo band (`demo.scn`), starts tabula open to
+the network, and opens the browser on **Connect a tablet**: a QR code, and
+the address it opens. Put the tablet on the same Wi-Fi as the computer and
+scan the code with its camera: the tablet has full control, and remembers
+it. Close the launcher's window (or press Ctrl-C in it) to stop everything.
+
+The first time only:
+
+- **macOS** says the file *cannot be opened* (it was downloaded and is not
+  signed). Right-click it (or Ctrl-click) → **Open**, then **Open** again.
+  On recent macOS (15 and later), if there is no *Open* button: click
+  **Done**, open *System Settings → Privacy & Security*, scroll down to
+  *"Start tabula demo.command" was blocked* and click **Open Anyway**. The
+  launcher then allows `tabula` and `tabula-emu` by itself. macOS also asks
+  whether tabula may *accept incoming network connections*: click **Allow**.
+- **Windows**: SmartScreen may say *Windows protected your PC*: click
+  **More info**, then **Run anyway**. When the firewall asks, tick **Private
+  networks** and click **Allow access**.
+- **Linux**: if the file manager opens the launcher in a text editor, allow
+  running it (*Properties → Permissions → Allow executing*, or
+  `chmod +x "Start tabula demo.sh"`) and choose *Run*.
+
+The launcher keeps the demo's files (the tablet's link, recordings, scenes)
+in a `demo` folder next to it, so the tablet stays connected from one day
+to the next. It uses port 8033 (set `TABULA_PORT` to change it); if tabula
+already runs there, it only opens the page. With a real console, or for
+your own options, start the programs by hand as below.
+
+## By hand
+
+### 1. Download and unpack
 
 Pick your system in the [download table](index.md#download) and unpack the
 archive in a folder of its own. It holds two programs, `tabula` (the GUI)
@@ -26,7 +67,7 @@ and `tabula-emu` (a console on your laptop); nothing to install.
 - **Linux**: nothing to do (`chmod +x tabula tabula-emu` if the archive was
   unpacked by a tool that lost the permissions).
 
-## 2. Start a console (or the emulator)
+### 2. Start a console (or the emulator)
 
 Without a console, start the emulator in a terminal, in the folder, and
 leave it running:
@@ -40,7 +81,7 @@ Add `-scene my-show.scn` to load a show prepared in M32-Edit; the
 repository's `testdata/scenes/demo.scn` is a demo band. With a real console,
 skip this step and note its IP address (on the console: *Setup → Network*).
 
-## 3. Start tabula, open to the network
+### 3. Start tabula, open to the network
 
 In a **second** terminal, in the same folder:
 
@@ -60,7 +101,7 @@ listens on `localhost` only, and only the machine running it can open it.
 
 On the machine itself, open <http://localhost:8033>.
 
-## 4. Open it from a tablet or a phone
+### 4. Open it from a tablet or a phone
 
 1. Put the tablet on **the same network** as the laptop (the same Wi-Fi, not
    a guest Wi-Fi, not mobile data).
@@ -71,7 +112,8 @@ On the machine itself, open <http://localhost:8033>.
 3. On the laptop, open the **Access** page, make a link with the role
    **engineer** (or **viewer**, or **musician** with their bus), and scan its
    **QR code** with the tablet. The tablet remembers it; it does not need the
-   link again.
+   link again. (`http://localhost:8033/#/access/tablet` makes an engineer link
+   named *Tablet* and shows its QR code first, as the launcher does.)
 
 That is the normal way: the machine running tabula is the engineer, every
 other device gets its role from a link (see [access](access.md)). For a quick

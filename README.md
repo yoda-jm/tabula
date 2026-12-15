@@ -76,6 +76,10 @@ has the same archives. Latest build of `main` (both programs, GUI included):
 [macOS Intel](https://github.com/yoda-jm/tabula/releases/download/latest/tabula-darwin-amd64.tar.gz) ·
 [Windows](https://github.com/yoda-jm/tabula/releases/download/latest/tabula-windows-amd64.zip).
 Versioned releases: [releases page](https://github.com/yoda-jm/tabula/releases).
+To try it, unpack an archive and double-click `Start tabula demo` (`.command`
+on macOS, `.bat` on Windows, `.sh` on Linux): the emulator with a demo band,
+tabula, and a QR code that connects a tablet
+([getting started](https://yoda-jm.github.io/tabula/getting-started.html)).
 Recording the audio tracks on macOS or Windows also needs
 [ffmpeg](https://ffmpeg.org/download.html), next to `tabula` or on the PATH
 (see [Download](https://yoda-jm.github.io/tabula/#download)).

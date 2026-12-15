@@ -2,7 +2,19 @@
 
 ## Unreleased
 
+### Release archives
+- **A double-click launcher of the demo** in each archive:
+  `Start tabula demo.command` (macOS), `Start tabula demo.bat` (Windows),
+  `Start tabula demo.sh` (Linux), with the demo band, `demo.scn`. It starts
+  the emulator and tabula open to the network, keeps their files in a
+  `demo` folder, opens the browser on **Connect a tablet** once tabula
+  answers, and stops both when its window closes. On macOS it also lifts
+  the quarantine of the programs.
+
 ### tabula
+- **Connect a tablet**: the Access page opened as `#/access/tablet` starts
+  with an engineer link named *Tablet* (made the first time, then kept),
+  its QR code with this computer's IP address, and the address to type.
 - **Live CUE**: a new CUE page listens to a channel of the console's card
   live, as it is captured, on the phone or computer showing the page or
   on the machine running tabula (its headphones): tap a channel, or a

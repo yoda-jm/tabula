@@ -669,6 +669,11 @@ the device's address) or when it was last seen, and the links count those
 online: at the soundcheck, you see whose phone is on. See
 [access](access.md#who-is-online).
 
+Opened as `#/access/tablet` (what the demo launchers open), the page starts
+with **Connect a tablet**: an engineer link named *Tablet*, made the first
+time and kept, its QR code with this computer's IP address, and the address
+to type when the tablet cannot scan it.
+
 ## Connect
 
 Find the consoles on the network (a broadcast that X32/M32 consoles and

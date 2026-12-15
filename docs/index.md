@@ -27,7 +27,11 @@ The latest build, made from the main branch each time its tests pass:
 | Windows, x86-64 | [tabula-windows-amd64.zip](https://github.com/yoda-jm/tabula/releases/download/latest/tabula-windows-amd64.zip) |
 
 Each archive holds both programs, `tabula-emu` and `tabula`, with the web GUI
-built in: unpack it and run them, nothing to install. Checksums:
+built in: unpack it and run them, nothing to install. To try it, double-click
+the launcher next to them (`Start tabula demo.command` on macOS,
+`Start tabula demo.bat` on Windows, `Start tabula demo.sh` on Linux): it
+starts the emulator with a demo band and tabula, and shows a QR code that
+connects a tablet ([getting started](getting-started.md#the-simplest-double-click)). Checksums:
 [SHA256SUMS](https://github.com/yoda-jm/tabula/releases/download/latest/SHA256SUMS). On macOS, the binaries are not signed: allow
 them once with `xattr -d com.apple.quarantine tabula tabula-emu`.
 
