@@ -16,6 +16,12 @@ describe("routes", () => {
     expect(parseRoute("#/meters")).toEqual({ page: "meters" });
     expect(parseRoute("#/nowhere")).toBeNull();
   });
+
+  it("opens the Access page with a tablet's link", () => {
+    expect(parseRoute("#/access/tablet")).toEqual({ page: "access", tablet: true });
+    expect(parseRoute("#/access")).toEqual({ page: "access" });
+    expect(formatRoute({ page: "access", tablet: true })).toBe("#/access/tablet");
+  });
 });
 
 describe("persistent values", () => {

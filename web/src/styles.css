@@ -2238,6 +2238,17 @@ button.iem-pan:disabled {
   margin-top: 10px;
   border-radius: 6px;
 }
+.tablet-card .qr {
+  width: min(360px, 100%);
+}
+.tablet-steps {
+  margin: 0 0 6px;
+  padding-left: 1.4em;
+}
+.tablet-url code {
+  word-break: break-all;
+  font-size: 1.05em;
+}
 
 /* ---------- effects ---------- */
 

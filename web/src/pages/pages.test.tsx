@@ -18,7 +18,7 @@ import { MarkerButton } from "../components/Marker";
 import { UpdateBanner } from "../components/shell";
 import { ALL_STRIPS } from "../lib/strips";
 import { store } from "../store/store";
-import { AccessPage } from "./AccessPage";
+import { AccessPage, TABLET, tabletLink } from "./AccessPage";
 import { BrowserPage } from "./BrowserPage";
 import { ChannelPage } from "./ChannelPage";
 import { CheckLines, CheckPage } from "./CheckPage";
@@ -188,6 +188,15 @@ describe("pages", () => {
     expect(record).toContain("USB stick");
     expect(render(<ConnectPage />)).toContain("tabula-emu");
     render(<AccessPage />);
+    render(<AccessPage tablet />);
+  });
+
+  it("finds the tablet's link", () => {
+    const g = (id: string, name: string, role: "engineer" | "viewer", session = false) =>
+      ({ id, name, role, session, token: "t" + id, created: "2026-12-15T20:00:00Z" });
+    expect(tabletLink([])).toBeUndefined();
+    expect(tabletLink([g("1", "Theo", "engineer"), g("2", TABLET, "viewer"), g("3", TABLET, "engineer", true)])).toBeUndefined();
+    expect(tabletLink([g("1", TABLET, "engineer"), g("2", "Theo", "engineer"), g("3", TABLET, "engineer")])?.id).toBe("3");
   });
 
   it("the setlist, and the marker button while recording", () => {

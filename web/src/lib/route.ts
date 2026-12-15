@@ -1,7 +1,8 @@
 // Hash routes: #/mixer, #/channel/ch/01, #/meters, #/monitor, #/routing,
 // #/patchlist, #/fx (#/fx/5: FX slot 5), #/scenes, #/usb, #/browser, #/check,
 // #/record, #/cue (live CUE), #/connect, #/mix (a musician's in-ear mix; #/mix/3 shows bus 3 to
-// the engineer), #/access.
+// the engineer), #/access (#/access/tablet: with a link and its QR code for a
+// tablet first, the page the demo launchers open).
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -31,6 +32,8 @@ export interface Route {
   bus?: number;
   /** the effect slot of the FX page, 1-8 */
   slot?: number;
+  /** the Access page opens with a tablet's link first */
+  tablet?: boolean;
 }
 
 const PAGES: Page[] = ["mixer", "channel", "meters", "monitor", "routing", "patchlist", "fx", "scenes", "usb", "browser", "check", "record", "cue", "connect", "mix", "access"];
@@ -43,12 +46,14 @@ export function parseRoute(hash: string): Route | null {
   if (page === "channel" && rest.length) r.strip = "/" + rest.join("/");
   if (page === "mix" && /^\d+$/.test(rest[0] ?? "")) r.bus = Number(rest[0]);
   if (page === "fx" && /^[1-8]$/.test(rest[0] ?? "")) r.slot = Number(rest[0]);
+  if (page === "access" && rest[0] === "tablet") r.tablet = true;
   return r;
 }
 
 export function formatRoute(r: Route): string {
   if (r.page === "mix" && r.bus) return "#/mix/" + r.bus;
   if (r.page === "fx" && r.slot) return "#/fx/" + r.slot;
+  if (r.page === "access" && r.tablet) return "#/access/tablet";
   return "#/" + r.page + (r.page === "channel" && r.strip ? r.strip : "");
 }
 

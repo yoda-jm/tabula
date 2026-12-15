@@ -152,7 +152,7 @@ function ConsoleApp({ role }: { role: Role }) {
         ) : page === "mix" && engineer ? (
           <MixPage bus={route?.bus} />
         ) : page === "access" && engineer ? (
-          <AccessPage />
+          <AccessPage tablet={route?.tablet} />
         ) : engineer ? (
           <ConnectPage />
         ) : (

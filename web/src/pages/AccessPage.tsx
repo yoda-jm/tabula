@@ -4,8 +4,12 @@
 // engineer password, when set, signs browsers in as the engineer (this
 // machine included); they are listed as signed-in devices. Each access says
 // whether a page is open with it now, or when it was last seen.
+//
+// #/access/tablet, the page the demo launchers open, starts with a card to
+// connect a tablet: an engineer link named Tablet (made the first time), its
+// QR code and the address it opens.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { ConfirmDialog } from "../components/shell";
 import { ROLE_LABELS, linkBase } from "../lib/access";
@@ -19,7 +23,15 @@ import { store } from "../store/store";
 
 const BUSES = ALL_STRIPS.filter((s) => s.kind === "bus");
 
-export function AccessPage() {
+/** TABLET is the name of the engineer link the tablet card makes and shows. */
+export const TABLET = "Tablet";
+
+/** tabletLink is the engineer link the tablet card shows: the last one named Tablet. */
+export function tabletLink(grants: Grant[]): Grant | undefined {
+  return grants.filter((g) => !g.session && g.role === "engineer" && g.name === TABLET && g.token).at(-1);
+}
+
+export function AccessPage({ tablet = false }: { tablet?: boolean }) {
   const [st, setSt] = useState<AccessStatus | null>(null);
   const [error, setError] = useState("");
   const [ip, setIp] = useState(""); // the address links use when not the machine's name
@@ -69,6 +81,7 @@ export function AccessPage() {
           serve the whole network.
         </p>
       )}
+      {st && tablet && <TabletCard st={st} ip={ip} onAdded={refresh} />}
       {st && (
         <section className="card section">
           <header className="section-head">
@@ -166,6 +179,58 @@ export function AccessPage() {
         </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+/**
+ * TabletCard connects a tablet in one scan: the engineer link named Tablet,
+ * made once (it is kept in the access file, so the launcher shows the same
+ * one every time), as a QR code with the IP address (a .local name fails on
+ * some tablets), and the address to type when the camera cannot scan it.
+ */
+function TabletCard({ st, ip, onAdded }: { st: AccessStatus; ip: string; onAdded(): void }) {
+  const g = tabletLink(st.grants);
+  const making = useRef(false);
+  useEffect(() => {
+    if (g || !st.reachable || making.current) return;
+    making.current = true;
+    accessApi.add(TABLET, "engineer").then(onAdded, (e: Error) => store.toast(e.message, "error"));
+  }, [g, st.reachable, onAdded]);
+  const base = linkBase(st, false, ip);
+  return (
+    <section className="card section tablet-card">
+      <header className="section-head">
+        <h3>Connect a tablet</h3>
+      </header>
+      {!st.reachable ? (
+        <p className="muted">Start tabula with -http :8033 first (see above).</p>
+      ) : !base ? (
+        <p className="warn-box">This computer is on no network: join the Wi-Fi the tablet uses, then reload this page.</p>
+      ) : !g ? (
+        <p className="muted">Making the tablet's link…</p>
+      ) : (
+        <>
+          <ol className="tablet-steps">
+            <li>Put the tablet (or a phone) on the same Wi-Fi as this computer.</li>
+            <li>Scan this code with its camera, and open the link: it gets full control, and remembers it.</li>
+          </ol>
+          <QrCode text={`${base}/a/${g.token}`} />
+          <p className="muted">No camera? Type this address in the tablet's browser:</p>
+          <p className="tablet-url">
+            <code className="mono">{`${base}/a/${g.token}`}</code>
+          </p>
+          <p className="muted">
+            This computer's address: <code>{base}</code>
+            {st.urls.length > 1 && <> (another network: choose its address in Settings, below)</>}. If the tablet cannot open it, allow
+            tabula in the firewall when asked, and see the{" "}
+            <a href="https://yoda-jm.github.io/tabula/getting-started.html#faq" target="_blank" rel="noreferrer">
+              FAQ
+            </a>
+            .
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
