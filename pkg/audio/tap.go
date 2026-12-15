@@ -17,8 +17,8 @@ import (
 
 // tapDepth is how many blocks (about 10 ms each with arecord) a listener
 // may fall behind before blocks are dropped: a bound to the latency it
-// adds.
-const tapDepth = 32
+// adds (a variable for the tests).
+var tapDepth = 32
 
 // Tap receives some channels of a capture, as they are read.
 type Tap struct {

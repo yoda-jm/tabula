@@ -47,6 +47,11 @@ func collect(t *testing.T, tp *Tap, want int) []int32 {
 // TestTap: a listener receives the channels it asks for, in its order,
 // every frame of them while it keeps up, the files written meanwhile.
 func TestTap(t *testing.T) {
+	// every frame must arrive: a queue long enough for a test machine
+	// that leaves the listener aside for a moment (TestTapSlowListener
+	// checks the drops)
+	defer func(d int) { tapDepth = d }(tapDepth)
+	tapDepth = 1 << 16
 	src, pw := gate()
 	dir := t.TempDir()
 	c, err := Start(Config{Recorder: "custom", Command: "x", Channels: 4, Tracks: "1-2"}, dir,
