@@ -9,7 +9,8 @@ cd "$(dirname "$0")" || exit 1
 PORT=${TABULA_PORT:-8033}
 URL="http://localhost:$PORT/#/access/tablet"
 
-# the programs were downloaded too: allow them, as this file was
+# the programs (tabula, tabula-emu, ffmpeg) were downloaded too: allow
+# them, as this file was
 xattr -dr com.apple.quarantine . 2>/dev/null
 
 if curl -fs -o /dev/null "http://localhost:$PORT/api/whoami" 2>/dev/null; then

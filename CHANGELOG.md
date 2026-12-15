@@ -10,8 +10,17 @@
   `demo` folder, opens the browser on **Connect a tablet** once tabula
   answers, and stops both when its window closes. On macOS it also lifts
   the quarantine of the programs.
+- **ffmpeg in the macOS and Windows archives**, for recording the audio
+  tracks without installing anything: FFmpeg 9.1 built from its release
+  source by `scripts/ffmpeg.sh` (SHA-256 checked), LGPL only, with only
+  what tabula uses (the system's audio input and output, PCM, WAV, FLAC,
+  the resampler): under 2 MB. `FFMPEG-NOTICE.txt` next to it gives its
+  licence, source and configure line. Built by the CI (macOS runner for
+  macOS, mingw-w64 for Windows), cached until the script changes.
 
 ### tabula
+- **A recorder program next to tabula comes first**: ffmpeg (ffmpeg.exe)
+  in tabula's folder is used before the one on the PATH.
 - **Connect a tablet**: the Access page opened as `#/access/tablet` starts
   with an engineer link named *Tablet* (made the first time, then kept),
   its QR code with this computer's IP address, and the address to type.

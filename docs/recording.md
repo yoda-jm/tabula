@@ -749,11 +749,11 @@ keep the current command, but not set a new one.
 Step by step, with the permissions and the usual errors:
 [what to install to record the audio](recording-setup.md).
 
-ffmpeg records the card there; it is not in tabula's archives (see
-[Download](index.md#download) for where to get it). tabula finds it on the
-PATH, or next to its own program: on Windows, `ffmpeg.exe` in the folder of
-`tabula.exe` is enough. If it is missing, the audio fails at once and the
-red bar says how to install it.
+ffmpeg records the card there. The macOS and Windows archives hold it, next
+to `tabula` (a small LGPL build, `scripts/ffmpeg.sh`; `FFMPEG-NOTICE.txt`
+gives its licence and source). tabula uses the ffmpeg next to its own
+program first, else the one on the PATH. If it is missing, the audio fails
+at once and the red bar says how to install it.
 
 These two systems have not been tried with the console's card yet: on
 Windows, the card's ASIO driver is not usable by ffmpeg, and its WDM inputs

@@ -80,9 +80,9 @@ To try it, unpack an archive and double-click `Start tabula demo` (`.command`
 on macOS, `.bat` on Windows, `.sh` on Linux): the emulator with a demo band,
 tabula, and a QR code that connects a tablet
 ([getting started](https://yoda-jm.github.io/tabula/getting-started.html)).
-Recording the audio tracks on macOS or Windows also needs
-[ffmpeg](https://ffmpeg.org/download.html), next to `tabula` or on the PATH
-(see [what to install to record the audio](docs/recording-setup.md)).
+The macOS and Windows archives also hold a small LGPL build of
+[ffmpeg](https://ffmpeg.org), which records the audio tracks there (see
+[what to install to record the audio](docs/recording-setup.md)).
 
 ## Quick start
 

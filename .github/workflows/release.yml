@@ -10,7 +10,11 @@ permissions:
   contents: write
 
 jobs:
+  ffmpeg:
+    uses: ./.github/workflows/ffmpeg.yml
+
   release:
+    needs: ffmpeg
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +34,15 @@ jobs:
           npm run build
       - name: test
         run: go test -count=1 ./...
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ffmpeg-*
+          path: ffmpeg-artifacts
+      - name: ffmpeg
+        run: for d in ffmpeg-artifacts/ffmpeg-*; do [ -d "$d" ] && mkdir -p ffmpeg-out && mv "$d" "ffmpeg-out/${d#ffmpeg-artifacts/ffmpeg-}"; done; ls -R ffmpeg-out || true
       - name: build
+        env:
+          FFMPEG_DIR: ffmpeg-out
         run: scripts/dist.sh "$GITHUB_REF_NAME" "$GITHUB_REF_NAME"
       - name: publish
         env:

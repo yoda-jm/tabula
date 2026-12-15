@@ -6,7 +6,9 @@
 # VERSION is what -version reports. Archives are named tabula-NAME-OS-ARCH
 # (tabula-OS-ARCH when NAME is empty, for links that never change). The web
 # GUI must be built first (make web). Each archive also holds the launcher
-# of the demo for its system (scripts/launchers) and the demo band, demo.scn.
+# of the demo for its system (scripts/launchers) and the demo band, demo.scn;
+# with FFMPEG_DIR set, the macOS and Windows archives hold the ffmpeg built
+# into FFMPEG_DIR/OS-ARCH by scripts/ffmpeg.sh, with its licence notice.
 set -eu
 version=$1
 name=${2-}
@@ -32,6 +34,17 @@ for target in linux/amd64 linux/arm64 linux/arm darwin/amd64 darwin/arm64 window
 	cp "scripts/launchers/$launcher" "build/$dir/"
 	chmod 755 "build/$dir/$launcher"
 	cp testdata/scenes/demo.scn "build/$dir/demo.scn"
+	# the small ffmpeg (scripts/ffmpeg.sh) the macOS and Windows archives
+	# hold for recording, when FFMPEG_DIR has it (the CI builds it)
+	if [ "$os" != linux ] && [ -n "${FFMPEG_DIR-}" ]; then
+		ff=$FFMPEG_DIR/$os-$arch
+		if [ -f "$ff/FFMPEG-NOTICE.txt" ]; then
+			cp "$ff/ffmpeg$([ "$os" = windows ] && echo .exe)" "$ff/FFMPEG-NOTICE.txt" "build/$dir/"
+			chmod 755 "build/$dir/ffmpeg"*
+		else
+			echo "dist: no ffmpeg for $os-$arch in $FFMPEG_DIR" >&2
+		fi
+	fi
 	if [ "$os" = windows ]; then
 		(cd build && zip -qr "../dist/$dir.zip" "$dir")
 	else

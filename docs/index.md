@@ -33,21 +33,18 @@ the launcher next to them (`Start tabula demo.command` on macOS,
 starts the emulator with a demo band and tabula, and shows a QR code that
 connects a tablet ([getting started](getting-started.md#the-simplest-double-click)). Checksums:
 [SHA256SUMS](https://github.com/yoda-jm/tabula/releases/download/latest/SHA256SUMS). On macOS, the binaries are not signed: allow
-them once with `xattr -d com.apple.quarantine tabula tabula-emu`.
+them once with `xattr -d com.apple.quarantine tabula tabula-emu ffmpeg`.
 
-**Recording the audio tracks** (optional) needs a recorder program that is
-not in the archives ([what to install, step by step](recording-setup.md)):
+**Recording the audio tracks** (optional) runs a recorder program
+([what to install, step by step](recording-setup.md)):
 
 - Linux: `arecord`, from alsa-utils, already there on most systems.
-- macOS: [ffmpeg](https://evermeet.cx/ffmpeg/), a static build: unzip
-  `ffmpeg` next to `tabula` (allow it with
-  `xattr -d com.apple.quarantine ffmpeg`), or `brew install ffmpeg`.
-- Windows: [ffmpeg](https://www.gyan.dev/ffmpeg/builds/), the *release
-  essentials* zip: put its `bin\ffmpeg.exe` next to `tabula.exe`, or
-  `winget install Gyan.FFmpeg`.
+- macOS and Windows: ffmpeg, **in the archive** next to `tabula` (a small
+  LGPL build of [FFmpeg](https://ffmpeg.org) with only what tabula uses;
+  `FFMPEG-NOTICE.txt` says where its source is). Windows also needs the
+  console card's USB driver.
 
-Other builds are listed on [ffmpeg.org](https://ffmpeg.org/download.html).
-tabula finds the program on the PATH or next to itself. Recording the
+tabula uses the ffmpeg next to itself first, else the one on the PATH. Recording the
 console's card through ffmpeg on macOS and Windows has not been tried yet:
 test it before a show ([recording](recording.md#on-macos-and-windows)).
 

@@ -1,0 +1,39 @@
+name: ffmpeg
+
+# Builds the small LGPL ffmpeg that the macOS and Windows archives hold
+# (scripts/ffmpeg.sh), for Latest and Release. Cached: it is rebuilt only
+# when the script changes.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  ffmpeg:
+    strategy:
+      matrix:
+        include:
+          - target: darwin-arm64
+            runs-on: macos-14
+          - target: darwin-amd64
+            runs-on: macos-14
+          - target: windows-amd64
+            runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runs-on }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg-out/${{ matrix.target }}
+          key: ffmpeg-${{ matrix.target }}-${{ hashFiles('scripts/ffmpeg.sh') }}
+      - name: mingw-w64
+        if: steps.cache.outputs.cache-hit != 'true' && matrix.target == 'windows-amd64'
+        run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+      - name: build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/ffmpeg.sh ${{ matrix.target }} ffmpeg-out/${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ matrix.target }}
+          path: ffmpeg-out/${{ matrix.target }}
+          if-no-files-found: error

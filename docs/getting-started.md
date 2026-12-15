@@ -59,7 +59,7 @@ and `tabula-emu` (a console on your laptop); nothing to install.
   time. In a Terminal, in the folder:
 
   ```sh
-  xattr -d com.apple.quarantine tabula tabula-emu
+  xattr -d com.apple.quarantine tabula tabula-emu ffmpeg
   ```
 
 - **Windows**: SmartScreen may say *Windows protected your PC*: click
@@ -234,8 +234,9 @@ another port, `-http :8040`, and open `http://address:8040`.
 
 The console's moves are recorded with nothing else. The audio of the
 console's USB card needs a recorder program: `arecord` on Linux (usually
-there already), ffmpeg on macOS and Windows, plus the card's driver on
-Windows and the microphone permission on macOS and Windows. See
+there already), ffmpeg on macOS and Windows, which comes in the archive;
+plus the card's driver on Windows and the microphone permission on macOS
+and Windows. See
 [what to install to record the audio](recording-setup.md), and test it at
 home first: recording the card on macOS and Windows has not been tried yet.
 

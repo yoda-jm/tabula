@@ -18,8 +18,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  latest:
+  ffmpeg:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    uses: ./.github/workflows/ffmpeg.yml
+
+  latest:
+    needs: ffmpeg
+    # without ffmpeg (its build failed), the archives are published without it
+    if: always() && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     env:
       SHA: ${{ github.event.workflow_run.head_sha }}
@@ -40,7 +46,16 @@ jobs:
         run: |
           npm ci
           npm run build
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: ffmpeg-*
+          path: ffmpeg-artifacts
+      - name: ffmpeg
+        run: for d in ffmpeg-artifacts/ffmpeg-*; do [ -d "$d" ] && mkdir -p ffmpeg-out && mv "$d" "ffmpeg-out/${d#ffmpeg-artifacts/ffmpeg-}"; done; ls -R ffmpeg-out || true
       - name: build
+        env:
+          FFMPEG_DIR: ffmpeg-out
         run: scripts/dist.sh "latest-${SHA::7}" ""
       - name: publish
         env:

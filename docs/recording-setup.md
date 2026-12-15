@@ -14,7 +14,7 @@ mean. The rest is in [recording a show](recording.md).
 | | Linux | macOS | Windows |
 |---|---|---|---|
 | Recorder | `arecord` (or `parecord`) | ffmpeg | ffmpeg |
-| To install | usually nothing (`alsa-utils`) | ffmpeg | ffmpeg, and the console's USB driver |
+| To install | usually nothing (`alsa-utils`) | nothing: ffmpeg is in the archive | the console's USB driver (ffmpeg is in the archive) |
 | Driver for the card | none | none | Behringer / Midas USB driver |
 | Tried with the console's card | yes | **not yet** | **not yet** |
 | Checks before recording (Check page, Record page) | the device, its channels | only a failure of the recorder | only a failure of the recorder |
@@ -65,14 +65,19 @@ has been tried on with the console's card.
 
 ## macOS
 
-**Install ffmpeg**, one of:
+**ffmpeg**: nothing to install. The macOS archive holds `ffmpeg` next to
+`tabula` (a small build with only what tabula uses; its licence and
+source are in `FFMPEG-NOTICE.txt`), and tabula uses the one next to it
+first. The [launcher](getting-started.md#the-simplest-double-click) allows
+it along with the other programs; started by hand, allow it once with the
+others: `xattr -d com.apple.quarantine tabula tabula-emu ffmpeg`.
 
-- `brew install ffmpeg`, with [Homebrew](https://brew.sh); or
-- a static build from [evermeet.cx](https://evermeet.cx/ffmpeg/): unzip
-  `ffmpeg` **next to `tabula`**, and allow it once, in a Terminal in that
-  folder: `xattr -d com.apple.quarantine ffmpeg`.
-
-tabula finds ffmpeg on the PATH or next to its own program.
+An archive without it (v0.3.0 and before), or to use your own: `brew
+install ffmpeg` with [Homebrew](https://brew.sh), or a static build from
+[evermeet.cx](https://evermeet.cx/ffmpeg/) put next to `tabula` (allow it
+with `xattr -d com.apple.quarantine ffmpeg`). tabula takes the ffmpeg next
+to it first, else the one on the PATH: delete the one of the archive to
+use Homebrew's.
 
 **Driver**: none. The card is class-compliant: plug it in.
 
@@ -106,12 +111,15 @@ of 32, this is what to report.
 
 ## Windows
 
-**Install ffmpeg**, one of:
+**ffmpeg**: nothing to install. The Windows archive holds `ffmpeg.exe`
+next to `tabula.exe` (a small build with only what tabula uses; its
+licence and source are in `FFMPEG-NOTICE.txt`), and tabula uses the one
+next to it first.
 
-- `winget install Gyan.FFmpeg`, in a terminal; or
-- the *release essentials* zip from
-  [gyan.dev](https://www.gyan.dev/ffmpeg/builds/): put its
-  `bin\ffmpeg.exe` **next to `tabula.exe`**.
+An archive without it (v0.3.0 and before), or to use your own:
+`winget install Gyan.FFmpeg` in a terminal, or the *release essentials*
+zip from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/), whose
+`bin\ffmpeg.exe` goes next to `tabula.exe`.
 
 **Driver**: install the USB driver of the console's card from Behringer
 or Midas (the *X-USB* / *DN32-USB* driver for your console), then plug the
@@ -154,7 +162,7 @@ On the **Record** page, in **Audio tracks**:
 
 | What tabula says | Why | What to do |
 |---|---|---|
-| *The recorder program is not installed* (*executable file not found*) | `arecord` or ffmpeg is missing | Install it as above; on macOS or Windows, ffmpeg next to `tabula` works too. |
+| *The recorder program is not installed* (*executable file not found*) | `arecord` is missing (Linux), or ffmpeg is not next to `tabula` (deleted, an older archive) | Install `alsa-utils` (Linux); on macOS or Windows, unpack the archive again, or install ffmpeg as above. |
 | *the recorder sends 2 channels, 32 expected* | the device is not the console's card (the laptop's microphone, device `0` on a Mac), or the card shows fewer channels | **Find devices** and pick the card (★); check its mode (*Setup › Card*) and, on macOS, *Audio MIDI Setup*; on Windows, the driver's WDM inputs. |
 | *the recorder sends 44100 Hz, 48000 expected* | the card (or the console) runs at another rate | Set *Rate* to the console's rate, or the card's format in *Audio MIDI Setup* (macOS) or the driver panel (Windows). |
 | *Channels count non available* (Linux) | not the console's card, or another channel count | Pick the card (★); *Channels of the device* as its mode. |
