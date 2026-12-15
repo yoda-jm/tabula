@@ -225,6 +225,15 @@ describe("pages", () => {
       const summary = show({ phase: "summary" });
       expect(summary).toContain("to redo");
       expect(summary).toContain("Download the report");
+      const withMics = { mics: { "/ch/12": "beta58a", "/ch/03": "beta56a" } };
+      expect(show(withMics)).toContain("Mic of");
+      const prep = show({ ...withMics, phase: "run", steps: ["prep", "linecheck"], index: 0 });
+      expect(prep).toContain("Starting points");
+      expect(prep).toContain("Shure Beta 58A");
+      expect(prep).toContain("the Shure Beta 56A does it");
+      expect(prep).toContain("Apply the starting points");
+      const eq = show({ ...withMics, phase: "run", steps: ["eq"], index: 0 });
+      expect(eq).toContain("Starting point:");
     } finally {
       g.window = had;
     }

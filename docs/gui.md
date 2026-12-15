@@ -574,10 +574,15 @@ back carries on where it was.
    monitor buses, buses to their outputs), the pre-show check's summary), then the
    channels to check, each with an **instrument profile** (lead vocal,
    kick, snare, bass, electric guitar…) guessed from its name (*Vx Theo*,
-   *Caisse claire*, *Kick*) and changed from a list.
-2. **Steps**: line check, front of house, ring out the PA, ring out the
+   *Caisse claire*, *Kick*) and changed from a list, then the **mic** on
+   it: the most used for that instrument first (a survey of live
+   engineers, ControlGeek), guessed from the name too (*Kick In 91A*,
+   *Bass DI 133*), with its switches (the Beta 91A's contour, the e906's
+   presence filter, a DI's pad). The mic gives the phantom and a starting
+   gain (`lib/stage.ts`).
+2. **Steps**: starting points, line check, front of house, ring out the PA, ring out the
    monitors, all mics open, gain, low cut, EQ, dynamics, the musicians' monitors, the whole band, save; with
-   three sets ready: *Quick baseline* (line check, gain, low cut, save),
+   three sets ready: *Quick baseline* (starting points, line check, gain, low cut, save),
    *Full soundcheck* and *Learning* (every step, each with its *Why?*
    open).
 3. **Soundcheck**: one screen per step and per channel. The line check of
@@ -594,6 +599,24 @@ back carries on where it was.
    blue *Engineer alone* (line check, front of house, ring-outs, all
    mics open, save), before the band plays; purple *With the musicians*
    (gain, low cut, EQ, dynamics, monitors, whole band).
+   - **Starting points**, once, before anyone plays: for every chosen
+     channel the phantom, the starting gain, the low cut and polarity
+     (snare bottom inverted), a gentle EQ (±3 dB) that only adds what the
+     mic does not already do (the D6 stays flat, the 91A's contour
+     switch takes the 400 Hz scoop, a dropped move says why), and the
+     dynamics thought for the whole stage: one kick mic compressed, the
+     inside one; kick gates keyed below 100 Hz and tom gates on each
+     tom's fundamental; no gate on the snare; no compressor on toms,
+     hi-hat, overheads, guitars; the bass compressed once on a bus named
+     Bass when a DI and an amp mic carry it (the amp's low cut up to
+     80 Hz); a limiter alone on the in-ear buses, 2:1 glue on the drum
+     bus. The console is checked against these rules (a compressed kick
+     out, a gated snare, an unkeyed tom gate, a bass compressed per
+     channel, an in-ear limiter that compresses), and *Apply the starting
+     points* writes them, undoable. The EQ and dynamics screens recall
+     the channel's starting point. The engineer's own corrected scene
+     (`testdata/scenes/patch-inge.scn`) is the test: from its patch alone,
+     the wizard finds nothing to correct and proposes its settings.
    - **Line check**: the channel's meter, *Signal found* from −50 dBFS,
      and a red alert when another chosen channel has signal while this
      one is tested (bleed, or lines crossed): it is marked in the list

@@ -44,6 +44,10 @@ import { CheckSummaryLine } from "./CheckPage";
 import { PinkEq } from "./PinkEq";
 import { RingOut, guessWedge } from "./RingOut";
 import { Scribble } from "../components/Scribble";
+import type { StageChannel } from "../lib/stage";
+import type { Preset } from "../lib/stage";
+import { guessMic, micChoices, presetFor, sourceMicById } from "../lib/stage";
+import { StartingPoints } from "./StartingPoints";
 
 type Phase = "setup" | "steps" | "run" | "summary";
 
@@ -61,6 +65,10 @@ export interface GuidedState {
   wedge: number;
   /** each vocal mic's wedge, once chosen */
   wedges?: Record<string, number>;
+  /** the mic on each chosen channel: /ch/01 → beta91a */
+  mics?: Record<string, string>;
+  /** the switches set on each channel's mic */
+  switches?: Record<string, string[]>;
 }
 
 export const GUIDED_KEY = "tabula.guided";
@@ -180,6 +188,11 @@ interface PhaseProps {
   update(p: Partial<GuidedState>): void;
 }
 
+/** stageOf is the chosen channels with their instrument and mic, for the starting points. */
+export function stageOf(st: GuidedState): StageChannel[] {
+  return chosenOf(st).map((strip) => ({ strip, name: channelName(strip), profile: st.channels[strip], mic: st.mics?.[strip], switches: st.switches?.[strip] }));
+}
+
 /** chosenOf is the chosen channels, in console order: any of them can be picked at any time during the soundcheck. */
 export function chosenOf(st: GuidedState): string[] {
   return CHANNELS.filter((c) => st.channels[c]);
@@ -189,9 +202,26 @@ function Setup({ st, update }: PhaseProps) {
   useNodes(CHANNELS.map((c) => `${c}/config`));
   const set = (strip: string, profile: string | null) => {
     const channels = { ...st.channels };
-    if (profile) channels[strip] = profile;
-    else delete channels[strip];
-    update({ channels });
+    const mics = { ...st.mics };
+    if (profile) {
+      channels[strip] = profile;
+      if (!(strip in mics)) {
+        const g = guessMic(channelName(strip));
+        if (g) mics[strip] = g;
+      }
+    } else delete channels[strip];
+    update({ channels, mics });
+  };
+  const setMic = (strip: string, mic: string) => {
+    const mics = { ...st.mics, [strip]: mic };
+    if (!mic) delete mics[strip];
+    const switches = { ...st.switches };
+    delete switches[strip];
+    update({ mics, switches });
+  };
+  const setSwitch = (strip: string, id: string, on: boolean) => {
+    const cur = st.switches?.[strip] ?? [];
+    update({ switches: { ...st.switches, [strip]: on ? [...cur, id] : cur.filter((x) => x !== id) } });
   };
   const named = CHANNELS.filter((c) => isNamed(prettyText(store.getValue(`${c}/config/name`)?.text)));
   const count = Object.keys(st.channels).length;
@@ -215,14 +245,20 @@ function Setup({ st, update }: PhaseProps) {
           <span className="muted">{count} chosen</span>
         </header>
         <p className="muted">
-          Tick the channels to check and give each an instrument profile: it sets what each step asks for, the gain target and the suggested low cut. The
-          profile is guessed from the channel's name.
+          Tick the channels to check, give each its instrument, then the mic on it (the most used first). The instrument sets what each step asks for and
+          the gain target; the mic adds the phantom, a starting gain, the switches to set on it and an EQ that only adds what it does not do. Both are
+          guessed from the channel's name.
         </p>
         <div className="row">
           <button
             type="button"
             className="btn"
-            onClick={() => update({ channels: Object.fromEntries(named.map((c) => [c, st.channels[c] ?? guessProfile(channelName(c))])) })}
+            onClick={() =>
+              update({
+                channels: Object.fromEntries(named.map((c) => [c, st.channels[c] ?? guessProfile(channelName(c))])),
+                mics: { ...Object.fromEntries(named.flatMap((c) => (guessMic(channelName(c)) ? [[c, guessMic(channelName(c))!]] : []))), ...st.mics },
+              })
+            }
           >
             Choose the named channels ({named.length})
           </button>
@@ -232,7 +268,16 @@ function Setup({ st, update }: PhaseProps) {
         </div>
         <ul className="guided-channels">
           {CHANNELS.map((c) => (
-            <ChannelRow key={c} strip={c} profile={st.channels[c]} onChange={(p) => set(c, p)} />
+            <ChannelRow
+              key={c}
+              strip={c}
+              profile={st.channels[c]}
+              mic={st.mics?.[c]}
+              switches={st.switches?.[c] ?? []}
+              onChange={(p) => set(c, p)}
+              onMic={(m) => setMic(c, m)}
+              onSwitch={(id, on) => setSwitch(c, id, on)}
+            />
           ))}
         </ul>
       </section>
@@ -246,7 +291,23 @@ function Setup({ st, update }: PhaseProps) {
   );
 }
 
-function ChannelRow({ strip, profile, onChange }: { strip: string; profile?: string; onChange(p: string | null): void }) {
+function ChannelRow({
+  strip,
+  profile,
+  mic,
+  switches,
+  onChange,
+  onMic,
+  onSwitch,
+}: {
+  strip: string;
+  profile?: string;
+  mic?: string;
+  switches: string[];
+  onChange(p: string | null): void;
+  onMic(m: string): void;
+  onSwitch(id: string, on: boolean): void;
+}) {
   const name = prettyText(useValue(`${strip}/config/name`)?.text);
   const label = stripByPath(strip)?.label ?? strip;
   return (
@@ -264,7 +325,81 @@ function ChannelRow({ strip, profile, onChange }: { strip: string; profile?: str
           ))}
         </select>
       )}
+      {profile && <MicPick profile={profile} mic={mic} switches={switches} label={name || label} onMic={onMic} onSwitch={onSwitch} />}
     </li>
+  );
+}
+
+/** MicPick chooses the mic on a channel, the most used for its instrument first, and the switches set on it. */
+function MicPick({
+  profile,
+  mic,
+  switches,
+  label,
+  onMic,
+  onSwitch,
+}: {
+  profile: string;
+  mic?: string;
+  switches: string[];
+  label: string;
+  onMic(m: string): void;
+  onSwitch(id: string, on: boolean): void;
+}) {
+  const { common, others } = micChoices(profile);
+  const m = sourceMicById(mic);
+  return (
+    <>
+      <select className="input" aria-label={`Mic of ${label}`} value={mic ?? ""} onChange={(e) => onMic(e.target.value)}>
+        <option value="">Mic not known</option>
+        {common.length > 0 && (
+          <optgroup label="Most used">
+            {common.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        <optgroup label={common.length ? "Others" : "Mics"}>
+          {others.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </optgroup>
+      </select>
+      {m && (
+        <span className="guided-mic muted">
+          {m.phantom ? "48 V · " : ""}+{m.gain} dB
+          {(m.switches ?? []).map((s) => (
+            <label key={s.id} className="guided-switch">
+              <input type="checkbox" checked={switches.includes(s.id)} onChange={(e) => onSwitch(s.id, e.target.checked)} /> {s.label}
+            </label>
+          ))}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** PresetLine recalls a channel's starting point on its EQ or dynamics screen. */
+function PresetLine({ preset, part }: { preset: Preset; part: "eq" | "dyn" }) {
+  const hz = (f: number) => (f >= 1000 ? `${+(f / 1000).toFixed(1)} kHz` : `${f} Hz`);
+  if (part === "eq")
+    return (
+      <p className="muted">
+        Starting point:{" "}
+        {preset.eq.length ? preset.eq.map((m) => `${m.g > 0 ? "+" : "−"}${Math.abs(m.g)} dB at ${hz(m.f)} (${m.why})`).join(", ") : "flat"}
+        {preset.dropped.length ? `; not at the console: ${preset.dropped.map((d) => `${d.move.why}, ${d.by}`).join("; ")}` : ""}.
+      </p>
+    );
+  return (
+    <p className="muted">
+      Starting point: {preset.gate ? "a gate" + (preset.gate.key ? `, keyed ${preset.gate.key.type === "HC12" ? "below" : "on"} ${hz(preset.gate.key.f)}` : "") : "no gate"},{" "}
+      {preset.comp ? `a ${preset.comp.ratio}:1 compressor, attack ${preset.comp.attack} ms` : "no compressor"}. {preset.notes.join(" ")} Set the thresholds on
+      the real sound.
+    </p>
   );
 }
 
@@ -368,6 +503,7 @@ function Run({ st, update, screens, explain }: PhaseProps & { screens: Screen[];
         key={key}
         screen={screen}
         channels={st.channels}
+        stage={stageOf(st)}
         wedge={st.wedges?.[screen.strip ?? ""] ?? guessWedge(screen.strip ?? "")}
         onWedge={(w) => update({ wedges: { ...st.wedges, [screen.strip ?? ""]: w } })}
       />
@@ -441,10 +577,26 @@ function ChannelList({ screens, index, channels, outcomes, onJump }: { screens: 
 }
 
 /** ScreenHelp is a screen's own help: a measure, the profile's words, links. */
-function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; channels: Record<string, string>; wedge: number; onWedge(n: number): void }) {
+function ScreenHelp({
+  screen,
+  channels,
+  stage,
+  wedge,
+  onWedge,
+}: {
+  screen: Screen;
+  channels: Record<string, string>;
+  stage: StageChannel[];
+  wedge: number;
+  onWedge(n: number): void;
+}) {
   const strip = screen.strip ?? "";
   const profile = profileById(channels[strip]);
+  const here = stage.find((c) => c.strip === strip);
+  const preset = here ? presetFor(here, stage) : undefined;
   switch (screen.step) {
+    case "prep":
+      return <StartingPoints stage={stage} />;
     case "linecheck":
       return <LineCheckHelp strip={strip} hint={profile.linecheck} others={Object.keys(channels).filter((c) => c !== strip)} />;
     case "gain":
@@ -465,6 +617,7 @@ function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; chan
       return (
         <Help>
           <p>{profile.eq}</p>
+          {preset && <PresetLine preset={preset} part="eq" />}
           <PageLink page="channel" strip={strip} label="Open the channel's EQ" />
         </Help>
       );
@@ -472,6 +625,7 @@ function ScreenHelp({ screen, channels, wedge, onWedge }: { screen: Screen; chan
       return (
         <Help>
           <p>{profile.dynamics}</p>
+          {preset && <PresetLine preset={preset} part="dyn" />}
           <PageLink page="channel" strip={strip} label="Open the channel's gate and compressor" />
         </Help>
       );

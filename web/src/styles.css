@@ -4527,3 +4527,41 @@ h2 .guided-crew {
   margin: 4px 0 8px;
   padding-left: 20px;
 }
+.guided-mic {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.guided-switch {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.stage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.stage-table th,
+.stage-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.stage-table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.stage-onmic {
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+.stage-dropped s {
+  opacity: 0.7;
+}
+.stage-findings li {
+  margin-bottom: 4px;
+}

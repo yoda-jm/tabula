@@ -17,7 +17,13 @@
   its QR code with this computer's IP address, and the address to type.
 - **Guided soundcheck**: a Soundcheck page takes the engineer, or a
   trainee, through a soundcheck. Each chosen channel gets an instrument
-  profile guessed from its name, the steps are ticked (or *Quick
+  profile and its mic (the most used first, guessed from the name), and
+  a *Starting points* screen derives from them the phantom, a starting
+  gain, a gentle EQ that only adds what the mic does not do, and the
+  dynamics of the whole stage (one compressor per source, the bass
+  compressed once as a group, keyed gates on kicks and toms, no snare
+  gate, limiters alone on the in-ears), checks the console against
+  them and applies them; the steps are ticked (or *Quick
   baseline*, *Full soundcheck*, *Learning*), then one screen per step and
   channel says what to do and why: the line check finds the signal and
   raises an alert when another channel has signal too (crossed lines), the gain shows the last minute's peak

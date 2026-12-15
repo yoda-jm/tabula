@@ -9,7 +9,7 @@
 // (docs/gui.md, "Soundcheck", lists the sources).
 
 /** A step of the soundcheck. */
-export type StepId = "linecheck" | "foh" | "ringfoh" | "ringout" | "ringall" | "gain" | "lowcut" | "eq" | "dynamics" | "monitors" | "band" | "save";
+export type StepId = "prep" | "linecheck" | "foh" | "ringfoh" | "ringout" | "ringall" | "gain" | "lowcut" | "eq" | "dynamics" | "monitors" | "band" | "save";
 
 export interface Step {
   id: StepId;
@@ -24,6 +24,13 @@ export interface Step {
 
 /** STEPS in the order of a real soundcheck: line check first, the empty room, then each instrument, then monitors and the band. */
 export const STEPS: Step[] = [
+  {
+    id: "prep",
+    label: "Starting points",
+    scope: "global",
+    todo: "From each channel's instrument and mic: phantom, starting gain, low cut, a gentle EQ that only adds what the mic does not already do, and the dynamics of the whole stage. Check, then apply.",
+    why: "A mic voiced for its source needs little EQ: a D6 is shaped for the kick, a Beta 91A's contour switch already scoops 400 Hz (Audix, Shure), so the console adds only what the mic does not. Dynamics are thought for the stage, not channel by channel: one compressor per source rather than stacked ones, the bass compressed once as a group when a DI and an amp mic carry it, gates keyed so the other drums do not open them, no gate on the snare, a limiter alone on the in-ears (Sound On Sound, Sweetwater). Thresholds are set at the soundcheck, on the real sound.",
+  },
   {
     id: "linecheck",
     label: "Line check",
@@ -122,7 +129,7 @@ export interface Preset {
 }
 
 export const PRESETS: Preset[] = [
-  { id: "quick", label: "Quick baseline", steps: ["linecheck", "gain", "lowcut", "save"], explain: false, text: "A clean console in a few minutes." },
+  { id: "quick", label: "Quick baseline", steps: ["prep", "linecheck", "gain", "lowcut", "save"], explain: false, text: "A clean console in a few minutes." },
   { id: "full", label: "Full soundcheck", steps: STEPS.map((s) => s.id), explain: false, text: "Every step." },
   { id: "learn", label: "Learning", steps: STEPS.map((s) => s.id), explain: true, text: "Every step, each explained." },
 ];
@@ -177,6 +184,16 @@ export const PROFILES: Profile[] = [
     gain: "Steady hits at show strength: the peaks are far above the average, set on the peaks.",
     eq: "Mud is usually around 300-400 Hz; the beater's click sits higher.",
     dynamics: "A gate keeps the rest of the kit out of it.",
+  },
+  {
+    id: "snarebot",
+    label: "Snare bottom",
+    peak: -15,
+    lowcut: 150,
+    linecheck: "A few hits on the snare.",
+    gain: "Hits at show strength: the bottom mic hears the snares.",
+    eq: "Only the snares: polarity inverted against the top mic.",
+    dynamics: "None.",
   },
   {
     id: "snare",
@@ -286,8 +303,9 @@ const GUESSES: [RegExp, string][] = [
   [/ch(oe|œ)ur|\bbv|backing|back voc|harmon/, "backing"],
   [/voix|vox|\bvx\b|voc|chant|lead|sing|\bmc\b|speech|parole/, "vocal"],
   [/kick|\bgc\b|grosse|\bbd\b|bass ?drum/, "kick"],
+  [/(snare|caisse claire|\bcc\b|\bsn\b).*(bot|bt\b|\bbas\b|dessous|under)/, "snarebot"],
   [/snare|caisse claire|\bcc\b|\bsn\b|\bcaisse\b/, "snare"],
-  [/tom/, "toms"],
+  [/tom|floor|\bft\b/, "toms"],
   [/\bhh\b|hat|charley|charleston/, "hihat"],
   [/\boh\b|overhead|cymb|ride/, "overheads"],
   [/basse|bass/, "bass"],
@@ -334,7 +352,7 @@ export const screenKey = (s: Screen) => (s.strip ? `${s.step}:${s.strip}` : s.st
 const PER_CHANNEL: StepId[] = ["gain", "lowcut", "eq", "dynamics"];
 
 /**
- * plan lays out the screens: the line check of every channel, the PA, then
+ * plan lays out the screens: the starting points from the patch, the line check of every channel, the PA, then
  * mic by mic (the vocal mics, mics) its ring-out in the PA and in its wedge,
  * all the mics together, then channel by channel its gain, low cut, EQ and
  * dynamics (the musician plays that instrument once), or step by step with
@@ -348,6 +366,7 @@ export function plan(channels: string[], steps: StepId[], byStep = false, mics: 
     if (byStep) ss.forEach((step) => strips.forEach((strip) => out.push({ step, strip })));
     else strips.forEach((strip) => ss.forEach((step) => out.push({ step, strip })));
   };
+  if (want.has("prep") && channels.length) out.push({ step: "prep" });
   if (want.has("linecheck")) channels.forEach((strip) => out.push({ step: "linecheck", strip }));
   if (want.has("foh")) out.push({ step: "foh" });
   const ringMics = mics.filter((m) => channels.includes(m));
