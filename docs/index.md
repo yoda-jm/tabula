@@ -36,7 +36,7 @@ connects a tablet ([getting started](getting-started.md#the-simplest-double-clic
 them once with `xattr -d com.apple.quarantine tabula tabula-emu`.
 
 **Recording the audio tracks** (optional) needs a recorder program that is
-not in the archives:
+not in the archives ([what to install, step by step](recording-setup.md)):
 
 - Linux: `arecord`, from alsa-utils, already there on most systems.
 - macOS: [ffmpeg](https://evermeet.cx/ffmpeg/), a static build: unzip

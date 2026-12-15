@@ -230,6 +230,15 @@ command line. The **Connect** page says where it is, under *This tabula*.
 Another tabula (or another program) is running on it: stop it, or use
 another port, `-http :8040`, and open `http://address:8040`.
 
+### What do I install to record the audio tracks?
+
+The console's moves are recorded with nothing else. The audio of the
+console's USB card needs a recorder program: `arecord` on Linux (usually
+there already), ffmpeg on macOS and Windows, plus the card's driver on
+Windows and the microphone permission on macOS and Windows. See
+[what to install to record the audio](recording-setup.md), and test it at
+home first: recording the card on macOS and Windows has not been tried yet.
+
 ### Every option
 
 `./tabula -h` and `./tabula-emu -h` list them. The [home page](index.md)

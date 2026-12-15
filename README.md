@@ -82,7 +82,7 @@ tabula, and a QR code that connects a tablet
 ([getting started](https://yoda-jm.github.io/tabula/getting-started.html)).
 Recording the audio tracks on macOS or Windows also needs
 [ffmpeg](https://ffmpeg.org/download.html), next to `tabula` or on the PATH
-(see [Download](https://yoda-jm.github.io/tabula/#download)).
+(see [what to install to record the audio](docs/recording-setup.md)).
 
 ## Quick start
 

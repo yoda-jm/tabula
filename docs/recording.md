@@ -25,6 +25,10 @@ replay moves faders and settings; it plays no sound).
 
 ## Quick start
 
+**What to install first**, on Linux, macOS or Windows (a recorder program,
+a driver, the microphone permission): see
+[what to install to record the audio](recording-setup.md).
+
 Before a show, open the **Check** page: it lists what would spoil the
 recording (the card's mode and sample rate against the audio settings, the
 device, the disk space for the show's length, the power, sleep), each with
@@ -741,6 +745,9 @@ that machine chooses one (the flag, or the GUI opened on it): an
 keep the current command, but not set a new one.
 
 ## On macOS and Windows
+
+Step by step, with the permissions and the usual errors:
+[what to install to record the audio](recording-setup.md).
 
 ffmpeg records the card there; it is not in tabula's archives (see
 [Download](index.md#download) for where to get it). tabula finds it on the
