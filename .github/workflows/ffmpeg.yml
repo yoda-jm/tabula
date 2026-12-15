@@ -13,9 +13,9 @@ jobs:
       matrix:
         include:
           - target: darwin-arm64
-            runs-on: macos-14
+            runs-on: macos-latest
           - target: darwin-amd64
-            runs-on: macos-14
+            runs-on: macos-latest
           - target: windows-amd64
             runs-on: ubuntu-latest
     runs-on: ${{ matrix.runs-on }}
