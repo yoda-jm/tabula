@@ -143,6 +143,10 @@ export function GuidedPage() {
 
   return (
     <div className="page guided">
+      <p className="banner guided-experimental">
+        <strong>Experimental.</strong> The guided soundcheck is being designed with live engineers: its steps, starting points and rules may change.
+        Everything it writes is undoable.
+      </p>
       <Stepper phase={s.phase} onGo={(phase) => update({ phase })} canRun={chosen.length > 0 || screens.length > 0} />
       {s.phase === "setup" && <Setup st={s} update={update} />}
       {s.phase === "steps" && <Steps st={s} update={update} screens={screens.length} />}

@@ -4565,3 +4565,18 @@ h2 .guided-crew {
 .stage-findings li {
   margin-bottom: 4px;
 }
+.nav-exp {
+  margin-left: 5px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  vertical-align: middle;
+}
+.guided-experimental {
+  margin-bottom: 10px;
+}

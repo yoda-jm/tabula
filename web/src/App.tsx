@@ -31,7 +31,7 @@ import { useAccess, useSchema, useStatus, useValue } from "./store/hooks";
 import { store } from "./store/store";
 
 /** The pages, with the least role that sees them. */
-const NAV: { page: Page; label: string; role: Role }[] = [
+const NAV: { page: Page; label: string; role: Role; experimental?: boolean }[] = [
   { page: "mixer", label: "Mixer", role: "viewer" },
   { page: "channel", label: "Channel", role: "viewer" },
   { page: "meters", label: "Meters", role: "viewer" },
@@ -44,7 +44,7 @@ const NAV: { page: Page; label: string; role: Role }[] = [
   { page: "browser", label: "Browser", role: "viewer" },
   { page: "mix", label: "In-ears", role: "engineer" },
   { page: "check", label: "Check", role: "engineer" },
-  { page: "guided", label: "Soundcheck", role: "engineer" },
+  { page: "guided", label: "Soundcheck", role: "engineer", experimental: true },
   { page: "record", label: "Record", role: "engineer" },
   { page: "cue", label: "CUE", role: "engineer" },
   { page: "access", label: "Access", role: "engineer" },
@@ -113,6 +113,11 @@ function ConsoleApp({ role }: { role: Role }) {
               aria-current={page === n.page ? "page" : undefined}
             >
               {n.label}
+              {n.experimental && (
+                <span className="nav-exp" title="Experimental">
+                  exp
+                </span>
+              )}
               {n.page === "channel" && <SelectedName path={strip.path} label={strip.label} />}
             </a>
           ))}

@@ -15,7 +15,7 @@
 - **Connect a tablet**: the Access page opened as `#/access/tablet` starts
   with an engineer link named *Tablet* (made the first time, then kept),
   its QR code with this computer's IP address, and the address to type.
-- **Guided soundcheck**: a Soundcheck page takes the engineer, or a
+- **Guided soundcheck** (experimental): a Soundcheck page takes the engineer, or a
   trainee, through a soundcheck. Each chosen channel gets an instrument
   profile and its mic (the most used first, guessed from the name), and
   a *Starting points* screen derives from them the phantom, a starting

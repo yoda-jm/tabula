@@ -562,6 +562,10 @@ to fix, 1 to look at*), with a link here.
 
 ## Soundcheck
 
+> **Experimental.** The guided soundcheck is being designed with live
+> engineers: its steps, starting points and rules may change. It is
+> marked *exp* in the tabs and on its page.
+
 A guided soundcheck, for an engineer who wants a clean baseline fast on a
 console they do not know, and for a trainee learning the order of a
 soundcheck. It only proposes: a gain or a low cut is applied by a click,
