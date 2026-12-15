@@ -64,6 +64,13 @@ jobs:
           notes="Built from $(git log -1 --format='%h %s' "$SHA") on $(date -u +%Y-%m-%d).
 
           Rebuilt after every change on main that passes CI; versioned releases are listed below it."
-          gh release delete latest --cleanup-tag --yes || true
-          gh release create latest dist/* --target "$SHA" --title "tabula latest (${SHA::7})" \
-            --notes "$notes" --latest
+          # never delete first: the links stay good if a step fails
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest dist/* --clobber
+            gh release edit latest --title "tabula latest (${SHA::7})" --notes "$notes" --latest
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/latest" -f sha="$SHA" -F force=true >/dev/null ||
+              echo "::warning::the latest tag was not moved to ${SHA::7}; its files are up to date"
+          else
+            gh release create latest dist/* --target "$SHA" --title "tabula latest (${SHA::7})" \
+              --notes "$notes" --latest
+          fi
