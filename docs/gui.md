@@ -583,7 +583,7 @@ back carries on where it was.
    engineers, ControlGeek), guessed from the name too (*Kick In 91A*,
    *Bass DI 133*), with its switches (the Beta 91A's contour, the e906's
    presence filter, a DI's pad). The mic gives the phantom and a starting
-   gain (`lib/stage.ts`).
+   gain.
 2. **Steps**: starting points, line check, front of house, ring out the PA, ring out the
    monitors, all mics open, gain, low cut, EQ, dynamics, the musicians' monitors, the whole band, save; with
    three sets ready: *Quick baseline* (starting points, line check, gain, low cut, save),
@@ -682,6 +682,19 @@ back carries on where it was.
    - The others: what to listen for, and a link to the page that does it.
 4. **Summary**: channels × steps, the notes, and the report to copy or
    download as text.
+
+Everything the wizard knows about instruments and mics is in one page of
+tables, apart from the code, for an engineer to read and correct:
+[`web/src/data/soundcheck-presets.md`](../web/src/data/soundcheck-presets.md).
+It lists the instruments and what each screen says, the words that
+recognise an instrument or a mic in a channel name, the mics and DIs
+(phantom, starting gain, what their voicing already does, their
+switches), the most used mics per instrument, the starting filters and EQ
+moves, the gates and compressors per instrument, the toms' keys and the
+buses. Edit it and rebuild; the tests check that every id it refers to
+exists. Only the stage rules (one compressed kick, the bass compressed as
+a group) are in the code, `web/src/lib/stage.ts`, and the page describes
+them.
 
 The targets are starting points from published practice: 10 to 15 dB
 between the peaks and clipping ([ProSoundWeb](https://www.prosoundweb.com/setting-sound-system-and-mixing-console-gain-staging/)),

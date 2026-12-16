@@ -616,7 +616,7 @@ function ScreenHelp({
         </>
       );
     case "lowcut":
-      return <LowCutHelp strip={strip} hz={profile.lowcut} />;
+      return <LowCutHelp strip={strip} hz={preset?.lowcut ?? profile.lowcut} />;
     case "eq":
       return (
         <Help>

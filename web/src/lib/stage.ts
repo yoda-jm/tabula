@@ -9,6 +9,8 @@
 // Starting points, not settings: thresholds and gains are set at the
 // soundcheck, on the real sound.
 
+import { guesser, list, matcher, num, table } from "./presets";
+
 export type MicType = "dynamic" | "condenser" | "boundary" | "di";
 
 /** What a mic already does to its source, so the console need not. */
@@ -40,224 +42,41 @@ export interface SourceMic {
   url: string;
 }
 
-export const SOURCE_MICS: SourceMic[] = [
-  {
-    id: "beta91a",
-    name: "Shure Beta 91A",
-    type: "boundary",
-    phantom: true,
-    gain: 20,
-    does: [],
-    switches: [
-      {
-        id: "contour",
-        label: "Contour switch on (−7 dB at 400 Hz)",
-        does: ["scoop", "click"],
-        advice: "the contour switch on the mic does it",
-      },
-    ],
-    note: "Inside the kick, on the pillow. Built-in preamp: phantom required, hot output.",
-    url: "https://www.shure.com/en-GB/products/microphones/beta_91a",
-  },
-  {
-    id: "beta52a",
-    name: "Shure Beta 52A",
-    type: "dynamic",
-    phantom: false,
-    gain: 30,
-    does: ["click"],
-    note: "Kick, a presence peak around 4 kHz for the beater.",
-    url: "https://www.shure.com/en-US/products/microphones/beta_52a",
-  },
-  {
-    id: "d6",
-    name: "Audix D6",
-    type: "dynamic",
-    phantom: false,
-    gain: 30,
-    does: ["weight", "scoop", "click"],
-    note: "Voiced for the kick: deep lows, scooped mids, attack. Almost no EQ.",
-    url: "https://audixusa.com/cdn/shop/files/D6_V3_1221.pdf",
-  },
-  {
-    id: "sm57",
-    name: "Shure SM57",
-    type: "dynamic",
-    phantom: false,
-    gain: 32,
-    does: ["presence"],
-    moves: { eguitar: [{ f: 350, g: -2, q: 2, tag: "proximity", why: "proximity build-up, close to the grille" }] },
-    note: "A presence rise in the upper mids; proximity effect close up.",
-    url: "https://www.shure.com/es-MX/articulos/whats-the-difference-between-shures-sm57-and-beta57",
-  },
-  {
-    id: "beta56a",
-    name: "Shure Beta 56A",
-    type: "dynamic",
-    phantom: false,
-    gain: 30,
-    does: ["presence"],
-    note: "Supercardioid, a presence rise for drums; aim its back at the hi-hat.",
-    url: "https://www.fullcompass.com/common/files/469-ShureBeta56SpecSheet.pdf",
-  },
-  {
-    id: "e604",
-    name: "Sennheiser e604",
-    type: "dynamic",
-    phantom: false,
-    gain: 28,
-    does: [],
-    note: "Clip-on, fairly neutral, fast: toms and snare bottom.",
-    url: "https://www.sennheiser.com/en-au/catalog/products/microphones/e-604",
-  },
-  {
-    id: "md421",
-    name: "Sennheiser MD 421",
-    type: "dynamic",
-    phantom: false,
-    gain: 28,
-    does: [],
-    switches: [{ id: "rolloff", label: "Bass roll-off set", does: ["mud"], advice: "the bass roll-off switch on the mic does it" }],
-    note: "Toms, bass and guitar amps; a five-position bass roll-off.",
-    url: "https://www.sennheiser.com/en-us/catalog/products/microphones/md-421-ii",
-  },
-  {
-    id: "sm81",
-    name: "Shure SM81",
-    type: "condenser",
-    phantom: true,
-    gain: 22,
-    does: [],
-    note: "Small condenser, flat: hi-hat, overheads, acoustic guitar.",
-    url: "https://www.shure.com/en-US/products/microphones/sm81",
-  },
-  {
-    id: "sm137",
-    name: "Shure SM137",
-    type: "condenser",
-    phantom: true,
-    gain: 20,
-    does: [],
-    note: "Small condenser, very flat, soft top.",
-    url: "https://www.sweetwater.com/store/detail/SM137",
-  },
-  {
-    id: "nt5",
-    name: "Rode NT5",
-    type: "condenser",
-    phantom: true,
-    gain: 25,
-    does: [],
-    note: "Small condenser, flat; usually a pair.",
-    url: "https://edge.rode.com//pdf/products/79/NT5_Datasheet_FA.pdf",
-  },
-  {
-    id: "m88",
-    name: "Beyerdynamic M 88 TG",
-    type: "dynamic",
-    phantom: false,
-    gain: 28,
-    does: [],
-    note: "Hypercardioid, very extended lows: bass amp, kick.",
-    url: "https://www.fullcompass.com/common/files/2195-M88TGTechSpecs.pdf",
-  },
-  {
-    id: "e906",
-    name: "Sennheiser e906",
-    type: "dynamic",
-    phantom: false,
-    gain: 30,
-    does: [],
-    switches: [{ id: "presence", label: "Presence filter set", does: ["presence"], advice: "the three-position presence filter on the mic does it" }],
-    note: "Flat against the grille. Set its presence filter before any console EQ.",
-    url: "https://www.sennheiser.com/en-us/catalog/products/microphones/e-906",
-  },
-  {
-    id: "sm58",
-    name: "Shure SM58",
-    type: "dynamic",
-    phantom: false,
-    gain: 40,
-    does: ["presence"],
-    note: "Brightened mids and a bass roll-off for the voice.",
-    url: "https://www.shure.com/en-US/products/microphones/sm58",
-  },
-  {
-    id: "beta58a",
-    name: "Shure Beta 58A",
-    type: "dynamic",
-    phantom: false,
-    gain: 38,
-    does: ["presence"],
-    note: "Supercardioid, bright mids, lows rolled off against proximity.",
-    url: "https://recordinghacks.com/microphones/shure/beta-58a",
-  },
-  {
-    id: "e935",
-    name: "Sennheiser e935",
-    type: "dynamic",
-    phantom: false,
-    gain: 38,
-    does: ["presence"],
-    note: "Cardioid, a presence rise.",
-    url: "https://www.sennheiser.com/en-us/catalog/products/microphones/e-935",
-  },
-  {
-    id: "e945",
-    name: "Sennheiser e945",
-    type: "dynamic",
-    phantom: false,
-    gain: 38,
-    does: ["presence"],
-    note: "Supercardioid, a presence rise.",
-    url: "https://www.sennheiser.com/en-us/catalog/products/microphones/e-945",
-  },
-  {
-    id: "di-active",
-    name: "Active DI (BSS AR-133, Countryman 85…)",
-    type: "di",
-    phantom: true,
-    gain: 15,
-    does: [],
-    switches: [{ id: "pad", label: "Pad set", does: [], advice: "pad 0 dB on a passive bass, −20 or −40 dB from an amp's output" }],
-    note: "Phantom or battery. Set the pad for the source.",
-    url: "https://www.fullcompass.com/prod/035141-bss-audio-ar133-ar-133",
-  },
-  {
-    id: "di-passive",
-    name: "Passive DI (Radial JDI…)",
-    type: "di",
-    phantom: false,
-    gain: 30,
-    does: [],
-    note: "No phantom needed; more gain than an active DI.",
-    url: "https://www.radialeng.com/product/jdi",
-  },
-];
+const yes = (cell: string) => /^(yes|oui|on|true|1)$/i.test(cell.trim());
+
+/** SWITCHES are the switches on the mics, from the presets page. */
+const SWITCHES = table("Switches on the mic").map((r) => ({
+  mic: r.Mic,
+  sw: { id: r.Id, label: r.Switch, does: list(r.Does) as Tag[], advice: r.Advice } as MicSwitch,
+}));
+
+/** MOVES are the starting EQ moves, from the presets page. */
+const MOVES = table("Moves").map((r) => ({
+  profile: r.Instrument,
+  source: r.Source,
+  move: { f: num(r.Freq), g: num(r.Gain), q: num(r.Q), tag: r.Tag as Tag, why: r.Why } as Move,
+}));
+
+/** SOURCE_MICS are the mics and DIs known, from the presets page ("Mics and DIs"). */
+export const SOURCE_MICS: SourceMic[] = table("Mics and DIs").map((r) => ({
+  id: r.Id,
+  name: r.Mic,
+  type: r.Type as MicType,
+  phantom: yes(r["48 V"]),
+  gain: num(r["Start gain"]),
+  does: list(r["Already does"]) as Tag[],
+  switches: SWITCHES.filter((x) => x.mic === r.Id).map((x) => x.sw),
+  moves: Object.fromEntries(
+    [...new Set(MOVES.filter((x) => x.source === r.Id).map((x) => x.profile))].map((p) => [p, MOVES.filter((x) => x.source === r.Id && x.profile === p).map((x) => x.move)]),
+  ),
+  note: r.Note,
+  url: r.Source,
+}));
 
 export const sourceMicById = (id: string | undefined) => SOURCE_MICS.find((m) => m.id === id);
 
-/**
- * COMMON lists the mics offered first for each instrument: the most used
- * ones in a survey of live engineers (ControlGeek, 2014), then other
- * common choices.
- */
-export const COMMON: Record<string, string[]> = {
-  kick: ["beta91a", "beta52a", "d6", "m88"],
-  snare: ["sm57", "beta56a", "e604"],
-  snarebot: ["sm57", "e604"],
-  toms: ["e604", "md421", "beta56a", "sm57"],
-  hihat: ["sm81", "sm137", "nt5"],
-  overheads: ["sm81", "nt5", "sm137"],
-  bass: ["di-active", "di-passive", "sm57", "md421", "m88"],
-  eguitar: ["sm57", "e906", "md421"],
-  aguitar: ["di-active", "sm81", "sm57"],
-  vocal: ["sm58", "beta58a", "e935", "e945"],
-  backing: ["sm58", "beta58a", "e935", "e945"],
-  keys: ["di-active", "di-passive"],
-  percussion: ["sm57", "sm81", "e604"],
-  other: [],
-};
+/** COMMON lists the mics offered first for each instrument, most used first ("Most used mics"). */
+export const COMMON: Record<string, string[]> = Object.fromEntries(table("Most used mics").map((r) => [r.Instrument, list(r.Mics)]));
 
 /** micChoices is the mics to offer for an instrument: the common ones first, then the rest. */
 export function micChoices(profile: string): { common: SourceMic[]; others: SourceMic[] } {
@@ -287,33 +106,18 @@ interface SourceEq {
   di?: { lowcut: number; highcut?: number; moves: Move[] };
 }
 
-const m = (f: number, g: number, q: number, tag: Tag, why: string): Move => ({ f, g, q, tag, why });
-
-/**
- * SOURCE_EQ is the gentle starting EQ of each instrument (±3 dB at most):
- * what engineers commonly do, each move tagged with what it does so that a
- * mic or a switch that already does it drops it.
- */
-export const SOURCE_EQ: Record<string, SourceEq> = {
-  kick: { lowcut: 30, moves: [m(60, 2, 1, "weight", "weight"), m(400, -3, 1.4, "scoop", "boxiness"), m(4000, 2, 1.4, "click", "the beater's click")] },
-  snare: { lowcut: 90, moves: [m(200, 2, 1.4, "body", "body"), m(450, -2, 2, "box", "boxiness"), m(5000, 2, 1.4, "presence", "crack")] },
-  snarebot: { lowcut: 150, moves: [m(400, -3, 1.4, "box", "boxiness"), m(5500, 2, 1.4, "snares", "the snares")] },
-  toms: { lowcut: 80, moves: [m(400, -3, 1.4, "box", "boxiness"), m(4000, 2, 1.4, "attack", "attack")] },
-  hihat: { lowcut: 250, moves: [m(1000, -2, 2, "clang", "clang")] },
-  overheads: { lowcut: 170, moves: [m(400, -2, 1.4, "mud", "mud")] },
-  bass: {
-    lowcut: 40,
-    moves: [m(250, -2, 1.4, "mud", "mud")],
-    di: { lowcut: 35, highcut: 7000, moves: [m(300, -2, 1.4, "mud", "mud"), m(1800, 2, 1.4, "definition", "definition")] },
-  },
-  eguitar: { lowcut: 90, highcut: 9000, moves: [] },
-  aguitar: { lowcut: 80, moves: [m(200, -2, 1.4, "boom", "the body's boom")], di: { lowcut: 80, moves: [m(200, -2, 1.4, "boom", "the body's boom")] } },
-  vocal: { lowcut: 100, moves: [m(280, -2, 1.4, "proximity", "proximity"), m(3000, 2, 1.4, "presence", "presence")] },
-  backing: { lowcut: 120, moves: [m(280, -2, 1.4, "proximity", "proximity"), m(3000, 2, 1.4, "presence", "presence")] },
-  keys: { lowcut: 40, moves: [] },
-  percussion: { lowcut: 0, moves: [] },
-  other: { lowcut: 0, moves: [] },
-};
+/** SOURCE_EQ is each instrument's starting EQ, for a mic and for a DI ("Filters" and "Moves"). */
+export const SOURCE_EQ: Record<string, SourceEq> = Object.fromEntries(
+  table("Instruments").map((r) => {
+    const eqOf = (source: string): SourceEq | undefined => {
+      const f = table("Filters").find((x) => x.Instrument === r.Id && x.Source === source);
+      if (!f) return undefined;
+      return { lowcut: num(f["Low cut"]), highcut: num(f["High cut"]), moves: MOVES.filter((x) => x.profile === r.Id && x.source === source).map((x) => x.move) };
+    };
+    const mic = eqOf("mic") ?? { lowcut: 0, moves: [] };
+    return [r.Id, { ...mic, di: eqOf("di") }];
+  }),
+);
 
 export interface Gate {
   thr: number;
@@ -363,23 +167,44 @@ export interface StageChannel {
   switches?: string[];
 }
 
-export const KICK_GATE: Gate = { thr: -30, range: 30, attack: 0, hold: 30, release: 120, key: { type: "HC12", f: 100 } };
-export const TOM_GATE: Gate = { thr: -35, range: 15, attack: 0, hold: 50, release: 300 };
-export const KICK_COMP: Comp = { ratio: "4.0", thr: -20, attack: 25, release: 70, det: "PEAK", knee: 1 };
-export const SNARE_COMP: Comp = { ratio: "3.0", thr: -20, attack: 12, release: 90, det: "PEAK", knee: 1 };
-export const BASS_COMP: Comp = { ratio: "4.0", thr: -20, attack: 30, release: 180, det: "RMS", knee: 2 };
-export const VOCAL_COMP: Comp = { ratio: "3.0", thr: -20, attack: 7, release: 120, det: "RMS", knee: 2 };
-export const BACKING_COMP: Comp = { ratio: "2.0", thr: -20, attack: 10, release: 150, det: "RMS", knee: 2 };
-export const ACOUSTIC_COMP: Comp = { ratio: "2.0", thr: -20, attack: 15, release: 150, det: "RMS", knee: 2 };
-export const DRUM_BUS_COMP: Comp = { ratio: "2.0", thr: -15, attack: 30, release: 150, det: "RMS", knee: 2 };
-export const IEM_LIMITER: Comp = { ratio: "100", thr: -3, attack: 0, release: 50, det: "PEAK", knee: 0 };
+/** COMPS are the compressors by id ("Compressors"). */
+export const COMPS: Record<string, Comp> = Object.fromEntries(
+  table("Compressors").map((r) => [
+    r.Id,
+    { ratio: r.Ratio, thr: num(r.Threshold), attack: num(r.Attack), release: num(r.Release), det: r.Detector as Comp["det"], knee: num(r.Knee) },
+  ]),
+);
+
+/** GATES are the gates by id ("Gates"). */
+export const GATES: Record<string, Gate> = Object.fromEntries(
+  table("Gates").map((r) => [
+    r.Id,
+    {
+      thr: num(r.Threshold),
+      range: num(r.Range),
+      attack: num(r.Attack),
+      hold: num(r.Hold),
+      release: num(r.Release),
+      ...(r["Key filter"] && r["Key freq"] ? { key: { type: r["Key filter"], f: num(r["Key freq"]) } } : {}),
+    },
+  ]),
+);
+
+/** DYNAMICS is each instrument's gate and compressor, and why ("Per instrument"). */
+const DYNAMICS = new Map(table("Per instrument").map((r) => [r.Instrument, { gate: GATES[r.Gate] ?? null, comp: COMPS[r.Compressor] ?? null, why: r.Why }]));
+
+/** TOMS are each tom's gate key and low cut, from the smallest to the floor ("Toms, from the smallest to the floor"). */
+const TOMS = table("Toms, from the smallest to the floor").map((r) => ({ key: num(r["Key freq"]), lowcut: num(r["Low cut"]) }));
+
+/** tomPlace is a tom's row: the first for one tom, the last for the floor tom, in order between. */
+function tomPlace(k: number, count: number) {
+  if (count > 1 && k === count - 1) return TOMS[TOMS.length - 1];
+  return TOMS[Math.min(k, TOMS.length - 2)];
+}
 
 /** tomKeys gives each tom a key filter on its fundamental, from the smallest to the floor tom. */
 export function tomKeys(count: number): number[] {
-  if (count <= 0) return [];
-  if (count === 1) return [120];
-  const out = [150, 120, 100, 90].slice(0, count - 1);
-  return [...out, 90];
+  return Array.from({ length: count }, (_, k) => tomPlace(k, count).key);
 }
 
 const inside = (c: StageChannel) => sourceMicById(c.mic)?.type === "boundary" || /\bin\b|inside|dedans|int/i.test(c.name);
@@ -436,48 +261,30 @@ export function presetFor(c: StageChannel, stage: StageChannel[]): Preset {
     notes.push("The DI carries the low end: the amp mic's low cut goes up to 80 Hz.");
   }
 
-  let gate: Gate | null = null;
-  let comp: Comp | null = null;
-  switch (c.profile) {
-    case "kick": {
-      gate = KICK_GATE;
-      const kicks = stage.filter((k) => k.profile === "kick");
-      const main = kicks.find(inside) ?? kicks[0];
-      if (kicks.length < 2 || main?.strip === c.strip) comp = KICK_COMP;
-      else notes.push("One kick mic is compressed, the one inside: two compressors on one drum fight each other.");
-      notes.push("Gate keyed below 100 Hz, so the snare and the toms do not open it.");
-      break;
+  const dyn = DYNAMICS.get(c.profile);
+  let gate: Gate | null = dyn?.gate ?? null;
+  let comp: Comp | null = dyn?.comp ?? null;
+  if (c.profile === "kick") {
+    const kicks = stage.filter((k) => k.profile === "kick");
+    const main = kicks.find(inside) ?? kicks[0];
+    if (kicks.length > 1 && main?.strip !== c.strip) {
+      comp = null;
+      notes.push("One kick mic is compressed, the one inside: two compressors on one drum fight each other.");
     }
-    case "snare":
-      comp = SNARE_COMP;
-      notes.push("No gate: the hi-hat bleed makes a snare gate chatter. A slow attack keeps the crack.");
-      break;
-    case "toms": {
-      const toms = stage.filter((t) => t.profile === "toms");
-      const f = tomKeys(toms.length)[toms.findIndex((t) => t.strip === c.strip)] ?? 100;
-      gate = { ...TOM_GATE, key: { type: "2.0", f } };
-      const k = toms.findIndex((t) => t.strip === c.strip);
-      lowcut = k === toms.length - 1 && toms.length > 1 ? 60 : k === 0 ? 80 : 70;
-      notes.push(`Gate keyed on the tom's fundamental (about ${f} Hz, tune it by ear), so the snare and the cymbals do not open it. No compressor: the gate and the drum bus are enough.`);
-      break;
-    }
-    case "bass":
-      if (group.length) notes.push("Compressed once, on the bass group bus, not on each channel.");
-      else comp = BASS_COMP;
-      break;
-    case "vocal":
-      comp = VOCAL_COMP;
-      notes.push("No gate on a voice.");
-      break;
-    case "backing":
-      comp = BACKING_COMP;
-      break;
-    case "aguitar":
-      comp = ACOUSTIC_COMP;
-      break;
-    default:
-      notes.push("No dynamics: " + (c.profile === "eguitar" ? "the amp compresses already." : "nothing to hold."));
   }
+  if (c.profile === "toms" && gate) {
+    const toms = stage.filter((t) => t.profile === "toms");
+    const place = tomPlace(Math.max(0, toms.findIndex((t) => t.strip === c.strip)), toms.length);
+    gate = { ...gate, key: { type: gate.key?.type ?? "2.0", f: place.key } };
+    lowcut = place.lowcut || lowcut;
+    notes.push(`The key is about ${place.key} Hz: tune it by ear to the tom.`);
+  }
+  if (c.profile === "bass" && group.length) {
+    comp = null;
+    notes.push("Compressed once, on the bass group bus, not on each channel.");
+  }
+  if (dyn?.why) notes.push(dyn.why);
+  if (!dyn) notes.push("No dynamics: nothing to hold.");
 
   return {
     phantom: mic ? mic.phantom : null,
@@ -502,18 +309,16 @@ export interface StageBus {
 
 export type BusRole = "iem" | "drums" | "bass" | "other";
 
-/** busRole tells an in-ear mix, the drum bus and the bass group from their names. */
+const BUSES = table("Buses").map((r) => ({ role: r.Role as BusRole, match: matcher(list(r.Contains), list(r.Words)), comp: r.Compressor }));
+
+/** busRole tells an in-ear mix, the drum bus and the bass group from their names ("Buses"). */
 export function busRole(name: string): BusRole {
-  const n = name.toLowerCase();
-  if (/\biem\b|in-?ear|\bear\b|ears/.test(n)) return "iem";
-  if (/drum|batt|\bkit\b|\bdrm\b/.test(n)) return "drums";
-  if (/bass|basse/.test(n)) return "bass";
-  return "other";
+  return BUSES.find((b) => b.match(name))?.role ?? "other";
 }
 
 /** busPreset is the dynamics of a bus: a limiter alone on an in-ear mix, the glue of the drums, the bass group's one compressor. */
 export function busPreset(role: BusRole): Comp | null {
-  return role === "iem" ? IEM_LIMITER : role === "drums" ? DRUM_BUS_COMP : role === "bass" ? BASS_COMP : null;
+  return COMPS[BUSES.find((b) => b.role === role)?.comp ?? ""] ?? null;
 }
 
 /** A finding of the stage check. */
@@ -566,30 +371,9 @@ export function checkStage(read: Read, stage: StageChannel[], buses: StageBus[])
   return out;
 }
 
-const MIC_GUESSES: [RegExp, string][] = [
-  [/91a?\b/, "beta91a"],
-  [/52a?\b/, "beta52a"],
-  [/\bd6\b/, "d6"],
-  [/56a?\b/, "beta56a"],
-  [/\b(sm)?57\b/, "sm57"],
-  [/\be?604\b/, "e604"],
-  [/\b(md)?421\b/, "md421"],
-  [/\bsm81\b|\b81\b/, "sm81"],
-  [/\b(sm)?137\b/, "sm137"],
-  [/\bnt5\b/, "nt5"],
-  [/\bm ?88\b/, "m88"],
-  [/\be?906\b/, "e906"],
-  [/beta ?58|b58/, "beta58a"],
-  [/\b(sm)?58\b/, "sm58"],
-  [/\be?935\b/, "e935"],
-  [/\be?945\b/, "e945"],
-  [/ar-?133|\b133\b/, "di-active"],
-  [/\bjdi\b/, "di-passive"],
-  [/\bdi\b/, "di-active"],
-];
+const micFromName = guesser(table("Recognising the mic from the channel name"), "Mic");
 
 /** guessMic guesses the mic from a channel's name ("Kick In 91A" → Beta 91A), or undefined. */
 export function guessMic(name: string): string | undefined {
-  const n = name.toLowerCase();
-  return MIC_GUESSES.find(([re]) => re.test(n))?.[1];
+  return micFromName(name);
 }

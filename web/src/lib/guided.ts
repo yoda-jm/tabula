@@ -8,6 +8,8 @@
 // The steps, their order and the numbers come from published practice
 // (docs/gui.md, "Soundcheck", lists the sources).
 
+import { guesser, num, table } from "./presets";
+
 /** A step of the soundcheck. */
 export type StepId = "prep" | "linecheck" | "foh" | "ringfoh" | "ringout" | "ringall" | "gain" | "lowcut" | "eq" | "dynamics" | "monitors" | "band" | "save";
 
@@ -149,171 +151,24 @@ export interface Profile {
 }
 
 /**
- * PROFILES are starting points, not rules. Peaks: 12 dB under clipping, 15
- * for what grows louder at the show or varies (voices, overheads), within
- * the 10 to 15 dB of ProSoundWeb. Low cut on or off as Yamaha advises per
- * instrument; the frequencies are where to start raising it from.
+ * PROFILES are starting points, not rules, read from the presets page
+ * (data/soundcheck-presets.md, "Instruments"): the target peak, what each
+ * screen says, and the low cut of its "Filters" table.
  */
-export const PROFILES: Profile[] = [
-  {
-    id: "vocal",
-    label: "Lead vocal",
-    peak: -15,
-    lowcut: 100,
-    linecheck: "Speak into the mic, close.",
-    gain: "Ask for the loudest chorus at full voice: singers sing louder at the show.",
-    eq: "Look at 200-400 Hz if it sounds boxy and around 2.5 kHz if it is harsh; boosting 2-3 kHz makes a voice harsh fast.",
-    dynamics: "A compressor holds the voice steady; no gate.",
-  },
-  {
-    id: "backing",
-    label: "Backing vocal",
-    peak: -15,
-    lowcut: 120,
-    linecheck: "Speak into the mic, close.",
-    gain: "Ask for the loudest harmony, sung as at the show.",
-    eq: "Leave room for the lead: cut rather than boost.",
-    dynamics: "A light compressor if the singer moves a lot; no gate.",
-  },
-  {
-    id: "kick",
-    label: "Kick",
-    peak: -12,
-    lowcut: 0,
-    linecheck: "A few hits on the kick.",
-    gain: "Steady hits at show strength: the peaks are far above the average, set on the peaks.",
-    eq: "Mud is usually around 300-400 Hz; the beater's click sits higher.",
-    dynamics: "A gate keeps the rest of the kit out of it.",
-  },
-  {
-    id: "snarebot",
-    label: "Snare bottom",
-    peak: -15,
-    lowcut: 150,
-    linecheck: "A few hits on the snare.",
-    gain: "Hits at show strength: the bottom mic hears the snares.",
-    eq: "Only the snares: polarity inverted against the top mic.",
-    dynamics: "None.",
-  },
-  {
-    id: "snare",
-    label: "Snare",
-    peak: -12,
-    lowcut: 80,
-    linecheck: "A few hits on the snare.",
-    gain: "Hits at show strength, rim shots included if the drummer plays them.",
-    eq: "Ring and boxiness live in the mids: cut narrow where it rings.",
-    dynamics: "A gate if the hi-hat bleeds in; a compressor is optional.",
-  },
-  {
-    id: "toms",
-    label: "Tom",
-    peak: -12,
-    lowcut: 0,
-    linecheck: "A few hits on the tom.",
-    gain: "Fills at show strength.",
-    eq: "Cut the boxy low mids rather than boosting the attack.",
-    dynamics: "A gate, set so it opens on every hit.",
-  },
-  {
-    id: "hihat",
-    label: "Hi-hat",
-    peak: -15,
-    lowcut: 200,
-    linecheck: "A few strokes on the hi-hat.",
-    gain: "A groove at show strength.",
-    eq: "There is little below its low cut worth keeping.",
-    dynamics: "None.",
-  },
-  {
-    id: "overheads",
-    label: "Overheads",
-    peak: -15,
-    lowcut: 120,
-    linecheck: "A cymbal crash.",
-    gain: "The whole kit at show strength: overheads hear everything.",
-    eq: "Keep them natural: they are the picture of the kit.",
-    dynamics: "None.",
-  },
-  {
-    id: "percussion",
-    label: "Percussion",
-    peak: -12,
-    lowcut: 0,
-    linecheck: "A few hits.",
-    gain: "The loudest pattern of the show.",
-    eq: "Cut what rings; keep the body of a cajon or a djembe.",
-    dynamics: "Usually none.",
-  },
-  {
-    id: "bass",
-    label: "Bass",
-    peak: -12,
-    lowcut: 0,
-    linecheck: "A note, low.",
-    gain: "Play the loudest part, slap included if any.",
-    eq: "Keep the low end; mud sits around 200-300 Hz.",
-    dynamics: "A compressor evens the notes out.",
-  },
-  {
-    id: "eguitar",
-    label: "Electric guitar",
-    peak: -12,
-    lowcut: 80,
-    linecheck: "A chord.",
-    gain: "The loudest sound of the show, solo or distortion.",
-    eq: "Cut the boom of the amp rather than boosting the presence.",
-    dynamics: "Usually none: the amp compresses already.",
-  },
-  {
-    id: "aguitar",
-    label: "Acoustic guitar",
-    peak: -12,
-    lowcut: 80,
-    linecheck: "A chord.",
-    gain: "Strummed at show strength.",
-    eq: "The body's boom feeds back first: cut it narrow if it rings.",
-    dynamics: "A light compressor if it is strummed and picked.",
-  },
-  {
-    id: "keys",
-    label: "Keys",
-    peak: -12,
-    lowcut: 40,
-    linecheck: "A chord.",
-    gain: "The loudest sound of the set (ask for the patch list).",
-    eq: "Usually little: the sound is made by the player.",
-    dynamics: "None, usually.",
-  },
-  {
-    id: "other",
-    label: "Other",
-    peak: -12,
-    lowcut: 0,
-    linecheck: "A sound into the channel.",
-    gain: "Play the loudest part of the show.",
-    eq: "Cut what is too much before boosting anything.",
-    dynamics: "Only if needed.",
-  },
-];
+export const PROFILES: Profile[] = table("Instruments").map((r) => ({
+  id: r.Id,
+  label: r.Instrument,
+  peak: num(r["Target peak"]),
+  lowcut: num(table("Filters").find((f) => f.Instrument === r.Id && f.Source === "mic")?.["Low cut"]),
+  linecheck: r["Line check"],
+  gain: r.Gain,
+  eq: r.EQ,
+  dynamics: r.Dynamics,
+}));
 
 export const profileById = (id: string | undefined) => PROFILES.find((p) => p.id === id) ?? PROFILES.at(-1)!;
 
-const GUESSES: [RegExp, string][] = [
-  [/ch(oe|œ)ur|\bbv|backing|back voc|harmon/, "backing"],
-  [/voix|vox|\bvx\b|voc|chant|lead|sing|\bmc\b|speech|parole/, "vocal"],
-  [/kick|\bgc\b|grosse|\bbd\b|bass ?drum/, "kick"],
-  [/(snare|caisse claire|\bcc\b|\bsn\b).*(bot|bt\b|\bbas\b|dessous|under)/, "snarebot"],
-  [/snare|caisse claire|\bcc\b|\bsn\b|\bcaisse\b/, "snare"],
-  [/tom|floor|\bft\b/, "toms"],
-  [/\bhh\b|hat|charley|charleston/, "hihat"],
-  [/\boh\b|overhead|cymb|ride/, "overheads"],
-  [/basse|bass/, "bass"],
-  [/acc|acou|\bagt\b|folk|nylon|uku/, "aguitar"],
-  [/guit|gtr|\begt\b/, "eguitar"],
-  [/key|clav|piano|synth|orgue|organ|kbd|rhodes/, "keys"],
-  [/perc|cajon|djembe|bongo|conga|hang|shaker|tamb/, "percussion"],
-];
+const guessFromName = guesser(table("Recognising the instrument from the channel name"), "Instrument");
 
 /** isNamed tells a channel name worth choosing: not empty, not a dash. */
 export const isNamed = (name: string) => /[\p{L}\p{N}]/u.test(name);
@@ -322,7 +177,7 @@ export const isNamed = (name: string) => /[\p{L}\p{N}]/u.test(name);
 export function guessProfile(name: string): string {
   const n = name.toLowerCase();
   if (!isNamed(n)) return "other";
-  return GUESSES.find(([re]) => re.test(n))?.[1] ?? "other";
+  return guessFromName(n) ?? "other";
 }
 
 /** A screen of the run: a step, for one channel or for all. */
