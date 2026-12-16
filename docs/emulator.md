@@ -294,7 +294,7 @@ directory keeps them.
 | `.chn` channel preset | to the strip selected on the console (`/-stat/selidx`): its configuration, preamp, gate, dynamics, EQ and sends, whatever the strip has of them |
 | `.efx` effect preset | to the effect slot shown on the console's Effects screen (`/-stat/screen/FX/page` `FX1`…`FX8`), slot 1 on its home page |
 | `.rou` routing preset, `.mon` AES50/DP48 preset | applied as they are (`/config/routing/…`, `/config/dp48/…`) |
-| `.shw` show | replaces the show: its name and scene safes, the cues, the listings of its scenes and snippets (`showfile/…` lines as M32-Edit writes them, cues past the hundredth left out), and the scenes and snippets themselves, read from the files saved next to it as M32-Edit names them: `Gig.001.scn`, `Gig.004.snp` for `Gig.shw` (case ignored). A scene or snippet listed without its file is listed empty, and the load is logged as rejected with the first missing file. The `-library` directory is not changed: it keeps what was saved there with `/save` |
+| `.shw` show | replaces the show: its name and scene safes, the cues, the listings of its scenes and snippets (`showfile/…` lines as M32-Edit writes them, the 500 cues included), and the scenes and snippets themselves, read from the files saved next to it as M32-Edit names them: `Gig.001.scn`, `Gig.004.snp` for `Gig.shw` (case ignored). A scene or snippet listed without its file is listed empty, and the load is logged as rejected with the first missing file. The `-library` directory is not changed: it keeps what was saved there with `/save` |
 | `.prf` preferences, other files | not loaded, logged as unhandled: the format of preference files is not known |
 
 Guesses: where the console puts a channel or an effect preset loaded from

@@ -41,7 +41,7 @@ Both share the same library (`pkg/`).
 
 ### 2. Emulator — what X32-Edit / M32-Edit need *(in progress)*
 Driven by the unknown-request log while connecting the real editors:
-- [x] `/-prefs`, `/-stat`, `/-show`, `/-libs`, `/-action`, `/-undo`, `/-usb`, `/-urec`, `/-insert`, `/-ha` (2026 nodes, 999 of them the USB stick's directory entries, read by clients only when browsing; formats checked against a real M32C's values cached by M32-Edit).
+- [x] `/-prefs`, `/-stat`, `/-show`, `/-libs`, `/-action`, `/-undo`, `/-usb`, `/-urec`, `/-insert`, `/-ha` (2426 nodes, 500 of them cues, 999 of them the USB stick's directory entries, read by clients only when browsing; formats checked against a real M32C's values cached by M32-Edit).
 - [x] `/meters/0…16` with synthetic levels following the mix, `/subscribe`, `/formatsubscribe`, `/batchsubscribe`, `/renew`, `/unsubscribe`.
 - [x] Effect parameters (`/fx/N/par/NN`): fields follow the effect type (switching effect loads its defaults); all 61 effects modelled, with ranges, steps, formats and defaults matching M32-Edit's built-in tables; 57 of 61 real parameter lines round-trip byte for byte, the other 4 (older firmware spellings) load and are written in today's form.
 - [x] Scenes/snippets/presets library: `/save`, `/load`, `/copy`, `/delete`, `/rename`, `/add` (cues), `/showdump`, with listings in `/-show` and `/-libs`, optionally kept in a directory (`-library`). Scene recalls honour the safes, snippets their filters (set on the Scenes page).

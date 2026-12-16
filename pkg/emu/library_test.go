@@ -1,6 +1,7 @@
 package emu
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -191,5 +192,48 @@ func TestImportM32EditPresets(t *testing.T) {
 	}
 	if got := p.node("fx/3/source"); got != "/fx/3/source MIX13 MIX13" {
 		t.Errorf("fx3 source: %q", got)
+	}
+}
+
+// The show has 500 cues, as on the console: remote apps such as Mixing
+// Station ask for every one of them with /node when they synchronize, and
+// /add, /showdump and a cue go reach the last ones (issue #2).
+func TestFiveHundredCues(t *testing.T) {
+	s, addr := start(t)
+	p := dial(t, addr)
+	for _, n := range []string{"000", "099", "100", "494", "499"} {
+		if got := p.node("-show/showfile/cue/" + n); got != "/-show/showfile/cue/"+n+` 0 "" 0 -1 -1 0 1 0 0` {
+			t.Errorf("cue %s: %q", n, got)
+		}
+	}
+	if s.Store().Schema().Node("/-show/showfile/cue/500") != nil {
+		t.Errorf("a cue 500 exists")
+	}
+
+	// The first free cue slot past the hundredth.
+	for i := 0; i < 100; i++ {
+		s.Store().Set(fmt.Sprintf("/-show/showfile/cue/%03d/name", i), osc.String("x"), "test")
+	}
+	if st := status(t, p, "/add", osc.String("cue"), osc.Int(1252), osc.String("Encore")); st != 1 {
+		t.Fatalf("add cue: %d", st)
+	}
+	if got := p.str("/-show/showfile/cue/100/name"); got != "Encore" {
+		t.Errorf("cue 100: %q", got)
+	}
+
+	p.send("/-action/gocue", osc.Int(450))
+	eventually(t, p, "/-show/prepos/current", 450)
+
+	p.send("/showdump")
+	var last string
+	for {
+		m, ok := p.recv(200 * time.Millisecond)
+		if !ok {
+			break
+		}
+		last = strings.TrimSpace(m.Args[0].Str)
+	}
+	if !strings.HasPrefix(last, `/-show/showfile/cue/100 1252 "Encore"`) {
+		t.Errorf("showdump's last line: %q", last)
 	}
 }

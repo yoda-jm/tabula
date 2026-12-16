@@ -114,6 +114,15 @@
   120 bpm*): the FX page sets it to the effects with one tap. `Setlist`
   has `tempos`, one per song.
 
+### tabula-emu
+- **500 cues** (`/-show/showfile/cue/000` to `499`), as on the console, in
+  place of 100: Mixing Station asks for all of them when it synchronizes,
+  and its sync failed on `cue/100` and past (#2). `/add` fills the first
+  free one of the 500, `/showdump` lists them, `/-action/gocue` and
+  `/-show/prepos/current` go up to 499, and a `.shw` show loaded from the
+  USB stick keeps its cues past the hundredth. Scenes and snippets stay at
+  100.
+
 ### Docs
 - The README and the site's front page point to the v0.3.0 release; the
   site says what is new in it. The README no longer says X32-Edit connects

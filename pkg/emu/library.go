@@ -321,7 +321,7 @@ func (s *Server) addCue(m osc.Message, origin string) (bool, string) {
 	if !ok {
 		return false, "expects a cue number"
 	}
-	for i := 0; i < libSlots; i++ {
+	for i := 0; i < schema.CueSlots; i++ {
 		p := fmt.Sprintf("/-show/showfile/cue/%03d", i)
 		v, _, err := s.store.Get(p + "/name")
 		n, _, _ := s.store.Get(p + "/numb")
@@ -343,7 +343,7 @@ func (s *Server) showdump(c *Client) {
 		}
 	}
 	send("/-show/showfile/show")
-	for i := 0; i < libSlots; i++ {
+	for i := 0; i < schema.CueSlots; i++ {
 		if v, _, err := s.store.Get(fmt.Sprintf("/-show/showfile/cue/%03d/name", i)); err == nil && v.Str != "" {
 			send(fmt.Sprintf("/-show/showfile/cue/%03d", i))
 		}

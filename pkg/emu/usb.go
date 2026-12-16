@@ -417,7 +417,7 @@ func (s *Server) loadShowLocked(rel, origin string) (reason, detail string) {
 			continue
 		}
 		if sch.Node(p) == nil {
-			skipped++ // cues past the hundredth, as M32-Edit writes 500
+			skipped++ // a line the console does not have
 			continue
 		}
 		lines = append(lines, line)

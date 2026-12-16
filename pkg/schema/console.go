@@ -100,6 +100,13 @@ func (b builder) inserts() {
 	b.status("/-insert", fs...)
 }
 
+// CueSlots is the number of cues of a show, cue/000 to cue/499. The
+// document's text and appendix say 100, but its table header, Maillot's
+// emulator and the console go up to cue/499, as M32-Edit writes a show, and
+// remote apps (Mixing Station) ask for all 500 when they synchronize.
+// Scenes and snippets stay at 100.
+const CueSlots = 500
+
 func (b builder) show() {
 	// The ten ints are documented as scene safe bitmaps, but they change
 	// as cues are added in the document's /showdump example: range left open.
@@ -112,9 +119,8 @@ func (b builder) show() {
 	sh = append(sh, f("version", Str{Def: "4.06"}))
 	b.status("/-show/showfile/show", sh...)
 
-	// 100 cues as in the document's text and appendix; its table header and
-	// Maillot's emulator go up to cue/499.
-	for i := 0; i < 100; i++ {
+	// Cues: see CueSlots.
+	for i := 0; i < CueSlots; i++ {
 		b.status(fmt.Sprintf("/-show/showfile/cue/%03d", i),
 			f("numb", Int{0, 50000, 0}), // 10327 is cue 103.2.7
 			f("name", Str{}), f("skip", flag),
@@ -134,8 +140,8 @@ func (b builder) show() {
 			f("maingrps", Int{0, 1<<16 - 1, 0}), f("hasdata", flag))
 	}
 	// Line highlighted on the scenes page (cues, scenes or snippets as set
-	// by /-prefs/show_control), -1 for none.
-	b.status("/-show/prepos", f("current", Int{-1, 99, -1}))
+	// by /-prefs/show_control), -1 for none: up to the last cue.
+	b.status("/-show/prepos", f("current", Int{-1, CueSlots - 1, -1}))
 }
 
 // libs adds the preset listings: channel, effect, routing and (FW 4.0+)
@@ -315,7 +321,7 @@ func (b builder) actions() {
 		f("playtrack", Int{-1, 1, 0}), // platrack in Maillot's emulator
 		f("newscreen", anyInt(0)), f("clearsolo", flag), f("setprebus", anyInt(0)),
 		f("setsrate", flag), f("setrtasrc", Int{0, 195, 0}), f("recselect", anyInt(0)),
-		f("gocue", idx), f("goscene", idx), f("gosnippet", idx),
+		f("gocue", Int{0, CueSlots - 1, 0}), f("goscene", idx), f("gosnippet", idx),
 		f("selsession", slot), f("delsession", slot), f("selmarker", slot),
 		f("delmarker", slot), f("savemarker", slot), f("addmarker", flag),
 		f("setposition", msTime), // selposition in the document's appendix and Maillot's emulator
