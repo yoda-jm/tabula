@@ -9,7 +9,7 @@
 // Starting points, not settings: thresholds and gains are set at the
 // soundcheck, on the real sound.
 
-import { guesser, list, matcher, num, table } from "./presets";
+import { guesser, matcher, PRESETS_DATA, type PresetMove } from "./presets";
 
 export type MicType = "dynamic" | "condenser" | "boundary" | "di";
 
@@ -42,41 +42,33 @@ export interface SourceMic {
   url: string;
 }
 
-const yes = (cell: string) => /^(yes|oui|on|true|1)$/i.test(cell.trim());
+const toMove = (m: PresetMove): Move => ({ f: m.freqHz, g: m.gainDb, q: m.q, tag: m.tag as Tag, why: m.why });
 
-/** SWITCHES are the switches on the mics, from the presets page. */
-const SWITCHES = table("Switches on the mic").map((r) => ({
-  mic: r.Mic,
-  sw: { id: r.Id, label: r.Switch, does: list(r.Does) as Tag[], advice: r.Advice } as MicSwitch,
-}));
-
-/** MOVES are the starting EQ moves, from the presets page. */
-const MOVES = table("Moves").map((r) => ({
-  profile: r.Instrument,
-  source: r.Source,
-  move: { f: num(r.Freq), g: num(r.Gain), q: num(r.Q), tag: r.Tag as Tag, why: r.Why } as Move,
-}));
-
-/** SOURCE_MICS are the mics and DIs known, from the presets page ("Mics and DIs"). */
-export const SOURCE_MICS: SourceMic[] = table("Mics and DIs").map((r) => ({
-  id: r.Id,
-  name: r.Mic,
-  type: r.Type as MicType,
-  phantom: yes(r["48 V"]),
-  gain: num(r["Start gain"]),
-  does: list(r["Already does"]) as Tag[],
-  switches: SWITCHES.filter((x) => x.mic === r.Id).map((x) => x.sw),
-  moves: Object.fromEntries(
-    [...new Set(MOVES.filter((x) => x.source === r.Id).map((x) => x.profile))].map((p) => [p, MOVES.filter((x) => x.source === r.Id && x.profile === p).map((x) => x.move)]),
-  ),
-  note: r.Note,
-  url: r.Source,
-}));
+/** SOURCE_MICS are the mics and DIs known, from the presets ("mics"). */
+export const SOURCE_MICS: SourceMic[] = PRESETS_DATA.mics.map((m) => {
+  const moves: Record<string, Move[]> = {};
+  for (const i of PRESETS_DATA.instruments) {
+    const own = i.moves.filter((x) => x.source === m.id);
+    if (own.length) moves[i.id] = own.map(toMove);
+  }
+  return {
+    id: m.id,
+    name: m.name,
+    type: m.type as MicType,
+    phantom: m.phantom,
+    gain: m.startGainDb,
+    does: m.alreadyDoes as Tag[],
+    switches: m.switches.map((w) => ({ id: w.id, label: w.label, does: w.does as Tag[], advice: w.advice })),
+    moves,
+    note: m.note,
+    url: m.source,
+  };
+});
 
 export const sourceMicById = (id: string | undefined) => SOURCE_MICS.find((m) => m.id === id);
 
-/** COMMON lists the mics offered first for each instrument, most used first ("Most used mics"). */
-export const COMMON: Record<string, string[]> = Object.fromEntries(table("Most used mics").map((r) => [r.Instrument, list(r.Mics)]));
+/** COMMON lists the mics offered first for each instrument, most used first ("mostUsedMics"). */
+export const COMMON: Record<string, string[]> = Object.fromEntries(PRESETS_DATA.instruments.map((i) => [i.id, i.mostUsedMics]));
 
 /** micChoices is the mics to offer for an instrument: the common ones first, then the rest. */
 export function micChoices(profile: string): { common: SourceMic[]; others: SourceMic[] } {
@@ -106,16 +98,16 @@ interface SourceEq {
   di?: { lowcut: number; highcut?: number; moves: Move[] };
 }
 
-/** SOURCE_EQ is each instrument's starting EQ, for a mic and for a DI ("Filters" and "Moves"). */
+/** SOURCE_EQ is each instrument's starting EQ, for a mic and for a DI ("filters" and "moves"). */
 export const SOURCE_EQ: Record<string, SourceEq> = Object.fromEntries(
-  table("Instruments").map((r) => {
-    const eqOf = (source: string): SourceEq | undefined => {
-      const f = table("Filters").find((x) => x.Instrument === r.Id && x.Source === source);
+  PRESETS_DATA.instruments.map((i) => {
+    const eqOf = (source: string) => {
+      const f = i.filters[source];
       if (!f) return undefined;
-      return { lowcut: num(f["Low cut"]), highcut: num(f["High cut"]), moves: MOVES.filter((x) => x.profile === r.Id && x.source === source).map((x) => x.move) };
+      return { lowcut: f.lowCutHz, highcut: f.highCutHz, moves: i.moves.filter((x) => x.source === source).map(toMove) };
     };
     const mic = eqOf("mic") ?? { lowcut: 0, moves: [] };
-    return [r.Id, { ...mic, di: eqOf("di") }];
+    return [i.id, { ...mic, di: eqOf("di") }];
   }),
 );
 
@@ -167,34 +159,38 @@ export interface StageChannel {
   switches?: string[];
 }
 
-/** COMPS are the compressors by id ("Compressors"). */
+/** COMPS are the compressors by id ("compressors"). */
 export const COMPS: Record<string, Comp> = Object.fromEntries(
-  table("Compressors").map((r) => [
-    r.Id,
-    { ratio: r.Ratio, thr: num(r.Threshold), attack: num(r.Attack), release: num(r.Release), det: r.Detector as Comp["det"], knee: num(r.Knee) },
+  Object.entries(PRESETS_DATA.compressors).map(([id, c]) => [
+    id,
+    { ratio: c.ratio, thr: c.thresholdDb, attack: c.attackMs, release: c.releaseMs, det: c.detector as Comp["det"], knee: c.knee },
   ]),
 );
 
-/** GATES are the gates by id ("Gates"). */
+/** GATES are the gates by id ("gates"). */
 export const GATES: Record<string, Gate> = Object.fromEntries(
-  table("Gates").map((r) => [
-    r.Id,
+  Object.entries(PRESETS_DATA.gates).map(([id, g]) => [
+    id,
     {
-      thr: num(r.Threshold),
-      range: num(r.Range),
-      attack: num(r.Attack),
-      hold: num(r.Hold),
-      release: num(r.Release),
-      ...(r["Key filter"] && r["Key freq"] ? { key: { type: r["Key filter"], f: num(r["Key freq"]) } } : {}),
+      thr: g.thresholdDb,
+      range: g.rangeDb,
+      attack: g.attackMs,
+      hold: g.holdMs,
+      release: g.releaseMs,
+      ...(g.keyFilter && g.keyFreqHz ? { key: { type: g.keyFilter, f: g.keyFreqHz } } : {}),
     },
   ]),
 );
 
-/** DYNAMICS is each instrument's gate and compressor, and why ("Per instrument"). */
-const DYNAMICS = new Map(table("Per instrument").map((r) => [r.Instrument, { gate: GATES[r.Gate] ?? null, comp: COMPS[r.Compressor] ?? null, why: r.Why }]));
+/** DYNAMICS is each instrument's gate and compressor, and why; none when it has neither nor a reason. */
+const DYNAMICS = new Map(
+  PRESETS_DATA.instruments
+    .filter((i) => i.gate || i.compressor || i.dynamicsWhy)
+    .map((i) => [i.id, { gate: GATES[i.gate] ?? null, comp: COMPS[i.compressor] ?? null, why: i.dynamicsWhy }]),
+);
 
-/** TOMS are each tom's gate key and low cut, from the smallest to the floor ("Toms, from the smallest to the floor"). */
-const TOMS = table("Toms, from the smallest to the floor").map((r) => ({ key: num(r["Key freq"]), lowcut: num(r["Low cut"]) }));
+/** TOMS are each tom's gate key and low cut, from the smallest to the floor ("toms"). */
+const TOMS = PRESETS_DATA.toms.map((t) => ({ key: t.keyFreqHz, lowcut: t.lowCutHz }));
 
 /** tomPlace is a tom's row: the first for one tom, the last for the floor tom, in order between. */
 function tomPlace(k: number, count: number) {
@@ -309,9 +305,9 @@ export interface StageBus {
 
 export type BusRole = "iem" | "drums" | "bass" | "other";
 
-const BUSES = table("Buses").map((r) => ({ role: r.Role as BusRole, match: matcher(list(r.Contains), list(r.Words)), comp: r.Compressor }));
+const BUSES = PRESETS_DATA.buses.map((b) => ({ role: b.role as BusRole, match: matcher(b), comp: b.compressor }));
 
-/** busRole tells an in-ear mix, the drum bus and the bass group from their names ("Buses"). */
+/** busRole tells an in-ear mix, the drum bus and the bass group from their names ("buses"). */
 export function busRole(name: string): BusRole {
   return BUSES.find((b) => b.match(name))?.role ?? "other";
 }
@@ -371,7 +367,10 @@ export function checkStage(read: Read, stage: StageChannel[], buses: StageBus[])
   return out;
 }
 
-const micFromName = guesser(table("Recognising the mic from the channel name"), "Mic");
+const micFromName = guesser(
+  PRESETS_DATA.mics.map((m) => ({ id: m.id, ...m.recognise })),
+  (m) => m.id,
+);
 
 /** guessMic guesses the mic from a channel's name ("Kick In 91A" → Beta 91A), or undefined. */
 export function guessMic(name: string): string | undefined {

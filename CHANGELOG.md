@@ -44,11 +44,14 @@
   open together. The channels, listed at the top with a
   green tick once done, go in any order: next, or a tap on one. A summary and a text report at the end. It proposes, never raises
   a level by itself (`lib/guided.ts`).
-- **Guided soundcheck presets** in one readable page,
-  `web/src/data/soundcheck-presets.md`: instruments, the words that
-  recognise them and their mics in channel names, mics and DIs, the most
-  used mics, starting EQ, gates and compressors, toms and buses, as
-  Markdown tables an engineer can review and edit.
+- **Guided soundcheck presets** in one JSON file,
+  `web/src/data/soundcheck-presets.json` (fields in
+  `docs/soundcheck-presets.md`): instruments, the words that recognise
+  them and their mics in channel names, mics and DIs, the most used mics,
+  starting EQ, gates and compressors, toms and buses, for an engineer to
+  review and edit. `pkg/guided` reads and checks it with Go's standard
+  library: unknown fields, ids that refer to nothing, values the console
+  does not have.
 - **PA EQ on pink noise**: the soundcheck's front of house step plays
   pink noise into the main L/R, averages a room mic's RTA over several
   places, takes the mic's response out (measurement mics, with their

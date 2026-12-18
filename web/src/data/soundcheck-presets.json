@@ -1,0 +1,592 @@
+{
+  "about": [
+    "The guided soundcheck's presets: what it knows about instruments, mics and their starting settings.",
+    "Every value is a starting point: thresholds and gains are set at the soundcheck, on the real sound.",
+    "Units are in the field names: Hz, dB, dBFS, ms. An id (kick, beta91a) is how other entries refer to an entry.",
+    "Names are recognised in lower case: 'contains' may be anywhere, even inside a word ('tom' matches Toms); 'words' only as a word of their own, numbers may follow ('oh' matches OH1, not John); 'a+b' means both, b after a.",
+    "EQ moves are tagged with what they do. A mic whose alreadyDoes has the tag, or a switch set on it that does it, drops the move; a switch that could do it is suggested on the mic instead. Tags: weight, scoop, click, body, box, presence, proximity, snares, attack, clang, mud, definition, boom.",
+    "A move's source is 'mic' (any mic), 'di' (on a DI, then only the di moves apply) or a mic id (that mic only). Filters likewise per 'mic' and 'di'.",
+    "Ratios and key filters are written as the console names them (4.0, 100; HC12 is a 12 dB high cut, 2.0 a band of that Q).",
+    "The stage rules are in web/src/lib/stage.ts: one kick mic compressed, the inside one; the bass compressed once on a bus named Bass when a DI and an amp mic carry it, the amp mic's low cut then 80 Hz; snare bottom polarity inverted.",
+    "docs/soundcheck-presets.md explains every field. Sources: ControlGeek mic survey (2014), Sound On Sound, Sweetwater, the mics' data sheets."
+  ],
+  "instruments": [
+    {
+      "id": "vocal",
+      "name": "Lead vocal",
+      "targetPeakDbfs": -15,
+      "say": {
+        "lineCheck": "Speak into the mic, close.",
+        "gain": "Ask for the loudest chorus at full voice: singers sing louder at the show.",
+        "eq": "Look at 200-400 Hz if it sounds boxy and around 2.5 kHz if it is harsh; boosting 2-3 kHz makes a voice harsh fast.",
+        "dynamics": "A compressor holds the voice steady; no gate."
+      },
+      "mostUsedMics": ["sm58", "beta58a", "e935", "e945"],
+      "filters": {
+        "mic": {"lowCutHz": 100, "highCutHz": 0}
+      },
+      "moves": [
+        {"source": "mic", "gainDb": -2, "freqHz": 280, "q": 1.4, "tag": "proximity", "why": "proximity"},
+        {"source": "mic", "gainDb": 2, "freqHz": 3000, "q": 1.4, "tag": "presence", "why": "presence"}
+      ],
+      "gate": "",
+      "compressor": "vocal",
+      "dynamicsWhy": "No gate on a voice."
+    },
+    {
+      "id": "backing",
+      "name": "Backing vocal",
+      "targetPeakDbfs": -15,
+      "say": {
+        "lineCheck": "Speak into the mic, close.",
+        "gain": "Ask for the loudest harmony, sung as at the show.",
+        "eq": "Leave room for the lead: cut rather than boost.",
+        "dynamics": "A light compressor if the singer moves a lot; no gate."
+      },
+      "mostUsedMics": ["sm58", "beta58a", "e935", "e945"],
+      "filters": {
+        "mic": {"lowCutHz": 120, "highCutHz": 0}
+      },
+      "moves": [
+        {"source": "mic", "gainDb": -2, "freqHz": 280, "q": 1.4, "tag": "proximity", "why": "proximity"},
+        {"source": "mic", "gainDb": 2, "freqHz": 3000, "q": 1.4, "tag": "presence", "why": "presence"}
+      ],
+      "gate": "",
+      "compressor": "backing",
+      "dynamicsWhy": ""
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "targetPeakDbfs": -12,
+      "say": {
+        "lineCheck": "A few hits on the kick.",
+        "gain": "Steady hits at show strength: the peaks are far above the average, set on the peaks.",
+        "eq": "Mud is usually around 300-400 Hz; the beater's click sits higher.",
+        "dynamics": "A gate keeps the rest of the kit out of it."
+      },
+      "mostUsedMics": ["beta91a", "beta52a", "d6", "m88"],
+      "filters": {
+        "mic": {"lowCutHz": 30, "highCutHz": 0}
+      },
+      "moves": [
+        {"source": "mic", "gainDb": 2, "freqHz": 60, "q": 1, "tag": "weight", "why": "weight"},
+        {"source": "mic", "gainDb": -3, "freqHz": 400, "q": 1.4, "tag": "scoop", "why": "boxiness"},
+        {"source": "mic", "gainDb": 2, "freqHz": 4000, "q": 1.4, "tag": "click", "why": "the beater's click"}
+      ],
+      "gate": "kick",
+      "compressor": "kick",
+      "dynamicsWhy": "Gate keyed below 100 Hz, so the snare and the toms do not open it."
+    },
+    {
+      "id": "snarebot",
+      "name": "Snare bottom",
+      "targetPeakDbfs": -15,
+      "say": {
+        "lineCheck": "A few hits on the snare.",
+        "gain": "Hits at show strength: the bottom mic hears the snares.",
+        "eq": "Only the snares: polarity inverted against the top mic.",
+        "dynamics": "None."
+      },
+      "mostUsedMics": ["sm57", "e604"],
+      "filters": {
+        "mic": {"lowCutHz": 150, "highCutHz": 0}
+      },
+      "moves": [
+        {"source": "mic", "gainDb": -3, "freqHz": 400, "q": 1.4, "tag": "box", "why": "boxiness"},
+        {"source": "mic", "gainDb": 2, "freqHz": 5500, "q": 1.4, "tag": "snares", "why": "the snares"}
+      ],
+      "gate": "",
+      "compressor": "",
+      "dynamicsWhy": ""
+    },
+    {
+      "id": "snare",
+      "name": "Snare",
+      "targetPeakDbfs": -12,
+      "say": {
+        "lineCheck": "A few hits on the snare.",
+        "gain": "Hits at show strength, rim shots included if the drummer plays them.",
+        "eq": "Ring and boxiness live in the mids: cut narrow where it rings.",
+        "dynamics": "No gate: the hi-hat bleed makes it chatter. A compressor with a slow attack keeps the crack."
+      },
+      "mostUsedMics": ["sm57", "beta56a", "e604"],
+      "filters": {
+        "mic": {"lowCutHz": 90, "highCutHz": 0}
+      },
+      "moves": [
+        {"source": "mic", "gainDb": 2, "freqHz": 200, "q": 1.4, "tag": "body", "why": "body"},
+        {"source": "mic", "gainDb": -2, "freqHz": 450, "q": 2, "tag": "box", "why": "boxiness"},
+        {"source": "mic", "gainDb": 2, "freqHz": 5000, "q": 1.4, "tag": "presence", "why": "crack"}
+      ],
+      "gate": "",
+      "compressor": "snare",
+      "dynamicsWhy": "No gate: the hi-hat bleed makes a snare gate chatter. A slow attack keeps the crack."
+    },
+    {
+      "id": "toms",
+      "name": "Tom",
+      "targetPeakDbfs": -12,
+      "say": {
+        "lineCheck": "A few hits on the tom.",
+        "gain": "Fills at show strength.",
+        "eq": "Cut the boxy low mids rather than boosting the attack.",
+        "dynamics": "A gate keyed on the tom, set so it opens on every hit."
+      },
+      "mostUsedMics": ["e604", "md421", "beta56a", "sm57"],
+      "filters": {
+        "mic": {"lowCutHz": 80, "highCutHz": 0}
+      },
+      "moves": [
+        {"source": "mic", "gainDb": -3, "freqHz": 400, "q": 1.4, "tag": "box", "why": "boxiness"},
+        {"source": "mic", "gainDb": 2, "freqHz": 4000, "q": 1.4, "tag": "attack", "why": "attack"}
+      ],
+      "gate": "tom",
+      "compressor": "",
+      "dynamicsWhy": "Gate keyed on the tom's fundamental, so the snare and the cymbals do not open it. No compressor: the gate and the drum bus are enough."
+    },
+    {
+      "id": "hihat",
+      "name": "Hi-hat",
+      "targetPeakDbfs": -15,
+      "say": {
+        "lineCheck": "A few strokes on the hi-hat.",
+        "gain": "A groove at show strength.",
+        "eq": "There is little below its low cut worth keeping.",
+        "dynamics": "None."
+      },
+      "mostUsedMics": ["sm81", "sm137", "nt5"],
+      "filters": {
+        "mic": {"lowCutHz": 250, "highCutHz": 0}
+      },
+      "moves": [
+        {"source": "mic", "gainDb": -2, "freqHz": 1000, "q": 2, "tag": "clang", "why": "clang"}
+      ],
+      "gate": "",
+      "compressor": "",
+      "dynamicsWhy": ""
+    },
+    {
+      "id": "overheads",
+      "name": "Overheads",
+      "targetPeakDbfs": -15,
+      "say": {
+        "lineCheck": "A cymbal crash.",
+        "gain": "The whole kit at show strength: overheads hear everything.",
+        "eq": "Keep them natural: they are the picture of the kit.",
+        "dynamics": "None."
+      },
+      "mostUsedMics": ["sm81", "nt5", "sm137"],
+      "filters": {
+        "mic": {"lowCutHz": 170, "highCutHz": 0}
+      },
+      "moves": [
+        {"source": "mic", "gainDb": -2, "freqHz": 400, "q": 1.4, "tag": "mud", "why": "mud"}
+      ],
+      "gate": "",
+      "compressor": "",
+      "dynamicsWhy": ""
+    },
+    {
+      "id": "percussion",
+      "name": "Percussion",
+      "targetPeakDbfs": -12,
+      "say": {
+        "lineCheck": "A few hits.",
+        "gain": "The loudest pattern of the show.",
+        "eq": "Cut what rings; keep the body of a cajon or a djembe.",
+        "dynamics": "Usually none."
+      },
+      "mostUsedMics": ["sm57", "sm81", "e604"],
+      "filters": {
+        "mic": {"lowCutHz": 0, "highCutHz": 0}
+      },
+      "moves": [],
+      "gate": "",
+      "compressor": "",
+      "dynamicsWhy": ""
+    },
+    {
+      "id": "bass",
+      "name": "Bass",
+      "targetPeakDbfs": -12,
+      "say": {
+        "lineCheck": "A note, low.",
+        "gain": "Play the loudest part, slap included if any.",
+        "eq": "Keep the low end; mud sits around 200-300 Hz.",
+        "dynamics": "A compressor evens the notes out, once for the whole bass."
+      },
+      "mostUsedMics": ["di-active", "di-passive", "sm57", "md421", "m88"],
+      "filters": {
+        "mic": {"lowCutHz": 40, "highCutHz": 0},
+        "di": {"lowCutHz": 35, "highCutHz": 7000}
+      },
+      "moves": [
+        {"source": "mic", "gainDb": -2, "freqHz": 250, "q": 1.4, "tag": "mud", "why": "mud"},
+        {"source": "di", "gainDb": -2, "freqHz": 300, "q": 1.4, "tag": "mud", "why": "mud"},
+        {"source": "di", "gainDb": 2, "freqHz": 1800, "q": 1.4, "tag": "definition", "why": "definition"}
+      ],
+      "gate": "",
+      "compressor": "bass",
+      "dynamicsWhy": ""
+    },
+    {
+      "id": "eguitar",
+      "name": "Electric guitar",
+      "targetPeakDbfs": -12,
+      "say": {
+        "lineCheck": "A chord.",
+        "gain": "The loudest sound of the show, solo or distortion.",
+        "eq": "Cut the boom of the amp rather than boosting the presence.",
+        "dynamics": "Usually none: the amp compresses already."
+      },
+      "mostUsedMics": ["sm57", "e906", "md421"],
+      "filters": {
+        "mic": {"lowCutHz": 90, "highCutHz": 9000}
+      },
+      "moves": [
+        {"source": "sm57", "gainDb": -2, "freqHz": 350, "q": 2, "tag": "proximity", "why": "proximity build-up, close to the grille"}
+      ],
+      "gate": "",
+      "compressor": "",
+      "dynamicsWhy": "No dynamics: the amp compresses already."
+    },
+    {
+      "id": "aguitar",
+      "name": "Acoustic guitar",
+      "targetPeakDbfs": -12,
+      "say": {
+        "lineCheck": "A chord.",
+        "gain": "Strummed at show strength.",
+        "eq": "The body's boom feeds back first: cut it narrow if it rings.",
+        "dynamics": "A light compressor if it is strummed and picked."
+      },
+      "mostUsedMics": ["di-active", "sm81", "sm57"],
+      "filters": {
+        "mic": {"lowCutHz": 80, "highCutHz": 0},
+        "di": {"lowCutHz": 80, "highCutHz": 0}
+      },
+      "moves": [
+        {"source": "mic", "gainDb": -2, "freqHz": 200, "q": 1.4, "tag": "boom", "why": "the body's boom"},
+        {"source": "di", "gainDb": -2, "freqHz": 200, "q": 1.4, "tag": "boom", "why": "the body's boom"}
+      ],
+      "gate": "",
+      "compressor": "acoustic",
+      "dynamicsWhy": ""
+    },
+    {
+      "id": "keys",
+      "name": "Keys",
+      "targetPeakDbfs": -12,
+      "say": {
+        "lineCheck": "A chord.",
+        "gain": "The loudest sound of the set (ask for the patch list).",
+        "eq": "Usually little: the sound is made by the player.",
+        "dynamics": "None, usually."
+      },
+      "mostUsedMics": ["di-active", "di-passive"],
+      "filters": {
+        "mic": {"lowCutHz": 40, "highCutHz": 0}
+      },
+      "moves": [],
+      "gate": "",
+      "compressor": "",
+      "dynamicsWhy": ""
+    },
+    {
+      "id": "other",
+      "name": "Other",
+      "targetPeakDbfs": -12,
+      "say": {
+        "lineCheck": "A sound into the channel.",
+        "gain": "Play the loudest part of the show.",
+        "eq": "Cut what is too much before boosting anything.",
+        "dynamics": "Only if needed."
+      },
+      "mostUsedMics": [],
+      "filters": {
+        "mic": {"lowCutHz": 0, "highCutHz": 0}
+      },
+      "moves": [],
+      "gate": "",
+      "compressor": "",
+      "dynamicsWhy": ""
+    }
+  ],
+  "recogniseInstruments": [
+    {"instrument": "backing", "contains": ["choeur", "chœur", "backing", "back voc", "harmon"], "words": ["bv"]},
+    {"instrument": "vocal", "contains": ["voix", "vox", "voc", "chant", "lead", "sing", "speech", "parole"], "words": ["vx", "mc"]},
+    {"instrument": "kick", "contains": ["kick", "grosse", "bass drum", "bassdrum"], "words": ["gc", "bd"]},
+    {
+      "instrument": "snarebot",
+      "contains": ["snare+bot", "snare+bt", "snare+under", "snare+dessous", "caisse claire+dessous", "cc+dessous"],
+      "words": []
+    },
+    {"instrument": "snare", "contains": ["snare", "caisse claire", "caisse"], "words": ["cc", "sn"]},
+    {"instrument": "toms", "contains": ["tom", "floor"], "words": ["ft"]},
+    {"instrument": "hihat", "contains": ["hat", "charley", "charleston"], "words": ["hh"]},
+    {"instrument": "overheads", "contains": ["overhead", "cymb", "ride"], "words": ["oh"]},
+    {"instrument": "bass", "contains": ["basse", "bass"], "words": []},
+    {"instrument": "aguitar", "contains": ["acc", "acou", "folk", "nylon", "uku"], "words": ["agt"]},
+    {"instrument": "eguitar", "contains": ["guit", "gtr"], "words": ["egt"]},
+    {"instrument": "keys", "contains": ["key", "clav", "piano", "synth", "orgue", "organ", "kbd", "rhodes"], "words": []},
+    {"instrument": "percussion", "contains": ["perc", "cajon", "djembe", "bongo", "conga", "hang", "shaker", "tamb"], "words": []}
+  ],
+  "mics": [
+    {
+      "id": "beta91a",
+      "name": "Shure Beta 91A",
+      "type": "boundary",
+      "phantom": true,
+      "startGainDb": 20,
+      "alreadyDoes": [],
+      "switches": [
+        {
+          "id": "contour",
+          "label": "Contour switch on (−7 dB at 400 Hz)",
+          "does": ["scoop", "click"],
+          "advice": "the contour switch on the mic does it"
+        }
+      ],
+      "recognise": {"contains": ["91a"], "words": ["91"]},
+      "note": "Inside the kick, on the pillow. Built-in preamp: phantom required, hot output.",
+      "source": "https://www.shure.com/en-GB/products/microphones/beta_91a"
+    },
+    {
+      "id": "beta52a",
+      "name": "Shure Beta 52A",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 30,
+      "alreadyDoes": ["click"],
+      "switches": [],
+      "recognise": {"contains": ["52a"], "words": ["52"]},
+      "note": "Kick, a presence peak around 4 kHz for the beater.",
+      "source": "https://www.shure.com/en-US/products/microphones/beta_52a"
+    },
+    {
+      "id": "d6",
+      "name": "Audix D6",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 30,
+      "alreadyDoes": ["weight", "scoop", "click"],
+      "switches": [],
+      "recognise": {"contains": [], "words": ["d6"]},
+      "note": "Voiced for the kick: deep lows, scooped mids, attack. Almost no EQ.",
+      "source": "https://audixusa.com/cdn/shop/files/D6_V3_1221.pdf"
+    },
+    {
+      "id": "beta56a",
+      "name": "Shure Beta 56A",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 30,
+      "alreadyDoes": ["presence"],
+      "switches": [],
+      "recognise": {"contains": ["56a"], "words": ["56"]},
+      "note": "Supercardioid, a presence rise for drums; aim its back at the hi-hat.",
+      "source": "https://www.fullcompass.com/common/files/469-ShureBeta56SpecSheet.pdf"
+    },
+    {
+      "id": "sm57",
+      "name": "Shure SM57",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 32,
+      "alreadyDoes": ["presence"],
+      "switches": [],
+      "recognise": {"contains": ["sm57"], "words": ["57"]},
+      "note": "A presence rise in the upper mids; proximity effect close up.",
+      "source": "https://www.shure.com/es-MX/articulos/whats-the-difference-between-shures-sm57-and-beta57"
+    },
+    {
+      "id": "e604",
+      "name": "Sennheiser e604",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 28,
+      "alreadyDoes": [],
+      "switches": [],
+      "recognise": {"contains": ["604"], "words": []},
+      "note": "Clip-on, fairly neutral, fast: toms and snare bottom.",
+      "source": "https://www.sennheiser.com/en-au/catalog/products/microphones/e-604"
+    },
+    {
+      "id": "md421",
+      "name": "Sennheiser MD 421",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 28,
+      "alreadyDoes": [],
+      "switches": [
+        {"id": "rolloff", "label": "Bass roll-off set", "does": ["mud"], "advice": "the bass roll-off switch on the mic does it"}
+      ],
+      "recognise": {"contains": ["421"], "words": []},
+      "note": "Toms, bass and guitar amps; a five-position bass roll-off.",
+      "source": "https://www.sennheiser.com/en-us/catalog/products/microphones/md-421-ii"
+    },
+    {
+      "id": "sm81",
+      "name": "Shure SM81",
+      "type": "condenser",
+      "phantom": true,
+      "startGainDb": 22,
+      "alreadyDoes": [],
+      "switches": [],
+      "recognise": {"contains": ["sm81"], "words": ["81"]},
+      "note": "Small condenser, flat: hi-hat, overheads, acoustic guitar.",
+      "source": "https://www.shure.com/en-US/products/microphones/sm81"
+    },
+    {
+      "id": "sm137",
+      "name": "Shure SM137",
+      "type": "condenser",
+      "phantom": true,
+      "startGainDb": 20,
+      "alreadyDoes": [],
+      "switches": [],
+      "recognise": {"contains": ["137"], "words": []},
+      "note": "Small condenser, very flat, soft top.",
+      "source": "https://www.sweetwater.com/store/detail/SM137"
+    },
+    {
+      "id": "nt5",
+      "name": "Rode NT5",
+      "type": "condenser",
+      "phantom": true,
+      "startGainDb": 25,
+      "alreadyDoes": [],
+      "switches": [],
+      "recognise": {"contains": ["nt5"], "words": []},
+      "note": "Small condenser, flat; usually a pair.",
+      "source": "https://edge.rode.com//pdf/products/79/NT5_Datasheet_FA.pdf"
+    },
+    {
+      "id": "m88",
+      "name": "Beyerdynamic M 88 TG",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 28,
+      "alreadyDoes": [],
+      "switches": [],
+      "recognise": {"contains": ["m88", "m 88"], "words": []},
+      "note": "Hypercardioid, very extended lows: bass amp, kick.",
+      "source": "https://www.fullcompass.com/common/files/2195-M88TGTechSpecs.pdf"
+    },
+    {
+      "id": "e906",
+      "name": "Sennheiser e906",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 30,
+      "alreadyDoes": [],
+      "switches": [
+        {"id": "presence", "label": "Presence filter set", "does": ["presence"], "advice": "the three-position presence filter on the mic does it"}
+      ],
+      "recognise": {"contains": ["906"], "words": []},
+      "note": "Flat against the grille. Set its presence filter before any console EQ.",
+      "source": "https://www.sennheiser.com/en-us/catalog/products/microphones/e-906"
+    },
+    {
+      "id": "beta58a",
+      "name": "Shure Beta 58A",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 38,
+      "alreadyDoes": ["presence"],
+      "switches": [],
+      "recognise": {"contains": ["beta58", "beta 58", "b58"], "words": []},
+      "note": "Supercardioid, bright mids, lows rolled off against proximity.",
+      "source": "https://recordinghacks.com/microphones/shure/beta-58a"
+    },
+    {
+      "id": "sm58",
+      "name": "Shure SM58",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 40,
+      "alreadyDoes": ["presence"],
+      "switches": [],
+      "recognise": {"contains": ["sm58"], "words": ["58"]},
+      "note": "Brightened mids and a bass roll-off for the voice.",
+      "source": "https://www.shure.com/en-US/products/microphones/sm58"
+    },
+    {
+      "id": "e935",
+      "name": "Sennheiser e935",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 38,
+      "alreadyDoes": ["presence"],
+      "switches": [],
+      "recognise": {"contains": ["935"], "words": []},
+      "note": "Cardioid, a presence rise.",
+      "source": "https://www.sennheiser.com/en-us/catalog/products/microphones/e-935"
+    },
+    {
+      "id": "e945",
+      "name": "Sennheiser e945",
+      "type": "dynamic",
+      "phantom": false,
+      "startGainDb": 38,
+      "alreadyDoes": ["presence"],
+      "switches": [],
+      "recognise": {"contains": ["945"], "words": []},
+      "note": "Supercardioid, a presence rise.",
+      "source": "https://www.sennheiser.com/en-us/catalog/products/microphones/e-945"
+    },
+    {
+      "id": "di-active",
+      "name": "Active DI (BSS AR-133, Countryman 85…)",
+      "type": "di",
+      "phantom": true,
+      "startGainDb": 15,
+      "alreadyDoes": [],
+      "switches": [
+        {"id": "pad", "label": "Pad set", "does": [], "advice": "pad 0 dB on a passive bass, −20 or −40 dB from an amp's output"}
+      ],
+      "recognise": {"contains": ["ar133", "ar-133"], "words": ["di", "133"]},
+      "note": "Phantom or battery. Set the pad for the source.",
+      "source": "https://www.fullcompass.com/prod/035141-bss-audio-ar133-ar-133"
+    },
+    {
+      "id": "di-passive",
+      "name": "Passive DI (Radial JDI…)",
+      "type": "di",
+      "phantom": false,
+      "startGainDb": 30,
+      "alreadyDoes": [],
+      "switches": [],
+      "recognise": {"contains": ["jdi"], "words": []},
+      "note": "No phantom needed; more gain than an active DI.",
+      "source": "https://www.radialeng.com/product/jdi"
+    }
+  ],
+  "compressors": {
+    "kick": {"ratio": "4.0", "thresholdDb": -20, "attackMs": 25, "releaseMs": 70, "detector": "PEAK", "knee": 1},
+    "snare": {"ratio": "3.0", "thresholdDb": -20, "attackMs": 12, "releaseMs": 90, "detector": "PEAK", "knee": 1},
+    "bass": {"ratio": "4.0", "thresholdDb": -20, "attackMs": 30, "releaseMs": 180, "detector": "RMS", "knee": 2},
+    "vocal": {"ratio": "3.0", "thresholdDb": -20, "attackMs": 7, "releaseMs": 120, "detector": "RMS", "knee": 2},
+    "backing": {"ratio": "2.0", "thresholdDb": -20, "attackMs": 10, "releaseMs": 150, "detector": "RMS", "knee": 2},
+    "acoustic": {"ratio": "2.0", "thresholdDb": -20, "attackMs": 15, "releaseMs": 150, "detector": "RMS", "knee": 2},
+    "drumbus": {"ratio": "2.0", "thresholdDb": -15, "attackMs": 30, "releaseMs": 150, "detector": "RMS", "knee": 2},
+    "limiter": {"ratio": "100", "thresholdDb": -3, "attackMs": 0, "releaseMs": 50, "detector": "PEAK", "knee": 0}
+  },
+  "gates": {
+    "kick": {"thresholdDb": -30, "rangeDb": 30, "attackMs": 0, "holdMs": 30, "releaseMs": 120, "keyFilter": "HC12", "keyFreqHz": 100},
+    "tom": {"thresholdDb": -35, "rangeDb": 15, "attackMs": 0, "holdMs": 50, "releaseMs": 300, "keyFilter": "2.0", "keyFreqHz": 0}
+  },
+  "toms": [
+    {"tom": "1", "keyFreqHz": 150, "lowCutHz": 80},
+    {"tom": "2", "keyFreqHz": 120, "lowCutHz": 70},
+    {"tom": "3", "keyFreqHz": 100, "lowCutHz": 70},
+    {"tom": "4", "keyFreqHz": 90, "lowCutHz": 70},
+    {"tom": "floor", "keyFreqHz": 90, "lowCutHz": 60}
+  ],
+  "buses": [
+    {"role": "iem", "contains": ["in-ear", "inear", "ears"], "words": ["iem", "ear"], "compressor": "limiter"},
+    {"role": "drums", "contains": ["drum", "batt"], "words": ["kit", "drm"], "compressor": "drumbus"},
+    {"role": "bass", "contains": ["bass", "basse"], "words": [], "compressor": "bass"}
+  ]
+}

@@ -683,18 +683,20 @@ back carries on where it was.
 4. **Summary**: channels × steps, the notes, and the report to copy or
    download as text.
 
-Everything the wizard knows about instruments and mics is in one page of
-tables, apart from the code, for an engineer to read and correct:
-[`web/src/data/soundcheck-presets.md`](../web/src/data/soundcheck-presets.md).
+Everything the wizard knows about instruments and mics is in one JSON
+file, apart from the code, for an engineer to read and correct:
+[`web/src/data/soundcheck-presets.json`](../web/src/data/soundcheck-presets.json),
+its fields explained in [soundcheck-presets.md](soundcheck-presets.md).
 It lists the instruments and what each screen says, the words that
 recognise an instrument or a mic in a channel name, the mics and DIs
 (phantom, starting gain, what their voicing already does, their
 switches), the most used mics per instrument, the starting filters and EQ
 moves, the gates and compressors per instrument, the toms' keys and the
-buses. Edit it and rebuild; the tests check that every id it refers to
-exists. Only the stage rules (one compressed kick, the bass compressed as
-a group) are in the code, `web/src/lib/stage.ts`, and the page describes
-them.
+buses. Edit it and rebuild; `go test ./pkg/guided` checks it with Go's
+standard library: an unknown field, an id that refers to nothing, a
+ratio or key filter the console does not have, a move over 3 dB. Only the stage rules (one compressed kick, the bass
+compressed as a group) are in the code, `web/src/lib/stage.ts`, and the
+file's `about` describes them.
 
 The targets are starting points from published practice: 10 to 15 dB
 between the peaks and clipping ([ProSoundWeb](https://www.prosoundweb.com/setting-sound-system-and-mixing-console-gain-staging/)),

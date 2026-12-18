@@ -1,81 +1,105 @@
-// The guided soundcheck's presets, read from data/soundcheck-presets.md: a
-// Markdown page of tables an engineer can read and edit, kept apart from the
-// code. This module reads its tables and gives them typed; lib/guided.ts and
-// lib/stage.ts use them.
+// The guided soundcheck's presets, from data/soundcheck-presets.json: what
+// it knows about instruments, mics and their starting settings, kept apart
+// from the code for an engineer to read and correct (docs/soundcheck-presets.md
+// explains each field). The Go side checks the same file with its standard
+// library (pkg/guided). lib/guided.ts and lib/stage.ts use these types.
 
-import text from "../data/soundcheck-presets.md?raw";
+import data from "../data/soundcheck-presets.json";
 
-/** A table's rows, each a map from the header's cell to the row's cell. */
-export type Rows = Record<string, string>[];
-
-/**
- * tables reads the Markdown pipe tables of a page, each under the title of
- * the heading above it ("Mics and DIs", "Moves").
- */
-export function tables(md: string): Map<string, Rows> {
-  const out = new Map<string, Rows>();
-  let heading = "";
-  let header: string[] | null = null;
-  const cells = (line: string) =>
-    line
-      .trim()
-      .replace(/^\||\|$/g, "")
-      .split("|")
-      .map((c) => c.trim());
-  for (const line of md.split("\n")) {
-    const h = /^#+\s+(.*)$/.exec(line);
-    if (h) {
-      heading = h[1].trim();
-      header = null;
-      continue;
-    }
-    if (!line.trim().startsWith("|")) {
-      header = null;
-      continue;
-    }
-    const row = cells(line);
-    if (!header) {
-      header = row;
-      out.set(heading, []);
-      continue;
-    }
-    if (row.every((c) => /^:?-+:?$/.test(c))) continue;
-    const rec: Record<string, string> = {};
-    header.forEach((k, i) => (rec[k] = row[i] ?? ""));
-    out.get(heading)!.push(rec);
-  }
-  return out;
+export interface Recognise {
+  /** anywhere in the name, even inside a word; "a+b": both, b after a */
+  contains: string[];
+  /** only as a word of their own, numbers may follow */
+  words: string[];
 }
 
-const T = tables(text);
-
-/** table gives the rows under a heading, or throws: a renamed heading is a bug to see at once. */
-export function table(heading: string, from = T): Rows {
-  const rows = from.get(heading);
-  if (!rows) throw new Error(`soundcheck presets: no table under "${heading}"`);
-  return rows;
+export interface Filters {
+  lowCutHz: number;
+  highCutHz: number;
 }
 
-/** list reads a comma-separated cell; "-" or empty is none. */
-export const list = (cell: string | undefined) =>
-  (cell ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s && s !== "-");
+export interface PresetMove {
+  /** "mic", "di" or a mic's id */
+  source: string;
+  gainDb: number;
+  freqHz: number;
+  q: number;
+  tag: string;
+  why: string;
+}
 
-/** num reads a number cell ("+2", "-20", "1.4"); empty or "-" is 0. */
-export const num = (cell: string | undefined) => {
-  const t = (cell ?? "").trim().replace("−", "-");
-  return !t || t === "-" ? 0 : Number(t);
-};
+export interface PresetInstrument {
+  id: string;
+  name: string;
+  targetPeakDbfs: number;
+  say: { lineCheck: string; gain: string; eq: string; dynamics: string };
+  mostUsedMics: string[];
+  filters: Record<string, Filters>;
+  moves: PresetMove[];
+  gate: string;
+  compressor: string;
+  dynamicsWhy: string;
+}
+
+export interface PresetSwitch {
+  id: string;
+  label: string;
+  does: string[];
+  advice: string;
+}
+
+export interface PresetMic {
+  id: string;
+  name: string;
+  type: string;
+  phantom: boolean;
+  startGainDb: number;
+  alreadyDoes: string[];
+  switches: PresetSwitch[];
+  recognise: Recognise;
+  note: string;
+  source: string;
+}
+
+export interface PresetComp {
+  ratio: string;
+  thresholdDb: number;
+  attackMs: number;
+  releaseMs: number;
+  detector: string;
+  knee: number;
+}
+
+export interface PresetGate {
+  thresholdDb: number;
+  rangeDb: number;
+  attackMs: number;
+  holdMs: number;
+  releaseMs: number;
+  keyFilter: string;
+  keyFreqHz: number;
+}
+
+export interface Presets {
+  about: string[];
+  instruments: PresetInstrument[];
+  recogniseInstruments: ({ instrument: string } & Recognise)[];
+  mics: PresetMic[];
+  compressors: Record<string, PresetComp>;
+  gates: Record<string, PresetGate>;
+  toms: { tom: string; keyFreqHz: number; lowCutHz: number }[];
+  buses: ({ role: string; compressor: string } & Recognise)[];
+}
+
+export const PRESETS_DATA = data as Presets;
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * A name matcher: "contains" words anywhere ("a+b": both, b after a),
- * "words" only as a word of their own, numbers may follow.
+ * A name matcher: "contains" anywhere ("a+b": both, b after a), "words"
+ * only as a word of their own, numbers may follow.
  */
-export function matcher(contains: string[], words: string[]): (name: string) => boolean {
+export function matcher({ contains, words }: Recognise): (name: string) => boolean {
   const res = words.map((w) => new RegExp(`(^|[^\\p{L}\\p{N}])${esc(w.toLowerCase())}(?!\\p{L})`, "u"));
   const parts = contains.map((c) => c.toLowerCase().split("+"));
   return (name) => {
@@ -93,8 +117,8 @@ export function matcher(contains: string[], words: string[]): (name: string) => 
   };
 }
 
-/** guesser builds "the first row whose name matches" from a table with Contains and Words columns. */
-export function guesser(rows: Rows, key: string): (name: string) => string | undefined {
-  const ms = rows.map((r) => ({ id: r[key], match: matcher(list(r.Contains), list(r.Words)) }));
+/** guesser gives the id of the first entry whose name matches, in order. */
+export function guesser<T extends Recognise>(entries: T[], id: (e: T) => string): (name: string) => string | undefined {
+  const ms = entries.map((e) => ({ id: id(e), match: matcher(e) }));
   return (name) => ms.find((m) => m.match(name))?.id;
 }

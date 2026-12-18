@@ -8,7 +8,7 @@
 // The steps, their order and the numbers come from published practice
 // (docs/gui.md, "Soundcheck", lists the sources).
 
-import { guesser, num, table } from "./presets";
+import { guesser, PRESETS_DATA } from "./presets";
 
 /** A step of the soundcheck. */
 export type StepId = "prep" | "linecheck" | "foh" | "ringfoh" | "ringout" | "ringall" | "gain" | "lowcut" | "eq" | "dynamics" | "monitors" | "band" | "save";
@@ -151,24 +151,24 @@ export interface Profile {
 }
 
 /**
- * PROFILES are starting points, not rules, read from the presets page
- * (data/soundcheck-presets.md, "Instruments"): the target peak, what each
- * screen says, and the low cut of its "Filters" table.
+ * PROFILES are starting points, not rules, read from the presets
+ * (data/soundcheck-presets.json, "instruments"): the target peak, what each
+ * screen says, and the low cut for a mic.
  */
-export const PROFILES: Profile[] = table("Instruments").map((r) => ({
-  id: r.Id,
-  label: r.Instrument,
-  peak: num(r["Target peak"]),
-  lowcut: num(table("Filters").find((f) => f.Instrument === r.Id && f.Source === "mic")?.["Low cut"]),
-  linecheck: r["Line check"],
-  gain: r.Gain,
-  eq: r.EQ,
-  dynamics: r.Dynamics,
+export const PROFILES: Profile[] = PRESETS_DATA.instruments.map((i) => ({
+  id: i.id,
+  label: i.name,
+  peak: i.targetPeakDbfs,
+  lowcut: i.filters.mic?.lowCutHz ?? 0,
+  linecheck: i.say.lineCheck,
+  gain: i.say.gain,
+  eq: i.say.eq,
+  dynamics: i.say.dynamics,
 }));
 
 export const profileById = (id: string | undefined) => PROFILES.find((p) => p.id === id) ?? PROFILES.at(-1)!;
 
-const guessFromName = guesser(table("Recognising the instrument from the channel name"), "Instrument");
+const guessFromName = guesser(PRESETS_DATA.recogniseInstruments, (r) => r.instrument);
 
 /** isNamed tells a channel name worth choosing: not empty, not a dash. */
 export const isNamed = (name: string) => /[\p{L}\p{N}]/u.test(name);
