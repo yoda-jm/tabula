@@ -27,6 +27,9 @@ const (
 var (
 	ErrReadOnly = errors.New("writes are not armed")
 	ErrTimeout  = errors.New("console did not answer")
+	// ErrLost: the console has stopped answering; nothing is written (nor
+	// shown, nor recorded as a change) until it is back.
+	ErrLost = errors.New("the console does not answer: nothing was changed")
 )
 
 // Info is what the console reports about itself.
@@ -442,10 +445,13 @@ func (c *Client) Set(addr string, v osc.Arg) error { return c.SetAs(addr, v, Ori
 // musician's own mix) whose caller has checked the address.
 func (c *Client) SetAs(addr string, v osc.Arg, origin string, unarmed bool) error {
 	c.mu.Lock()
-	armed := c.status.Armed
+	armed, connected := c.status.Armed, c.status.Connected
 	c.mu.Unlock()
 	if !armed && !unarmed {
 		return ErrReadOnly
+	}
+	if !connected {
+		return ErrLost
 	}
 	l := c.mirror.Schema().Leaf(addr)
 	if l == nil {

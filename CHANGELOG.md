@@ -19,6 +19,20 @@
   macOS, mingw-w64 for Windows), cached until the script changes.
 
 ### tabula
+- **Initialize**, a new tab of the Scenes page: the console's three ways
+  of starting over (the console's mix, the show's cues, scenes and
+  snippets, the presets), each after a confirmation, with armed writes;
+  the mix is saved as a backup scene file first
+  (`POST /api/library/init`). `tabula-emu` now honours `/-action/initlib`
+  and `/-action/initshow`.
+- **Fixed: a request without end could fill tabula's memory.** Any device
+  on the network could send `/api/login` a body of any size (600 MB took
+  tabula from 32 MB to 2.3 GB): API requests now hold 2 MiB at most.
+- **Fixed: a write to a console that had stopped answering was accepted**,
+  shown on the page and recorded in the session as a change; it is now
+  refused (409) until the console is back.
+- **Fixed: `{"value": true}` on a fader set it to +10 dB**: true and
+  false are values for switches only.
 - **A recorder program next to tabula comes first**: ffmpeg (ffmpeg.exe)
   in tabula's folder is used before the one on the PATH.
 - **Connect a tablet**: the Access page opened as `#/access/tablet` starts

@@ -139,6 +139,15 @@ func TestReconnect(t *testing.T) {
 
 	stop1()
 	waitFor(t, func() bool { return !c.Status().Connected })
+	// a write to a console that is gone is refused: not shown, not recorded
+	c.Arm(true)
+	before, _, _ := mirror.Get("/ch/01/mix/fader")
+	if err := c.Set("/ch/01/mix/fader", osc.Float(1)); !errors.Is(err, ErrLost) {
+		t.Errorf("write to a lost console: %v, want ErrLost", err)
+	}
+	if after, _, _ := mirror.Get("/ch/01/mix/fader"); !after.Equal(before) {
+		t.Errorf("the mirror took a write the console never got: %v", after)
+	}
 
 	st2 := state.New(schema.Build("M32C"))
 	st2.ApplyText(`/ch/01/config "Rebooted" 1 GN 1`, "test")

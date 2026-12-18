@@ -73,6 +73,10 @@ var routeRoles = map[string]Role{
 
 const accessCookie = "tabula_access"
 
+// maxBody is the most an API request may send: a scene file (maxSceneFile)
+// is the largest, the rest is short JSON.
+const maxBody = maxSceneFile + 1<<16
+
 // Grant is an access given to a person or a device.
 type Grant struct {
 	ID      string    `json:"id"`
@@ -289,6 +293,12 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			if !c.Role.atLeast(need) {
 				httpError(w, http.StatusForbidden, fmt.Errorf("this needs %s access", need))
 				return
+			}
+			// no request holds more than a scene file: a body without end
+			// (sent to /api/login by anyone on the network) must not fill
+			// the memory of a tabula that records a show
+			if r.Body != nil {
+				r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 			}
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), callerKey{}, c)))

@@ -471,6 +471,24 @@ M32-Edit, saved by the console on a USB stick, or a backup of the console.
 
 ![Scene files kept on the machine running tabula](img/gui-scene-files.png)
 
+### Initialize
+
+The **Initialize** tab starts the console over, as its own
+Setup → Initialize screen does, away from the recalls of a show:
+
+- **The console**: every setting of the mix back to its default (names,
+  gains, EQ, dynamics, sends, routing, effects). The scenes and presets
+  stored in the console stay; tabula saves the settings as a backup scene
+  file first.
+- **The show**: the cues, scenes and snippets stored in the console are
+  erased; the mix as it sounds stays.
+- **The presets**: the channel, effect, routing and AES50 presets are
+  erased.
+
+Each asks first and needs armed writes. Nothing tabula keeps on its own
+machine (sessions, scene files, setlist, accesses) is touched. Checked
+against `tabula-emu`, not yet on the real M32.
+
 ## USB
 
 The USB stick in the console, as on its USB recorder screen. The **USB

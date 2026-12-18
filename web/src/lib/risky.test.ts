@@ -11,6 +11,8 @@ describe("riskOf", () => {
     expect(riskOf("/-action/setip", 1)?.confirm).toBe("Change the network settings");
     expect(riskOf("/-prefs/card/USBmode", 1)?.confirm).toBe("Change the card");
     expect(riskOf("/-action/initall", 1)?.title).toBe("Initialize the console?");
+    expect(riskOf("/-action/initlib", 1)?.body).toContain("preset");
+    expect(riskOf("/-action/initshow", 1)?.confirm).toBe("Erase the show");
     expect(riskOf("/-action/formatcard", "1")?.confirm).toBe("Format");
     expect(riskOf("/-stat/lock", 2)?.title).toBe("Shut the console down?");
     expect(riskOf("/-stat/lock", "1")?.title).toBe("Lock the console?");

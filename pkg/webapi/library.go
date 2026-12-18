@@ -43,7 +43,93 @@ func (l *libraryState) start(d time.Duration) (context.Context, context.CancelFu
 
 func (s *Server) libraryRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/library", s.library)
+	mux.HandleFunc("POST /api/library/init", s.libraryInit)
 }
+
+// initTargets are what the console's Initialize erases: the action it is
+// asked with, and the nodes read again afterwards (the console does not
+// send what an initialize changed).
+var initTargets = map[string]struct {
+	action string
+	backup string // what the scene file backup made first says, "" for none
+	match  func(*schema.Node) bool
+}{
+	// the mix: every scene parameter back to its default
+	"console": {"/-action/initall", "initializing the console", func(n *schema.Node) bool {
+		return n.InScene || n.Path == "/-insert" || n.Path == "/-show/prepos" || strings.HasPrefix(n.Path, "/-ha/")
+	}},
+	// the presets: channel, effect, routing, AES50
+	"library": {"/-action/initlib", "", func(n *schema.Node) bool { return strings.HasPrefix(n.Path, "/-libs/") }},
+	// the show: cues, scenes, snippets
+	"show": {"/-action/initshow", "", func(n *schema.Node) bool { return strings.HasPrefix(n.Path, "/-show/") }},
+}
+
+// libraryInit runs one of the console's three Initialize commands:
+// {"what": "console" | "library" | "show"}. Writes must be armed. The
+// console's settings are saved as a scene file first when they are what
+// goes ("console"); what it changed is read again in the background.
+func (s *Server) libraryInit(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		What string `json:"what"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpError(w, http.StatusBadRequest, errors.New(`expects {"what": "console" | "library" | "show"}`))
+		return
+	}
+	t, ok := initTargets[req.What]
+	if !ok {
+		httpError(w, http.StatusBadRequest, fmt.Errorf("unknown %q: console, library or show", req.What))
+		return
+	}
+	s.mu.Lock()
+	c := s.client
+	s.mu.Unlock()
+	if c == nil {
+		httpError(w, http.StatusConflict, errors.New("not connected"))
+		return
+	}
+	st := c.Status()
+	switch {
+	case !st.Armed:
+		httpError(w, http.StatusForbidden, console.ErrReadOnly)
+		return
+	case !st.Connected:
+		httpError(w, http.StatusConflict, console.ErrLost)
+		return
+	}
+	if t.backup != "" {
+		s.backupBefore(t.backup)
+	}
+	if err := c.SetAs(t.action, osc.Int(1), callerFrom(r).origin(), false); err != nil {
+		httpError(w, http.StatusBadGateway, err)
+		return
+	}
+	s.log.Info("initialize", "what", req.What)
+	// its own read-back, not the recalls' (s.lib): another initialize right
+	// after this one must not stop this one's nodes from being read
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	go func() {
+		defer cancel()
+		// the console takes a moment to initialize: read once it has, and
+		// again later for what it was still changing
+		for _, wait := range []time.Duration{initSettle, 4 * initSettle} {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+			if err := c.Refresh(ctx, t.match); err != nil && !errors.Is(err, context.Canceled) {
+				s.log.Warn("initialize: reading back", "what", req.What, "err", err)
+			}
+		}
+		c.Mirror().Set(t.action, osc.Int(0), console.OriginConsole) // the action is done: not left at 1 in the mirror
+	}()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// initSettle is how long the console is given to initialize before it is
+// read again (tests shorten it).
+var initSettle = 500 * time.Millisecond
 
 // libraryRequest is one library command; see docs/API.md, "Library".
 type libraryRequest struct {

@@ -2539,6 +2539,32 @@ button.iem-pan:disabled {
   width: 100%;
   padding: 0;
 }
+.init-list {
+  display: grid;
+  margin-top: 6px;
+}
+.init-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #20242d;
+}
+.init-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.init-row .btn {
+  flex: none;
+}
+@media (max-width: 640px) {
+  .init-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
 .lib-note {
   margin: 10px 0 0;
   font-size: 0.85rem;
