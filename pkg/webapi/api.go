@@ -616,6 +616,8 @@ func (s *Server) set(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, console.ErrReadOnly):
 		httpError(w, http.StatusForbidden, err)
+	case errors.Is(err, console.ErrLost):
+		httpError(w, http.StatusConflict, err)
 	case err != nil:
 		httpError(w, http.StatusBadRequest, err)
 	default:
@@ -646,6 +648,10 @@ func decodeValue(mirror *state.Store, addr string, raw json.RawMessage) (osc.Arg
 		}
 		return osc.Int(int32(math.Round(x))), nil
 	case bool:
+		// a switch, not a level: true on a fader would be +10 dB
+		if t.Tag() != 'i' {
+			return osc.Arg{}, fmt.Errorf("%s: true or false is not a value of %s", addr, t.Describe())
+		}
 		if x {
 			return osc.Int(1), nil
 		}

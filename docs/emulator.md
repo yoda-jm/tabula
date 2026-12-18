@@ -68,6 +68,9 @@ This page says what is simulated, how, and what is not.
   `/delete`, `/rename`, `/add`, `/showdump`). A scene recall leaves alone
   what the safes keep, a snippet holds and changes what its filters select
   ([below](#scene-safes-and-snippet-filters)).
+- Initialize: `/-action/initall 1` gives every scene parameter its default,
+  `/-action/initlib 1` empties the preset slots, `/-action/initshow 1` the
+  scenes, snippets and cues (their files too, with `-library`).
 - A USB stick (`-usb dir`): browsing its folders, playing, winding and
   recording on its player, loading its scenes, snippets, presets and shows,
   as described [below](#usb-stick).

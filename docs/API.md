@@ -103,7 +103,10 @@ file order then status nodes.
 as typed on the console: `-6`, `GATE`, `1k20`…) or
 `{"addr": "...", "value": 0.75 | 3 | "name"}` (floats normalized, enums by
 index or name). 204 on success, 403 if writes are not armed (or the
-caller's access does not allow it, see [Access](#access)), 400 otherwise.
+caller's access does not allow it, see [Access](#access)), 409 when the
+console has stopped answering (nothing is changed, shown or recorded), 400
+otherwise (`true` or `false` is a value for a switch only, never a level).
+An API request holds 2 MiB at most, a scene file.
 The value is quantized like the console does; the resulting change comes
 back on the event stream.
 
@@ -149,6 +152,16 @@ console refused it (an empty slot, for instance); 504 when it did not answer
 the command changed: the listing before answering, or, for a recall, every
 value it may have changed, in the background — the changes come on the
 event stream.
+
+`POST /api/library/init` with `{"what": "console" | "library" | "show"}` runs
+one of the console's Initialize commands (engineer only, writes armed):
+`console` sets every setting of the mix back to its default
+(`/-action/initall 1`, after a scene file [backup](#scene-files)), `library`
+erases the channel, effect, routing and AES50 presets (`/-action/initlib 1`),
+`show` erases the cues, scenes and snippets (`/-action/initshow 1`). 204 once
+sent; 400 for another `what`; 403 unless writes are armed; 409 when not
+connected or when the console does not answer. What it changed is read again
+in the background. Untried on the real M32 so far.
 
 ## Scene files
 

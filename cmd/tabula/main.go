@@ -158,7 +158,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, ready fun
 		api.RecordAtStart() // the audio from now when it is on, the console once synced
 	}
 	api.SetListenAddr(ln.Addr().String())
-	srv := &http.Server{Handler: api.Handler(web.Handler(*webDir)), ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Handler: api.Handler(web.Handler(*webDir)), ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
 	go func() {
 		<-ctx.Done()
 		shut, cancel := context.WithTimeout(context.Background(), 2*time.Second)
