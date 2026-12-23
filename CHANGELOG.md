@@ -19,6 +19,14 @@
   macOS, mingw-w64 for Windows), cached until the script changes.
 
 ### tabula
+- **The M32C's general settings are read**: `/-prefs` (clock rate) and
+  `/-stat` (RTA source, USB stick) were refused whole, a warning each
+  time, because the console writes values tabula did not know. The check
+  before the show compares the console's real sample rate again.
+- **No more false "change lost on the network"**: a fader read back as the
+  same dB value, rounded by the console's text, is no longer a change.
+- `/-action`, the console's commands, is no longer read back, nor its
+  `setrtasrc -1` logged as a warning.
 - **A recorder program next to tabula comes first**: ffmpeg (ffmpeg.exe)
   in tabula's folder is used before the one on the PATH.
 - **Connect a tablet**: the Access page opened as `#/access/tablet` starts

@@ -245,12 +245,13 @@ func (b builder) usb() {
 func (b builder) stat() {
 	b.status("/-stat",
 		f("selidx", selIdx),
-		f("chfaderbank", Int{0, 3, 0}), f("grpfaderbank", Int{0, 5, 0}),
+		f("chfaderbank", anyInt(0)), // 0-3 in the document; an M32C, without faders, writes 70
+		f("grpfaderbank", Int{0, 5, 0}),
 		f("sendsonfader", OnOff), f("bussendbank", Int{0, 3, 0}), f("eqband", Int{0, 5, 0}),
 		f("solo", OnOff), // computed by the console: some solo is on
 		f("keysolo", OnOff), f("userbank", Int{0, 2, 0}), f("autosave", OnOff),
-		// Unlocked, locked, shutdown; Maillot's emulator writes it as OFF/ON.
-		f("lock", Int{0, 2, 0}),
+		// Unlocked, locked, shutdown. The M32C writes OFF; the last token is a guess.
+		f("lock", Enum{Names: []string{"OFF", "ON", "SHUTDOWN"}}),
 		f("usbmounted", OnOff), f("remote", OnOff),
 		f("rtamodeeq", barSpec), f("rtamodegeq", barSpec), f("rtaeqpre", OnOff), f("rtageqpost", OnOff),
 		// RTA source, set with /-action/setrtasrc: 0-31 ch, 32-39 aux, 40-47
@@ -310,11 +311,12 @@ func (b builder) stat() {
 }
 
 // actions adds /-action, commands to the console, and /-undo. The emulator
-// only stores them for now.
+// only stores them for now. They are not read from the console: it writes
+// "-" for most of them, and they hold no setting.
 func (b builder) actions() {
 	idx := Int{0, 99, 0}
 	slot := Int{0, 100, 0} // X-Live! sessions and markers 1-100, the console answers 0
-	b.status("/-action",
+	b.s.add(&Node{Path: "/-action", Lazy: true, Fields: []Field{
 		f("setip", flag), f("setclock", Str{}),
 		f("initall", flag), f("initlib", flag), f("initshow", flag), f("savestate", flag),
 		f("undopt", flag), f("doundo", flag),
@@ -325,7 +327,7 @@ func (b builder) actions() {
 		f("selsession", slot), f("delsession", slot), f("selmarker", slot),
 		f("delmarker", slot), f("savemarker", slot), f("addmarker", flag),
 		f("setposition", msTime), // selposition in the document's appendix and Maillot's emulator
-		f("clearalert", flag), f("formatcard", flag))
+		f("clearalert", flag), f("formatcard", flag)}})
 	// Time of the undo checkpoint, e.g. "18:36:54"; empty when there is none.
 	b.status("/-undo", f("time", Str{}))
 }

@@ -28,7 +28,7 @@ type Node struct {
 	// Variant, when set, makes the field types depend on another parameter.
 	Variant *Variant
 	// Lazy nodes are not read when connecting: clients read them when they
-	// need them (the entries of the USB stick's directory).
+	// need them (the entries of the USB stick's directory), or never (commands).
 	Lazy bool
 }
 

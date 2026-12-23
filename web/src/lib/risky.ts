@@ -87,7 +87,7 @@ export function riskOf(addr: string, value: number | string): Risk | null {
     if (n === 2 || /^shut/i.test(String(value).trim())) {
       return { title: "Shut the console down?", body: "The console stops: no sound until it is switched on again.", confirm: "Shut down" };
     }
-    if (n === 1) {
+    if (n === 1 || /^on$/i.test(String(value).trim())) {
       return {
         title: "Lock the console?",
         body: "Its surface stops answering until it is unlocked on the console itself.",

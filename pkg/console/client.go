@@ -252,7 +252,7 @@ func (c *Client) handle(m osc.Message) {
 	switch {
 	case line != "" && !apply: // read back before this client wrote it: older than the write
 	case line != "":
-		ch, err := c.mirror.ApplyText(line, origin)
+		ch, err := c.mirror.ApplyReport(line, origin)
 		if err != nil {
 			c.log.Warn("node text not understood", "line", line, "err", err)
 		}
@@ -261,7 +261,11 @@ func (c *Client) handle(m osc.Message) {
 		}
 	case len(m.Args) == 1 && c.mirror.Schema().Leaf(m.Address) != nil:
 		if _, err := c.mirror.Set(m.Address, m.Args[0], OriginConsole); err != nil {
-			c.log.Warn("update not understood", "msg", m.String(), "err", err)
+			level := slog.LevelWarn
+			if strings.HasPrefix(m.Address, "/-action/") {
+				level = slog.LevelDebug // a command at rest (setrtasrc -1), not a setting
+			}
+			c.log.Log(context.Background(), level, "update not understood", "msg", m.String(), "err", err)
 		}
 	case waiter == nil:
 		for _, fn := range listeners {
