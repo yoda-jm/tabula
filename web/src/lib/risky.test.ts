@@ -13,6 +13,8 @@ describe("riskOf", () => {
     expect(riskOf("/-action/initall", 1)?.title).toBe("Initialize the console?");
     expect(riskOf("/-action/formatcard", "1")?.confirm).toBe("Format");
     expect(riskOf("/-stat/lock", 2)?.title).toBe("Shut the console down?");
+    expect(riskOf("/-stat/lock", "SHUTDOWN")?.title).toBe("Shut the console down?");
+    expect(riskOf("/-stat/lock", "ON")?.title).toBe("Lock the console?");
     expect(riskOf("/-stat/lock", "1")?.title).toBe("Lock the console?");
     expect(riskOf("/-action/goscene", 0)?.title).toBe("Recall scene 0?");
     expect(riskOf("/-action/gosnippet", "12")?.body).toContain("backup");

@@ -215,6 +215,49 @@ func (st *Store) ApplyLines(lines []string, origin string) []error {
 	return errs
 }
 
+// ApplyReport applies a node line the console wrote, as ApplyText does but
+// for what a console's own text needs:
+//   - it may go on after a line feed, with the node's path again (the M32C's
+//     /-stat ends with "\n/-stat 0", its last field);
+//   - it may hold more values than the schema knows (a newer firmware adds
+//     them at the end): the known ones apply;
+//   - it rounds: two or three fader positions print as the same -7.2, so a
+//     value that prints as the current one is not a change.
+func (st *Store) ApplyReport(text, origin string) ([]Change, error) {
+	path, _ := schema.SplitLine(text)
+	text = strings.ReplaceAll(strings.TrimRight(text, "\r\n"), "\n"+path+" ", " ")
+	return st.mutate(func() ([]Change, error) { return st.applyReportLocked(text, origin) })
+}
+
+func (st *Store) applyReportLocked(text, origin string) ([]Change, error) {
+	path, rest := schema.SplitLine(text)
+	n := st.sch.Node(path)
+	if n == nil || n.Variant != nil {
+		return st.applyTextLocked(text, origin)
+	}
+	fs, ok := st.fieldsLocked(n)
+	if !ok {
+		return st.applyTextLocked(text, origin)
+	}
+	if _, raw := fs[0].Type.(schema.Raw); raw && len(fs) == 1 {
+		return st.applyTextLocked(text, origin)
+	}
+	toks := schema.Tokenize(rest)
+	vals, err := schema.ParseFields(n.Path, fs, toks[:min(len(toks), len(fs))])
+	if err != nil {
+		return nil, err
+	}
+	cur := st.vals[n]
+	var idx []int
+	var changed []osc.Arg
+	for i, v := range vals {
+		if t := fs[i].Type; t.Format(v) != t.Format(cur[i]) {
+			idx, changed = append(idx, i), append(changed, v)
+		}
+	}
+	return st.storeLocked(n, idx, changed, origin), nil
+}
+
 func (st *Store) applyTextLocked(text, origin string) ([]Change, error) {
 	// Node text may keep the line feed of /node replies: M32-Edit sends it
 	// back like that when it writes a whole scene to the console.

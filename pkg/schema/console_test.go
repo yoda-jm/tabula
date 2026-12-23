@@ -111,7 +111,7 @@ func TestConsoleLeaves(t *testing.T) {
 		"/-prefs/iQ/16/iQmodel":           "enum {none, iQ8, iQ10, iQ12, iQ15, iQ15B, iQ18B}",
 		"/-prefs/key/layout":              "enum {QWERTY, QWERTZ, AZERTY, ABCDEF}",
 		"/-prefs/key/99":                  "string (max 12)",
-		"/-stat/lock":                     "int [0, 2]",
+		"/-stat/lock":                     "enum {OFF, ON, SHUTDOWN}",
 		"/-stat/screen/ROUTE/page":        "enum {HOME, AES50A, AES50B, CARDOUT, XLROUT, ANAOUT, AUXOUT, P16OUT, USER}",
 		"/-stat/solosw/80":                "enum {OFF, ON}",
 		"/-stat/userpar/36/value":         "int [0, 127]",
