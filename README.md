@@ -58,8 +58,8 @@ subscriptions, the requests it did not understand, and every parameter:
 
 ## Status
 
-Pre-release: [v0.3.0](https://github.com/yoda-jm/tabula/releases/tag/v0.3.0)
-(13 November 2026), what changed in the [changelog](CHANGELOG.md). The
+Pre-release: [v0.4.0](https://github.com/yoda-jm/tabula/releases/tag/v0.4.0)
+(26 December 2026), what changed in the [changelog](CHANGELOG.md). The
 parameter schema covers every node of a scene file and round-trips real
 scenes byte for byte. Much of what tabula does to a console (writes, the
 USB card's audio, the USB stick) has been checked against the emulator more
@@ -67,7 +67,7 @@ than against a real M32: try it before a show depends on it.
 
 ## Download
 
-The current release, [v0.3.0](https://github.com/yoda-jm/tabula/releases/tag/v0.3.0),
+The current release, [v0.4.0](https://github.com/yoda-jm/tabula/releases/tag/v0.4.0),
 has the same archives. Latest build of `main` (both programs, GUI included):
 [Linux x86-64](https://github.com/yoda-jm/tabula/releases/download/latest/tabula-linux-amd64.tar.gz) ·
 [Linux ARM64](https://github.com/yoda-jm/tabula/releases/download/latest/tabula-linux-arm64.tar.gz) ·

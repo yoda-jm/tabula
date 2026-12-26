@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.0 — guided soundcheck, live CUE, local replay
 
 ### Release archives
 - **A double-click launcher of the demo** in each archive:
@@ -135,7 +135,7 @@
   100.
 
 ### Docs
-- The README and the site's front page point to the v0.3.0 release; the
+- The README and the site's front page point to the current release; the
   site says what is new in it. The README no longer says X32-Edit connects
   to the emulator (it has not been tried); the roadmap (`docs/PLAN.md`)
   lists what was done since v0.2.0.
