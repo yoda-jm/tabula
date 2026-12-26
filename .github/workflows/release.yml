@@ -1,23 +1,39 @@
 name: Release
 
 # Pushing a tag such as v0.1.0 builds the binaries and publishes a GitHub
-# release; tags below v1 are marked as pre-releases.
+# release; tags below v1 are marked as pre-releases. Run by hand, it publishes
+# a tag that exists already and has no release (its first run failed).
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: the existing tag to publish, such as v0.4.0
+        type: string
+        required: true
 
 permissions:
   contents: write
 
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
   ffmpeg:
     uses: ./.github/workflows/ffmpeg.yml
+    with:
+      ref: refs/tags/${{ inputs.tag || github.ref_name }}
 
   release:
     needs: ffmpeg
+    # its build job is skipped when everything is cached
+    if: ${{ !cancelled() && needs.ffmpeg.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -43,11 +59,11 @@ jobs:
       - name: build
         env:
           FFMPEG_DIR: ffmpeg-out
-        run: scripts/dist.sh "$GITHUB_REF_NAME" "$GITHUB_REF_NAME"
+        run: scripts/dist.sh "$TAG" "$TAG"
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags="--generate-notes --verify-tag"
-          case "$GITHUB_REF_NAME" in v0.*) flags="$flags --prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --title "tabula $GITHUB_REF_NAME" $flags
+          case "$TAG" in v0.*) flags="$flags --prerelease" ;; esac
+          gh release create "$TAG" dist/* --title "tabula $TAG" $flags

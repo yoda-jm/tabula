@@ -1,26 +1,94 @@
 name: ffmpeg
 
-# Builds the small LGPL ffmpeg that the macOS and Windows archives hold
-# (scripts/ffmpeg.sh), for Latest and Release. Cached: it is rebuilt only
-# when the script changes.
+# Gives the small LGPL ffmpeg that the macOS and Windows archives hold
+# (scripts/ffmpeg.sh), for Latest and Release. It is rebuilt only when the
+# script changes; otherwise it comes from the cache, on Linux, so that a
+# release does not wait for a macOS runner just to download a file.
 on:
   workflow_call:
+    inputs:
+      ref:
+        description: the commit, branch or tag to take scripts/ffmpeg.sh from
+        type: string
+        default: ""
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  ffmpeg:
+  cached:
+    runs-on: ubuntu-latest
+    outputs:
+      missing: ${{ steps.missing.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      # same path and key as in "build" below: both are part of what
+      # identifies a cache
+      - id: darwin-arm64
+        uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg-out/darwin-arm64
+          key: ffmpeg-darwin-arm64-${{ hashFiles('scripts/ffmpeg.sh') }}
+      - id: darwin-amd64
+        uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg-out/darwin-amd64
+          key: ffmpeg-darwin-amd64-${{ hashFiles('scripts/ffmpeg.sh') }}
+      - id: windows-amd64
+        uses: actions/cache/restore@v4
+        with:
+          path: ffmpeg-out/windows-amd64
+          key: ffmpeg-windows-amd64-${{ hashFiles('scripts/ffmpeg.sh') }}
+      - uses: actions/upload-artifact@v4
+        if: steps.darwin-arm64.outputs.cache-hit == 'true'
+        with:
+          name: ffmpeg-darwin-arm64
+          path: ffmpeg-out/darwin-arm64
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: steps.darwin-amd64.outputs.cache-hit == 'true'
+        with:
+          name: ffmpeg-darwin-amd64
+          path: ffmpeg-out/darwin-amd64
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        if: steps.windows-amd64.outputs.cache-hit == 'true'
+        with:
+          name: ffmpeg-windows-amd64
+          path: ffmpeg-out/windows-amd64
+          if-no-files-found: error
+          overwrite: true
+      - id: missing
+        name: what is left to build
+        env:
+          DARWIN_ARM64: ${{ steps.darwin-arm64.outputs.cache-hit }}
+          DARWIN_AMD64: ${{ steps.darwin-amd64.outputs.cache-hit }}
+          WINDOWS_AMD64: ${{ steps.windows-amd64.outputs.cache-hit }}
+        run: |
+          list=
+          add() { list="$list${list:+,}{\"target\":\"$1\",\"runs-on\":\"$2\"}"; }
+          [ "$DARWIN_ARM64" = true ] || add darwin-arm64 macos-latest
+          [ "$DARWIN_AMD64" = true ] || add darwin-amd64 macos-latest
+          [ "$WINDOWS_AMD64" = true ] || add windows-amd64 ubuntu-latest
+          echo "to build: [$list]"
+          echo "targets=[$list]" >>"$GITHUB_OUTPUT"
+
+  build:
+    needs: cached
+    if: needs.cached.outputs.missing != '[]'
     strategy:
       matrix:
-        include:
-          - target: darwin-arm64
-            runs-on: macos-latest
-          - target: darwin-amd64
-            runs-on: macos-latest
-          - target: windows-amd64
-            runs-on: ubuntu-latest
+        include: ${{ fromJSON(needs.cached.outputs.missing) }}
     runs-on: ${{ matrix.runs-on }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - id: cache
         uses: actions/cache@v4
         with:
@@ -37,3 +105,4 @@ jobs:
           name: ffmpeg-${{ matrix.target }}
           path: ffmpeg-out/${{ matrix.target }}
           if-no-files-found: error
+          overwrite: true
