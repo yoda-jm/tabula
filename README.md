@@ -124,3 +124,9 @@ one built in (a GUI just rebuilt, without rebuilding tabula).
 ## Name
 
 *Tabula* is Latin for board or table — a mixing desk is a *table de mixage*.
+
+## License
+
+tabula is free software under the [GNU AGPL, version 3 or later](LICENSE).
+The ffmpeg in the macOS and Windows archives has its own licence, the LGPL
+(`FFMPEG-NOTICE.txt`, next to it).

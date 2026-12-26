@@ -2,6 +2,10 @@
 
 ## v0.4.0 — guided soundcheck, live CUE, local replay
 
+### Licence
+- **tabula is free software under the GNU AGPL, version 3 or later**
+  (`LICENSE`, also in the release archives).
+
 ### Release archives
 - **A double-click launcher of the demo** in each archive:
   `Start tabula demo.command` (macOS), `Start tabula demo.bat` (Windows),

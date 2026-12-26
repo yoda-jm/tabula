@@ -287,3 +287,5 @@ The protocol work relies on Patrick-Gilles Maillot's *Unofficial X32/M32 OSC
 Remote Protocol* and his tools: <https://sites.google.com/site/patrickmaillot/x32>.
 
 Source code: <https://github.com/yoda-jm/tabula>
+
+Licence: [GNU AGPL, version 3 or later](https://github.com/yoda-jm/tabula/blob/main/LICENSE)
