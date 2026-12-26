@@ -24,7 +24,7 @@ for target in linux/amd64 linux/arm64 linux/arm darwin/amd64 darwin/arm64 window
 		GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -trimpath \
 			-ldflags "-s -w -X main.version=$version" -o "build/$dir/$bin" "./$cmd"
 	done
-	cp README.md "build/$dir/"
+	cp README.md LICENSE "build/$dir/"
 	# the double-click launcher of the demo, and the demo band it loads
 	case $os in
 	darwin) launcher="Start tabula demo.command" ;;

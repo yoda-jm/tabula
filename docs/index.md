@@ -11,8 +11,8 @@ download to tabula on a tablet, and what to do when it does not open.
 
 ## Download
 
-The current release is **[v0.3.0](https://github.com/yoda-jm/tabula/releases/tag/v0.3.0)**
-(13 November 2026), [new in it](#new-in-v030) below. Its page has the same
+The current release is **[v0.4.0](https://github.com/yoda-jm/tabula/releases/tag/v0.4.0)**
+(26 December 2026), [new in it](#new-in-v040) below. Its page has the same
 archives as this table, built from the released code.
 
 The latest build, made from the main branch each time its tests pass:
@@ -51,37 +51,31 @@ test it before a show ([recording](recording.md#on-macos-and-windows)).
 Versioned releases, with their notes, are on the
 [releases page](https://github.com/yoda-jm/tabula/releases).
 
-## New in v0.3.0
+## New in v0.4.0
 
-Show safety, the mixing pages and a patch list, three weeks after v0.2.0
-(every change in the
+A guided soundcheck, listening from anywhere in the room, and a replay
+without the console, six weeks after v0.3.0 (every change in the
 [changelog](https://github.com/yoda-jm/tabula/blob/main/CHANGELOG.md)):
 
-- **Before the show**: a [Check](gui.md#check) page says what would spoil
-  it (card mode and sample rate, audio device, disk space for the show's
-  length, power and sleep, the console's USB stick, the phones), each with
-  what to do. The [Patch list](gui.md#patch-list) makes the PDF for the
-  venue's sound engineer.
-- **During the show**: audio that stops mid-show (a cable, a console
-  reboot) starts again by itself in the same files, and a recording where
-  every track is silent raises an alarm; the audio records even without
-  the console link; a backup recording on the console's USB stick; changes
-  lost on the Wi-Fi are read back from the console. Markers from any page,
-  and a setlist: one tap marks the next song.
-- **Mixing**: a patchbay of every signal path, solo, mute groups,
-  talkback and the oscillator, an EQ to drag on its curve, a Meters page
-  with gain reduction and DCAs, undo, copying a channel's settings, your
-  own layers and DCA spill, scene safes and snippet filters, scene files
-  kept on the laptop with a backup before every load, the console's USB
-  stick.
-- **After the show**: take a session home as one zip or onto a USB disk, in
-  WAV or FLAC, or play it back through the console for a virtual
-  soundcheck.
-- **For the band**: the Access page says whose phone is online, and links
-  use the laptop's name so they survive a new IP address.
-- **The emulator** applies scene safes and snippet filters, loads presets
-  and shows from its USB stick, and answers X32-Mix's fader subscriptions
-  (thanks to @mbachurin, who reported and first fixed it).
+- **First run**: a double-click starts a demo band and shows a QR code that
+  connects a tablet. The macOS and Windows archives include ffmpeg, so
+  recording the audio tracks needs nothing else.
+- **Guided soundcheck** (experimental): from the instrument and the mic of
+  each channel, tabula proposes starting points for the gain, the EQ and
+  the dynamics, then goes through the channels one by one. It also helps
+  ring out the wedges and tune the PA on pink noise.
+- **Live CUE**: listen to a channel, or to the front of house, on your
+  phone or in the laptop's headphones, with or without recording.
+- **Tap tempo** for the delays and modulations, and a tempo per song in the
+  setlist.
+- **After the show**: replay a session on the laptop without the console,
+  every page in step with the sound; edit the markers, compress the tracks
+  to FLAC without loss, and export YouTube chapters.
+- **A concert video**: a Claude Code skill makes one YouTube video of a show
+  from its sessions ([how](concert-video.md)).
+- **Fixes**: the M32C's general settings are read, a fader no longer raises
+  a false "change lost" alert, and the emulator has the console's 500 cues,
+  which Mixing Station asks for.
 
 Most of it has been tried against the emulator only: try it with your
 console before a show depends on it.
@@ -293,3 +287,5 @@ The protocol work relies on Patrick-Gilles Maillot's *Unofficial X32/M32 OSC
 Remote Protocol* and his tools: <https://sites.google.com/site/patrickmaillot/x32>.
 
 Source code: <https://github.com/yoda-jm/tabula>
+
+Licence: [GNU AGPL, version 3 or later](https://github.com/yoda-jm/tabula/blob/main/LICENSE)
