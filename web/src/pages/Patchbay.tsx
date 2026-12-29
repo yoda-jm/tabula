@@ -90,7 +90,7 @@ export const PatchbayView = memo(function PatchbayView() {
   const version = useWatch(addrs, 250);
   const recorded = useRecorded();
   const model = status.console?.info.model;
-  const pb = useMemo(() => buildPatchbay(lookup, { model, recorded }), [version, model, recorded]);
+  const pb = useMemo(() => buildPatchbay(lookup, { model, recorded }), [version, model, recorded]); // eslint-disable-line react-hooks/exhaustive-deps
   const [all, setAll] = usePersistent("tabula.patchbay.all", false);
   const [chosen, setPorts] = usePersistent<string[] | null>("tabula.patchbay.ports", null);
   const [find, setFind] = useState("");

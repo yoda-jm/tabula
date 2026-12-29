@@ -58,7 +58,7 @@ export function RoutingPage() {
   const [tab, setTab] = usePersistent<Tab>("tabula.routing", "patchbay");
   const paths = useMemo(() => (schema ? schema.nodes.map((n) => n.path).filter((p) => WATCHED.test(p)) : []), [schema]);
   const version = useNodes(paths);
-  const sourceOptions = useMemo(() => outputSourceOptions(), [version]);
+  const sourceOptions = useMemo(() => outputSourceOptions(), [version]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!schema) return null;
   const current = TABS.find((t) => t.id === tab) ?? TABS[0];
   return (

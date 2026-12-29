@@ -37,7 +37,7 @@ export function TakeHome({ detail, recording, recordingThis }: { detail: Session
   }, [running]);
   useEffect(() => {
     if (copy && copy.state !== "copying") void look();
-  }, [copy?.state, look]);
+  }, [copy?.state, look]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = detail.name;
   const tracks = detail.meta.audio?.tracks?.length ?? 0;

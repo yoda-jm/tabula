@@ -340,7 +340,7 @@ func (f *flacWriter) close() error {
 	if cap(f.seeks) == 0 {
 		last = 0x80
 	}
-	head = append(head, last|0, 0, 0, 34)
+	head = append(head, last, 0, 0, 34) // type 0: STREAMINFO
 	var si [34]byte
 	block := flacBlock
 	if f.total < flacBlock {

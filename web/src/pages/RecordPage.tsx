@@ -420,7 +420,7 @@ function Session(props: { name: string; rec: RecordStatus | null; audio: AudioVi
 
   useEffect(() => {
     sessionApi.session(name).then(setDetail, (e: Error) => setError(e.message));
-  }, [name, recordingThis, recordingThis ? markers : 0]);
+  }, [name, recordingThis, recordingThis ? markers : 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const replayingThis = !!rec?.replaying && rec.replay_of === name;
   const replayingOther = !!rec?.replaying && rec.replay_of !== name;
@@ -775,7 +775,7 @@ function Session(props: { name: string; rec: RecordStatus | null; audio: AudioVi
 export function PlayRoutingNote({ toCard }: { toCard: boolean }) {
   // a fixed list: the hooks run in the same order every time
   const values = [ROUTSWITCH, ...PLAY_BLOCKS.map((b) => `/config/routing/PLAY/${b}`)];
-  const texts = new Map(values.map((a) => [a, useValue(a)?.text]));
+  const texts = new Map(values.map((a) => [a, useValue(a)?.text])); // eslint-disable-line react-hooks/rules-of-hooks
   const r = playRouting((a) => texts.get(a));
   if (!toCard && !r.playing) {
     return <p className="warn-box">The console's inputs are on the stage (routing REC): they will not hear the tracks.</p>;
@@ -863,7 +863,7 @@ function CompressTracks({ detail, recordingThis, onDone }: { detail: SessionDeta
       alive = false;
       window.clearInterval(id);
     };
-  }, [detail.name]);
+  }, [detail.name]); // eslint-disable-line react-hooks/exhaustive-deps
   if (formats.wav === 0 && formats.flac === 0) return null;
   const start = async () => {
     try {

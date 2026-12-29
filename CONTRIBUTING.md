@@ -35,8 +35,9 @@ Before a pull request, run what CI runs:
 ```sh
 gofmt -l .                      # prints nothing
 go vet ./...
+go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
 go test -race -count=1 ./...
-cd web && npm test -- --run && npm run build
+cd web && npm run lint && npm test -- --run && npm run build
 ```
 
 - Type-check the GUI with `npm run build` or `npx tsc -b`. `npx tsc --noEmit`
@@ -45,6 +46,13 @@ cd web && npm test -- --run && npm run build
 - CI also runs the Go tests on macOS and Windows. Tests that wait on
   goroutines are the ones that fail there: wait for a condition, not for a
   fixed time, and try `go test -count=300 -cpu 1,2,8 -run YourTest ./pkg/...`.
+- The way of a musician's phone is tested in a real browser, against
+  `tabula-emu`: `make build`, then in `web/` `npx playwright install chromium`
+  (once) and `npm run e2e`.
+- What reads files and packets has fuzz tests (`func Fuzz…`). `go test` runs
+  their examples, `scripts/fuzz.sh 1m` looks for new ones; GitHub does it
+  every week, with a check for known vulnerabilities (`govulncheck`,
+  `npm audit`).
 - The guided soundcheck's presets (instruments, mics, starting points) are
   data, not code: `web/src/data/soundcheck-presets.json`, explained in
   [docs/soundcheck-presets.md](docs/soundcheck-presets.md). After editing
