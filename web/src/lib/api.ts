@@ -184,6 +184,8 @@ export interface Grant {
 /** Invite is a code that connects one device: the link /a/<token>. */
 export interface Invite {
   token: string;
+  /** the same code to type on /c, 8 digits */
+  digits: string;
   expires: string;
   /** seconds left when it was sent */
   left: number;

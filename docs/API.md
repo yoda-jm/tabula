@@ -268,7 +268,7 @@ included) signs in with `POST /api/login`, which sets the same cookie.
 
 | Least role | Routes |
 |---|---|
-| none | `GET /api/whoami`, `POST /api/login`, `POST /api/logout`, `GET` and `POST /a/{token}` |
+| none | `GET /api/whoami`, `POST /api/login`, `POST /api/logout`, `GET` and `POST /a/{token}`, `GET` and `POST /c` |
 | viewer | `GET /api/status`, `/api/schema`, `/api/state`, `/api/events`, `/api/record` |
 | musician | `POST /api/set`, only for the sends to their bus (and its linked partner) from channels, aux inputs and FX returns (`on`, `level`, `pan`), and their bus `fader` and `on`; allowed without arming when the musicians may change their mix |
 | engineer | everything else, including any route not listed here |
@@ -279,6 +279,8 @@ A refused request gets 403 with `{"error": "..."}`.
 |---|---|---|---|
 | GET | `/a/{token}` | | the page of a code, with a button; uses nothing up. Redirects a device of that person to its page; 403 page if the code is used or older than 15 minutes |
 | POST | `/a/{token}` | | uses the code up: makes the browser a device, sets its cookie and redirects to `/#/mix` (musician) or `/#/mixer`; 403 page as above |
+| GET | `/c` | | the page to type the digits of a code, for a device that cannot scan |
+| POST | `/c` | form: `digits` (spaces and dashes are ignored) | redirects to `/a/{token}`, uses nothing up; 400 page when not 8 digits, 403 page for a wrong, used or too old code, 429 page after too many wrong ones (with `Retry-After`; the limits of `login`, counted apart) |
 | GET | `/api/whoami` | | `{"role", "name"?, "bus"?, "buses"?, "local", "link", "session", "password", "musicians_can_write"}` |
 | POST | `/api/login` | `{"password": "..."}` | signs in with the engineer password: makes a session, sets the cookie, answers the new `whoami`; 403 wrong password, 429 too many wrong ones (with `Retry-After`), 409 no password set |
 | POST | `/api/logout` | | forgets the cookie and ends the session or the device; answers the new `whoami` |
@@ -294,7 +296,8 @@ A refused request gets 403 with `{"error": "..."}`.
 
 `Grant`: `{"id", "name", "role", "bus"?, "session"?, "created", "seen"?,
 "token_until"?, "invite"?: Invite, "devices"?: [Device]}`, a person or a
-session. `Invite`: `{"token", "expires", "left"}` (`left`: seconds), a code
+session. `Invite`: `{"token", "digits", "expires", "left"}` (`digits`: to type on `/c`;
+`left`: seconds), a code
 waiting for a device; its link is one of `urls` + `/a/` + `token`. `Device`:
 `{"id", "name", "created", "seen"}`, a browser connected with a code; `seen`
 (also of a session) is its last use, written once an hour at most.

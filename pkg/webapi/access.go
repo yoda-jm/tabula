@@ -198,11 +198,11 @@ func (a *access) add(name string, role Role, bus int) (Grant, error) {
 		Name:    name,
 		Role:    role,
 		Bus:     bus,
-		Invite:  newInvite(time.Now()),
 		Created: time.Now().UTC().Truncate(time.Second),
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	g.Invite = a.newInviteLocked(time.Now())
 	a.data.Grants = append(a.data.Grants, g)
 	return g, a.saveLocked()
 }
@@ -571,6 +571,8 @@ func (s *Server) accessSettings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) accessRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /a/{token}", s.getInvite)
 	mux.HandleFunc("POST /a/{token}", s.postInvite)
+	mux.HandleFunc("GET /c", s.getDigits)
+	mux.HandleFunc("POST /c", s.postDigits)
 	mux.HandleFunc("POST /api/access/{id}/invite", s.addInvite)
 	mux.HandleFunc("DELETE /api/access/{id}/old-link", s.deleteOldLink)
 	mux.HandleFunc("GET /api/whoami", s.getWhoami)

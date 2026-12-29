@@ -270,12 +270,13 @@ describe("pages", () => {
     const ask = render(<DisconnectDialog ending={{ grant, device: grant.devices[1] }} onConfirm={noop} onCancel={noop} />);
     expect(ask).toContain("Disconnect Chrome on Android (Theo)?");
     expect(ask).toContain("a new QR code");
-    const code = render(<Code invite={{ token: "secret", expires: at, left: 890 }} base="http://192.0.2.1:8033" onExpired={noop} />);
+    const code = render(<Code invite={{ token: "secret", digits: "12345678", expires: at, left: 890 }} base="http://192.0.2.1:8033" onExpired={noop} />);
     expect(code).toMatch(/15.*min left/);
     expect(render(<CodeDone grant={grant} before={["a"]} />)).toContain("<strong>Chrome on Android</strong> connected at");
     expect(render(<CodeDone grant={grant} before={["a", "b"]} />)).toContain("does not work any more");
     expect(render(<OldLink grant={{ ...grant, token_until: at, seen: at }} onEnd={noop} />)).toContain("Last used without being listed");
     expect(code).toContain("http://192.0.2.1:8033/a/secret");
+    expect(code.replace(/<!-- -->/g, "")).toMatch(/192\.0\.2\.1:8033\/c<.*1234 5678</);
     expect(code).toContain("one device");
   });
 

@@ -290,14 +290,28 @@ export function Code({ invite, base, onExpired }: { invite: Invite; base: string
   const left = useLeft(invite, onExpired);
   return (
     <div className="code">
-      <QrCode text={url} />
+      <div className="code-ways">
+        <QrCode text={url} />
+        <TypeCode digits={invite.digits} base={base} />
+      </div>
       <p className="muted">
         Connects one device, then is used up. {left} min left.
       </p>
-      <div className="grant-link">
-        <code className="mono">{url}</code>
-      </div>
-      <CopyButton text={url} />
+      <CopyButton text={url} label="Copy the link" />
+    </div>
+  );
+}
+
+/** TypeCode is the way in for a device that cannot scan: a short address and the digits to type there. */
+function TypeCode({ digits, base }: { digits: string; base: string }) {
+  return (
+    <div className="type-code">
+      <p className="muted">Cannot scan? Open this address on the device:</p>
+      <code className="mono type-address">{base}/c</code>
+      <p className="muted">and type:</p>
+      <code className="mono type-digits">
+        {digits.slice(0, 4)} {digits.slice(4)}
+      </code>
     </div>
   );
 }
@@ -397,12 +411,11 @@ function TabletCard({ st, ip, onAdded }: { st: AccessStatus; ip: string; onAdded
             <li>Put the tablet (or a phone) on the same Wi-Fi as this computer.</li>
             <li>Scan this code with its camera, open the link and tap Connect: it gets full control, and remembers it.</li>
           </ol>
-          <QrCode text={`${base}/a/${g.invite.token}`} />
+          <div className="code-ways">
+            <QrCode text={`${base}/a/${g.invite.token}`} />
+            <TypeCode digits={g.invite.digits} base={base} />
+          </div>
           <p className="muted">Connects one device. {left} min left, then another code comes.</p>
-          <p className="muted">No camera? Type this address in the tablet's browser:</p>
-          <p className="tablet-url">
-            <code className="mono">{`${base}/a/${g.invite.token}`}</code>
-          </p>
           <p className="muted">
             This computer's address: <code>{base}</code>
             {st.urls.length > 1 && <> (another network: choose its address in Settings, below)</>}. If the tablet cannot open it, allow
@@ -709,7 +722,7 @@ function BusChoice({ path, n }: { path: string; n: number }) {
   return <option value={n}>{`Bus ${n}${name ? " — " + name : ""}`}</option>;
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
   const copy = async () => {
     try {
@@ -717,18 +730,25 @@ function CopyButton({ text }: { text: string }) {
       setDone(true);
       setTimeout(() => setDone(false), 1500);
     } catch {
-      store.toast("The browser does not allow copying here: select the link instead.", "warn");
+      store.toast("The browser does not allow copying here: scan or type the code instead.", "warn");
     }
   };
   return (
     <button type="button" className="btn" onClick={copy}>
-      {done ? "Copied" : "Copy"}
+      {done ? "Copied" : label}
     </button>
   );
 }
 
-/** QrCode draws text as a QR code, in SVG. */
+/** QrCode draws text as a QR code, in SVG; a click fills the screen with it, for a camera that focuses badly up close. */
 export function QrCode({ text }: { text: string }) {
+  const [large, setLarge] = useState(false);
+  useEffect(() => {
+    if (!large) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setLarge(false);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [large]);
   const qr = qrcode(0, "M");
   qr.addData(text);
   qr.make();
@@ -738,9 +758,11 @@ export function QrCode({ text }: { text: string }) {
     for (let c = 0; c < n; c++) if (qr.isDark(r, c)) cells.push(`M${c + 4} ${r + 4}h1v1h-1z`);
   }
   return (
-    <svg className="qr" viewBox={`0 0 ${n + 8} ${n + 8}`} role="img" aria-label={`QR code of ${text}`}>
-      <rect width={n + 8} height={n + 8} fill="#fff" />
-      <path d={cells.join("")} fill="#000" />
-    </svg>
+    <button type="button" className={large ? "qr-button large" : "qr-button"} title={large ? "Smaller" : "Fill the screen"} onClick={() => setLarge(!large)}>
+      <svg className="qr" viewBox={`0 0 ${n + 8} ${n + 8}`} role="img" aria-label={`QR code of ${text}`} shapeRendering="crispEdges">
+        <rect width={n + 8} height={n + 8} fill="#fff" />
+        <path d={cells.join("")} fill="#000" />
+      </svg>
+    </button>
   );
 }
