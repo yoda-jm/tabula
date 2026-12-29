@@ -82,7 +82,7 @@ type Server struct {
 	backup    usbBackupState // usbbackup.go
 	home      homeState      // takehome.go
 	cmp       compressState  // compress.go
-	finishing int            // recordings whose files are being finished (endRecording)
+	finishing map[string]int // sessions whose files are being finished (detachLocked, endRecording)
 
 	version string    // about.go
 	logFile string    // about.go
@@ -93,7 +93,7 @@ type Server struct {
 var defaultScenesDir = "scenes"
 
 func New(log *slog.Logger) *Server {
-	s := &Server{log: log, model: "M32C", schema: schema.Build("M32C"), sessionsDir: "sessions", scenesDir: defaultScenesDir, version: "dev", started: time.Now()}
+	s := &Server{log: log, model: "M32C", schema: schema.Build("M32C"), sessionsDir: "sessions", scenesDir: defaultScenesDir, finishing: map[string]int{}, version: "dev", started: time.Now()}
 	s.hub.init()
 	s.acc.init()
 	return s

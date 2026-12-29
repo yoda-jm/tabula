@@ -33,6 +33,18 @@
   and `/-action/initshow`.
 
 ### Fixes
+- **Two actions at the same moment**, from two devices for instance:
+  - a recording started while the last one is being stopped waits for the
+    card, instead of opening it a second time (it could be recorded
+    without its audio);
+  - a session whose files are still being finished is not deleted,
+    edited, copied or opened;
+  - of several replays to the console asked for together, one runs and
+    the others are refused;
+  - of two CUE choices for this machine's output, the last one plays: the
+    first no longer plays on with nothing to stop it.
+- **Listening without recording starts again** after a recording ended by
+  a disconnection, as it does after Stop.
 - **Wrong passwords from other devices no longer lock out the machine
   running tabula**: the limit of 30 a minute for all devices together left
   it waiting too, right password included. It keeps its own limit (5 in a
