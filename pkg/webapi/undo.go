@@ -27,6 +27,7 @@ type undoStep struct {
 	what  string
 	at    time.Time
 	lines []string // node text putting back what the step overwrote
+	after []string // the same lines as the step left them: changed since, it is not undone
 	addr  string   // a step of one parameter: its address, to merge the next writes
 	last  time.Time
 }
@@ -62,7 +63,7 @@ func (u *undoState) push(mirror *state.Store, st *undoStep) bool {
 	}
 	if n := len(u.steps); n > 0 && st.addr != "" {
 		if top := u.steps[n-1]; top.addr == st.addr && st.at.Sub(top.last) < undoMerge {
-			top.last = st.at
+			top.last, top.after = st.at, st.after
 			return false
 		}
 	}
@@ -82,9 +83,38 @@ func (s *Server) noteWrite(mirror *state.Store, addr, prev string) {
 		return
 	}
 	_, was := splitLine(prev)
-	if s.undo.push(mirror, &undoStep{what: fmt.Sprintf("%s (was %s)", addr, was), at: time.Now(), lines: []string{prev}, addr: addr}) {
+	st := &undoStep{what: fmt.Sprintf("%s (was %s)", addr, was), at: time.Now(), lines: []string{prev}, addr: addr}
+	st.after = linesNow(mirror, st.lines)
+	if s.undo.push(mirror, st) {
 		s.publishUndo()
 	}
+}
+
+// linesNow returns the lines as the mirror holds them now: the node or the
+// parameter each one starts with.
+func linesNow(mirror *state.Store, lines []string) []string {
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		path, _ := splitLine(line)
+		if n := mirror.Schema().Node(path); n != nil {
+			out[i] = mirror.NodeLine(n)
+		} else if l := mirror.Schema().Leaf(path); l != nil {
+			out[i] = mirror.LeafLine(l)
+		}
+	}
+	return out
+}
+
+// changedSince tells the first line of the step that is no longer as the
+// step left it (the console, a musician or a recall changed it), "" when
+// none.
+func (st *undoStep) changedSince(mirror *state.Store) string {
+	for i, now := range linesNow(mirror, st.lines) {
+		if i < len(st.after) && now != st.after[i] {
+			return now
+		}
+	}
+	return ""
 }
 
 // splitLine cuts node text into its address and its values.
@@ -144,6 +174,17 @@ func (s *Server) postUndo(w http.ResponseWriter, r *http.Request) {
 	st := s.undo.steps[n-1]
 	s.undo.steps = s.undo.steps[:n-1]
 	s.undo.mu.Unlock()
+	// changed since by someone else: putting the old value back would take
+	// their change away too. The step is dropped; the ones before it stay.
+	if now := st.changedSince(mirror); now != "" {
+		if st.addr != "" { // one parameter: its value alone
+			_, now = splitLine(now)
+		}
+		s.log.Info("undo: not undone, changed since", "step", st.what, "now", now)
+		s.publishUndo()
+		httpError(w, http.StatusConflict, fmt.Errorf("not undone: %s has changed since (now %s)", st.what, now))
+		return
+	}
 	for i, line := range st.lines {
 		if err := c.ApplyText(line); err != nil {
 			if i == 0 { // nothing changed: the step stays

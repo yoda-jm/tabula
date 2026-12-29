@@ -19,6 +19,9 @@
   and `/-action/initshow`.
 
 ### Fixes
+- **Undo no longer takes back someone else's change**: when a value has
+  changed since the step (on the console, by a musician, by a recall),
+  the step is not undone and says so; the steps before it stay.
 - **Fixed: a request without end could fill tabula's memory.** Any device
   on the network could send `/api/login` a body of any size (600 MB took
   tabula from 32 MB to 2.3 GB): API requests now hold 2 MiB at most.
