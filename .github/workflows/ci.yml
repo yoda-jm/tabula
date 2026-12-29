@@ -41,13 +41,10 @@ jobs:
         if: failure()
         run: echo "::error::$(grep -E -A2 -e '--- FAIL|^FAIL|panic:|\.go:[0-9]+:|DATA RACE' go-test.log | head -60 | sed 's/%/%25/g' | awk 'BEGIN { ORS = "%0A" } { print }')"
 
-  # tabula is released for macOS and Windows too: their tests run there
-  test-os:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+  # tabula is released for Windows and macOS too: their tests run there
+  # (macos.yml for macOS)
+  test-windows:
+    runs-on: windows-latest
     steps:
       - run: git config --global core.autocrlf false # the scene files in testdata keep their line feeds
       - uses: actions/checkout@v4

@@ -43,7 +43,8 @@ cd web && npm run lint && npm test -- --run && npm run build
 - Type-check the GUI with `npm run build` or `npx tsc -b`. `npx tsc --noEmit`
   passes without checking anything here (the root `tsconfig.json` only
   references the others).
-- CI also runs the Go tests on macOS and Windows. Tests that wait on
+- GitHub also runs the Go tests on Windows and macOS (macOS on its own: when
+  no machine is free, it is cancelled and holds nothing back). Tests that wait on
   goroutines are the ones that fail there: wait for a condition, not for a
   fixed time, and try `go test -count=300 -cpu 1,2,8 -run YourTest ./pkg/...`.
 - The way of a musician's phone is tested in a real browser, against
