@@ -154,7 +154,7 @@ function BusMix({ bus, awake }: { bus: number; awake: Awake }) {
 
   const sources = useMemo(
     () => mixSources(SOURCES, linked, sourceInfo, { showAll, pins }),
-    [showAll, pins, version], // version: links, names and colours
+    [showAll, pins, version], // eslint-disable-line react-hooks/exhaustive-deps -- version: links, names and colours
   );
   const togglePin = (p: string) => setPins(pins.includes(p) ? pins.filter((x) => x !== p) : [...pins, p]);
 

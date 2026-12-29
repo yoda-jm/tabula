@@ -38,7 +38,7 @@ export function BrowserPage() {
   const shown = useMemo(() => {
     if (!tree || !deferred) return tree;
     return prune(tree, (n) => n.path.toLowerCase().includes(deferred) || store.lineOf(n.path).toLowerCase().includes(deferred));
-  }, [tree, deferred, version]); // version: filter again on the text once the state (re)loads
+  }, [tree, deferred, version]); // eslint-disable-line react-hooks/exhaustive-deps -- version: filter again on the text once the state (re)loads
   const auto = useMemo(() => (deferred && shown ? autoOpen(shown, BUDGET) : new Set<string>()), [shown, deferred]);
   const openSet = useMemo(() => new Set(opened), [opened]);
 

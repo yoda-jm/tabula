@@ -1,0 +1,40 @@
+name: Security
+
+# Looks for known vulnerabilities in what tabula ships: the Go standard
+# library (tabula has no other Go dependency) and the GUI's packages. Apart
+# from CI, because one can be published without a change here: it must not
+# stop the "latest" release, which waits for CI. Every Monday too, for that.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5 # the Go the releases are built with
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+      - name: npm audit # the build tools are left out: they are not shipped
+        run: npm audit --omit=dev

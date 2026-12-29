@@ -12,7 +12,7 @@ import (
 )
 
 // writeWAVSamples writes a mono WAV of samples (full scale ±2³¹) at bits.
-func writeWAVSamples(t *testing.T, path string, bits int, s []int32) {
+func writeWAVSamples(t testing.TB, path string, bits int, s []int32) {
 	t.Helper()
 	w, err := createWAV(createFile, path, 48000, bits, 0)
 	if err != nil {

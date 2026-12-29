@@ -37,7 +37,7 @@ export function MarkEditor(props: {
         onClose();
       },
     );
-  }, [session]);
+  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!rows) return <p className="muted local-picker">Loading the markers…</p>;
 
   const set = (key: number, change: Partial<Row>) => setRows(rows.map((r) => (r.key === key ? { ...r, ...change } : r)));

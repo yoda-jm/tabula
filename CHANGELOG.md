@@ -54,6 +54,12 @@
   a recording's note holds 500 characters at most; the command shown for a
   device with an apostrophe in its name is quoted right.
 
+### Development
+- **More checks on GitHub**: `staticcheck`, a linter for the GUI
+  (`npm run lint`), a musician's phone tested in a real browser against the
+  emulator (`npm run e2e`), known vulnerabilities (`govulncheck`,
+  `npm audit`) and, every week, fuzz tests of what reads files and packets.
+
 ### Docs
 - **Contributing**: `CONTRIBUTING.md` (build, the checks CI runs, code
   style, docs with each change), issue forms (bug, remote app or console

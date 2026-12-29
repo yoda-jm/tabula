@@ -1,0 +1,38 @@
+name: Fuzz
+
+# Every Monday, throws made-up input at what reads files and packets, a few
+# minutes per fuzz test (func Fuzz… in pkg/). An input that breaks one is
+# kept as an artifact: put it under the package's testdata/fuzz/ with the
+# fix, and go test tries it from then on.
+on:
+  schedule:
+    - cron: "37 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      time:
+        description: how long each fuzz test runs, such as 3m
+        type: string
+        default: 3m
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: fuzz
+        env:
+          TIME: ${{ inputs.time || '3m' }}
+        run: scripts/fuzz.sh "$TIME"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: failing-inputs
+          path: pkg/**/testdata/fuzz/**
+          if-no-files-found: ignore

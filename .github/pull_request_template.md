@@ -10,6 +10,6 @@
 
 ## Checklist
 
-- [ ] Tests for the change; `go test -race ./...` and `cd web && npm test -- --run && npm run build` pass
+- [ ] Tests for the change; `go test -race ./...` and `cd web && npm run lint && npm test -- --run && npm run build` pass
 - [ ] `gofmt -l .` prints nothing
 - [ ] A line in CHANGELOG.md under *Unreleased*, and the page under `docs/` it belongs to

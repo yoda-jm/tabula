@@ -24,7 +24,16 @@ jobs:
           fi
       - name: go vet
         run: go vet ./...
-      - name: go test
+      - name: staticcheck
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          staticcheck=$(go env GOPATH)/bin/staticcheck
+          "$staticcheck" ./...
+          # the files of the other systems; what only Linux uses is not dead code (U1000)
+          for os in darwin windows; do
+            echo "$os"; GOOS=$os "$staticcheck" -checks inherit,-U1000 ./...
+          done
+      - name: go test # the fuzz tests too, on their examples only (see fuzz.yml)
         run: |
           set -o pipefail
           go test -race -count=1 ./... 2>&1 | tee go-test.log
@@ -71,10 +80,40 @@ jobs:
         with:
           go-version-file: go.mod
       - run: npm ci
+      - name: lint
+        run: npm run lint
       - name: unit and page tests
         run: npm test -- --run
       - name: build
         run: npm run build
+
+  # a musician's phone, end to end: tabula and its emulator, in a real browser
+  phone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: build tabula
+        run: make build
+      - name: browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: the musician's way
+        working-directory: web
+        run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: phone-report
+          path: web/playwright-report
+          if-no-files-found: ignore
 
   # the concert-video skill, end to end: a made-up show recorded by tabula
   # from the emulator, then its chapters, chat, sound and video
