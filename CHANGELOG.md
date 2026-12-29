@@ -31,6 +31,11 @@
   the mix is saved as a backup scene file first
   (`POST /api/library/init`). `tabula-emu` now honours `/-action/initlib`
   and `/-action/initshow`.
+- **↷ Redo**, next to Undo (Ctrl+Shift+Z, ⌘⇧Z, Ctrl+Y), does the last
+  undone change again, until the next change made from tabula
+  (`POST /api/redo`). Like Undo, it leaves a value someone else has
+  changed since. Neither is refused any more when the console only rounded
+  a value one position away from what tabula sent.
 
 ### Fixes
 - **Wrong passwords from other devices no longer lock out the machine

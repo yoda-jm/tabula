@@ -147,10 +147,15 @@ h4 {
 .btn.undo {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--tap);
+  min-width: 7.2em; /* "Undo (50)": the counts change without moving the buttons under the pointer */
   gap: 6px;
 }
 @media (max-width: 640px) {
+  .btn.undo {
+    min-width: var(--tap);
+  }
   .undo-text {
     display: none; /* the arrow alone on a phone's top bar */
   }
