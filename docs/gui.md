@@ -46,7 +46,7 @@ the console's name in the top bar is followed by what goes wrong
 
 **Who sees what.** The machine running `tabula` is the engineer and sees
 every page (once signed in, when an engineer password is set). Other
-devices get a role from an access link: viewers see the Mixer, Channel,
+devices get a role from the engineer's QR code: viewers see the Mixer, Channel,
 Meters and Browser pages read-only; musicians only get their in-ear mix.
 Monitor, Routing, Patch list, FX, Scenes, USB, In-ears, Check, Record, CUE,
 Access and Connect are engineer pages. See [access](access.md).
@@ -830,17 +830,18 @@ See [recording](recording.md#live-cue).
 
 ## Access
 
-Make access links (with QR codes) for musicians, viewers and other engineer
-devices, and delete them to end that access. Set, change or remove the
-engineer password, and sign out the devices signed in with it. Each link
-and signed-in device says whether a page is open with it now (*Online*, with
-the device's address) or when it was last seen, and the links count those
-online: at the soundcheck, you see whose phone is on. See
-[access](access.md#who-is-online).
+Add musicians, viewers and other engineers, and connect their devices with
+QR codes that each work once. The devices are listed under their person, to
+disconnect one or all of them. Set, change or remove the
+engineer password, and sign out the devices signed in with it. Each person
+and device says whether a page is open with it now (*Online*, with
+the device's address) or when it was last seen, and the page counts the
+people online: at the soundcheck, you see whose phone is on. See
+[access](access.md#codes-and-devices).
 
 Opened as `#/access/tablet` (what the demo launchers open), the page starts
-with **Connect a tablet**: an engineer link named *Tablet*, made the first
-time and kept, its QR code with this computer's IP address, and the address
+with **Connect a tablet**: a code for an engineer named *Tablet*, added the
+first time, with this computer's IP address, and the address
 to type when the tablet cannot scan it.
 
 ## Connect
@@ -860,7 +861,7 @@ with the last one.
 clone says its commit, `dev 9f91019`, with a `+` when it holds changes not
 committed), since when (a tabula restarted during the show shows it), and
 where it keeps its files: its log, the sessions, the scene files and the
-access links. The version is also in the tooltip of the **tabula** logo, on
+accesses. The version is also in the tooltip of the **tabula** logo, on
 every page.
 
 **Updated while a page is open.** A page left open on a phone while tabula

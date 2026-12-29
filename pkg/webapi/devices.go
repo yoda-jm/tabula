@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -32,16 +33,39 @@ type Device struct {
 type Invite struct {
 	Token   string    `json:"token"`
 	Expires time.Time `json:"expires"`
+	Left    int       `json:"left,omitempty"` // seconds, as sent: the browser's clock may be wrong
 }
 
-// inviteFor is how long a code waits for its device.
-const inviteFor = 24 * time.Hour
+const (
+	// inviteFor is how long a code waits for its device: the engineer shows
+	// it to the person, and a photo of the screen must not be good for long.
+	inviteFor = 15 * time.Minute
+	// inviteAgain is the time left below which a code asked for again is a
+	// new one.
+	inviteAgain = 5 * time.Minute
+	// oldLinkFor is how long the secret of an older tabula's link is still
+	// accepted from the phones that hold it.
+	oldLinkFor = 30 * 24 * time.Hour
+)
+
+// hasToken tells whether g's token is accepted from a browser.
+func (g *Grant) hasToken(now time.Time) bool {
+	return g.Token != "" && (g.Session || now.Before(g.TokenUntil))
+}
 
 func newInvite(now time.Time) *Invite {
 	return &Invite{Token: randomString(18, base64.RawURLEncoding.EncodeToString), Expires: now.Add(inviteFor).UTC().Truncate(time.Second)}
 }
 
 func (v *Invite) valid(now time.Time) bool { return v != nil && now.Before(v.Expires) }
+
+// view is the code as the engineer's page gets it, nil when too old.
+func (v *Invite) view(now time.Time) *Invite {
+	if !v.valid(now) {
+		return nil
+	}
+	return &Invite{Token: v.Token, Expires: v.Expires, Left: int(v.Expires.Sub(now).Seconds())}
+}
 
 const (
 	// seenEvery limits how often using an access writes the access file.
@@ -57,10 +81,13 @@ func hashToken(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// deviceToken is what newDeviceToken makes: another value is not one of ours.
+var deviceToken = regexp.MustCompile(`^[A-Za-z0-9_-]{32}$`)
+
 func newDeviceToken() string { return randomString(24, base64.RawURLEncoding.EncodeToString) }
 
 // invite returns the code waiting for a device of the person id, a new one
-// if there is none or it is too old.
+// if there is none or it is about to be too old.
 func (a *access) invite(id string, now time.Time) (Invite, bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -68,7 +95,7 @@ func (a *access) invite(id string, now time.Time) (Invite, bool, error) {
 	if g == nil || g.Session {
 		return Invite{}, false, nil
 	}
-	if g.Invite.valid(now) {
+	if g.Invite.valid(now.Add(inviteAgain)) {
 		return *g.Invite, true, nil
 	}
 	g.Invite = newInvite(now)
@@ -97,16 +124,16 @@ func (a *access) inviteLocked(token string, now time.Time) *Grant {
 
 // useInvite uses a code up: the browser holding cookie becomes a device of
 // the person it is for. ok is false when the code is used or too old.
-func (a *access) useInvite(token, cookie, name string, now time.Time) (g Grant, dropped string, ok bool, err error) {
+func (a *access) useInvite(token, cookie, name string, now time.Time) (g Grant, device, dropped string, ok bool, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	p := a.inviteLocked(token, now)
 	if p == nil {
-		return Grant{}, "", false, nil
+		return Grant{}, "", "", false, nil
 	}
 	p.Invite = nil
 	dropped = p.addDevice(cookie, name, now)
-	return Grant{ID: p.ID, Name: p.Name, Role: p.Role, Bus: p.Bus}, dropped, true, a.saveLocked()
+	return Grant{ID: p.ID, Name: p.Name, Role: p.Role, Bus: p.Bus}, p.Devices[len(p.Devices)-1].ID, dropped, true, a.saveLocked()
 }
 
 // byCookie finds the access a cookie gives, and the device it was made for:
@@ -175,8 +202,8 @@ func (a *access) addDevice(id, name string, now time.Time) (cookie, dropped stri
 }
 
 // removeDevices removes the devices of the person id that match says. With
-// revoke, the code waiting for a device goes too, so that none of them comes
-// back with it. It returns the devices removed.
+// revoke, the code waiting for a device and the secret of an old link go
+// too, so that none of them comes back that way. It returns the devices removed.
 func (a *access) removeDevices(id string, match func(Device) bool, revoke bool) (removed []string, found bool, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -195,16 +222,15 @@ func (a *access) removeDevices(id string, match func(Device) bool, revoke bool) 
 	g.Devices = kept
 	if revoke {
 		g.Invite = nil
-	}
-	if len(kept) == 0 {
-		g.Token = "" // of the phones connected with an older tabula, if any is left
+		g.Token, g.TokenUntil = "", time.Time{}
 	}
 	return removed, true, a.saveLocked()
 }
 
-// used notes that a caller's device or session was used now.
+// used notes that a caller's device or session was used now, or an old link
+// by a browser that is not a device.
 func (a *access) used(c caller, now time.Time) error {
-	if c.Grant == nil || c.Device == "" && !c.Grant.Session {
+	if c.Grant == nil {
 		return nil
 	}
 	a.mu.Lock()
@@ -246,7 +272,7 @@ func signedInAs(w http.ResponseWriter, r *http.Request, cookie string) {
 // a link, as an older tabula set it: it stays connected.
 func (s *Server) adoptDevice(w http.ResponseWriter, r *http.Request) {
 	c := s.callerOf(r)
-	if c.Grant == nil || c.Grant.Session || c.Device != "" || !strings.HasPrefix(r.UserAgent(), "Mozilla/") {
+	if !adoptable(c, r) {
 		return
 	}
 	cookie, dropped, err := s.acc.addDevice(c.Grant.ID, browserName(r), time.Now())
@@ -256,6 +282,12 @@ func (s *Server) adoptDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	s.dropped(c.Grant.ID, dropped)
 	signedInAs(w, r, cookie)
+}
+
+// adoptable tells whether a caller is a browser with the secret of an old
+// link, and no cookie of its own yet.
+func adoptable(c caller, r *http.Request) bool {
+	return c.Grant != nil && !c.Grant.Session && c.Device == "" && strings.HasPrefix(r.UserAgent(), "Mozilla/")
 }
 
 func (s *Server) dropped(grant, device string) {
@@ -274,7 +306,7 @@ func (s *Server) addInvite(w http.ResponseWriter, r *http.Request) {
 	case !ok:
 		httpError(w, http.StatusNotFound, errors.New("no such person"))
 	default:
-		writeJSON(w, http.StatusOK, v)
+		writeJSON(w, http.StatusOK, v.view(time.Now()))
 	}
 }
 
@@ -314,7 +346,6 @@ func openPage(w http.ResponseWriter, r *http.Request, role Role) {
 // device. Opening it uses nothing up: a phone or a messaging app may open a
 // link by itself to show a preview.
 func (s *Server) getInvite(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
 	if s.invited(w, r) {
 		return
 	}
@@ -323,13 +354,21 @@ func (s *Server) getInvite(w http.ResponseWriter, r *http.Request) {
 		usedInvite(w)
 		return
 	}
-	if ck, err := r.Cookie(inviteCookie); err != nil || len(ck.Value) < 32 {
+	if ck, err := r.Cookie(inviteCookie); err != nil || !deviceToken.MatchString(ck.Value) {
 		http.SetCookie(w, &http.Cookie{Name: inviteCookie, Value: newDeviceToken(), Path: r.URL.Path, MaxAge: 3600,
-			HttpOnly: true, SameSite: http.SameSiteStrictMode})
+			HttpOnly: true, SameSite: http.SameSiteLaxMode})
 	}
 	what := map[Role]string{RoleMusician: "their in-ear mix", RoleViewer: "to watch the console", RoleEngineer: "full control of the console"}[g.Role]
-	invitePage(w, http.StatusOK, `<h1>`+html.EscapeString(g.Name)+`</h1><p>Connect this device: `+what+`.</p>`+
-		`<form method="post"><button>Connect</button></form><p class="muted">This code connects one device.</p>`)
+	name := html.EscapeString(g.Name)
+	if c := callerFrom(r); c.Role == RoleEngineer && (c.Local || c.Grant != nil) {
+		invitePage(w, http.StatusOK, `<h1>This is the engineer&#39;s browser</h1><p>Scan the code with the device of `+name+` instead.</p>`+
+			`<p class="muted">Connecting here signs the engineer out of this browser: it becomes a device of `+name+`.</p>`+
+			`<form method="post"><button class="other">Connect here anyway</button></form>`)
+		return
+	}
+	invitePage(w, http.StatusOK, `<h1>`+name+`</h1><p>Connect this device: `+what+`.</p>`+
+		`<form method="post"><button>Connect</button></form><p class="muted">This code connects one device. `+
+		`Opened in a scanner or a messaging app? Open it in your browser first: the app may forget it.</p>`)
 }
 
 // postInvite connects the device and uses the code up.
@@ -338,10 +377,10 @@ func (s *Server) postInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cookie := newDeviceToken() // for a script, which has not opened the page
-	if ck, err := r.Cookie(inviteCookie); err == nil && len(ck.Value) >= 32 {
+	if ck, err := r.Cookie(inviteCookie); err == nil && deviceToken.MatchString(ck.Value) {
 		cookie = ck.Value
 	}
-	g, dropped, ok, err := s.acc.useInvite(r.PathValue("token"), cookie, browserName(r), time.Now())
+	g, device, dropped, ok, err := s.acc.useInvite(r.PathValue("token"), cookie, browserName(r), time.Now())
 	switch {
 	case err != nil:
 		httpError(w, http.StatusInternalServerError, err)
@@ -354,6 +393,7 @@ func (s *Server) postInvite(w http.ResponseWriter, r *http.Request) {
 	if err := s.leaveDevice(callerFrom(r)); err != nil { // it was somebody else's
 		s.log.Warn("access file", "err", err)
 	}
+	s.hub.connected(g.ID, device, clientIP(r))
 	s.log.Info("device connected", "access", g.Name, "device", browserName(r))
 	setAccessCookie(w, cookie)
 	openPage(w, r, g.Role)
@@ -361,16 +401,24 @@ func (s *Server) postInvite(w http.ResponseWriter, r *http.Request) {
 
 func usedInvite(w http.ResponseWriter) {
 	invitePage(w, http.StatusForbidden, `<h1>This code does not work any more</h1>`+
-		`<p>A code connects one device, within a day. Ask the engineer for a new one.</p>`)
+		`<p>A code connects one device, within 15 minutes. Ask the engineer for a new one.</p>`+
+		`<p class="muted">If this phone was connected in a scanner or a messaging app, that app may have forgotten it: `+
+		`scan the new code with the camera, or open it in your browser.</p>`)
 }
 
 func invitePage(w http.ResponseWriter, status int, body string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	// The address is the code: no other site gets it. Not "no-referrer", with
+	// which the browser sends the form with "Origin: null", refused as coming
+	// from another site.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	w.WriteHeader(status)
 	fmt.Fprint(w, `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>tabula</title><style>`+
 		`body{font:18px system-ui;background:#0d0f14;color:#e8eaf0;margin:0;padding:15vh 24px;text-align:center}`+
 		`h1{font-size:28px;overflow-wrap:anywhere}.muted{color:#9aa1b0;font-size:15px}`+
 		`button{font:600 22px system-ui;padding:18px 48px;margin:16px 0;border:0;border-radius:12px;background:#f0b13c;color:#111}`+
+		`button.other{background:#2a2e39;color:inherit;font-size:17px;padding:12px 24px}`+
 		`</style><body>`+body)
 }
 
@@ -420,5 +468,23 @@ func (s *Server) endDevices(w http.ResponseWriter, r *http.Request, match func(D
 	}
 	s.hub.kickDevices(id, removed)
 	s.log.Info("devices disconnected", "id", id, "devices", len(removed))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteOldLink stops accepting the secret of the link an older tabula made
+// for a person: the phones that hold it and are not devices yet go.
+func (s *Server) deleteOldLink(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	_, found, err := s.acc.removeDevices(id, func(Device) bool { return false }, true)
+	switch {
+	case err != nil:
+		httpError(w, http.StatusInternalServerError, err)
+		return
+	case !found:
+		httpError(w, http.StatusNotFound, errors.New("no such person"))
+		return
+	}
+	s.hub.kickDevices(id, nil)
+	s.log.Info("old link ended", "id", id)
 	w.WriteHeader(http.StatusNoContent)
 }

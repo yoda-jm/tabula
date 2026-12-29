@@ -109,14 +109,14 @@ On the machine itself, open <http://localhost:8033>.
    for instance `192.168.1.20`, and open `http://192.168.1.20:8033` on the
    tablet. The page should say **No access**: the tablet reaches tabula,
    it just has no role yet.
-3. On the laptop, open the **Access** page, make a link with the role
-   **engineer** (or **viewer**, or **musician** with their bus), and scan its
-   **QR code** with the tablet. The tablet remembers it; it does not need the
-   link again. (`http://localhost:8033/#/access/tablet` makes an engineer link
-   named *Tablet* and shows its QR code first, as the launcher does.)
+3. On the laptop, open the **Access** page, add a person with the role
+   **engineer** (or **viewer**, or **musician** with their bus), scan the
+   **QR code** with the tablet and tap **Connect**. The code works once; the
+   tablet remembers it. (`http://localhost:8033/#/access/tablet` adds an
+   engineer named *Tablet* and shows the QR code first, as the launcher does.)
 
 That is the normal way: the machine running tabula is the engineer, every
-other device gets its role from a link (see [access](access.md)). For a quick
+other device gets its role from a code (see [access](access.md)). For a quick
 test at home, `-guest engineer` gives full control to every device on the
 network without a link:
 
@@ -162,8 +162,8 @@ Check, in this order:
 
 The laptop's address on the network the tablet uses, with `:8033` at the
 end: `http://192.168.1.20:8033`. tabula does not print it in its log; the
-easiest is the **Access** page, whose links (and QR codes) carry it, so a
-scanned link always has the right one. To find it by hand:
+easiest is the **Access** page, whose QR codes carry it, so a
+scanned code always has the right one. To find it by hand:
 
 - *macOS*: *System Settings → Wi-Fi → Details…* next to the network, or in
   a Terminal `ipconfig getifaddr en0` (Wi-Fi on most Macs; `en1` on some).
@@ -178,9 +178,9 @@ answer `.local` names: use the IP address then.
 
 ### The tablet shows "No access"
 
-It reaches tabula, but has no role: by default, a device without an access
-link gets none. Make an **engineer** (or viewer) link on the **Access** page
-of the laptop and scan its QR code with the tablet, or start tabula with
+It reaches tabula, but has no role: by default, a device not connected
+gets none. Add an **engineer** (or viewer) on the **Access** page
+of the laptop and scan the QR code with the tablet, or start tabula with
 `-guest viewer` (anyone on the network can watch) or `-guest engineer`
 (anyone can change everything; for a test at home only).
 

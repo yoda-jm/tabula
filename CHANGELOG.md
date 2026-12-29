@@ -3,12 +3,14 @@
 ## Unreleased
 
 ### tabula
-- **The Access page lists each person's devices**, and disconnects one of
-  them or all of them at once, open pages included. Every phone that opens
-  a link is now a device of its own (*Safari on iPhone*, last seen);
-  disconnecting it can replace the link too, so the old QR code does not
-  let it back in, while the person's other devices stay connected
-  (`DELETE /api/access/{id}/devices`). Phones connected before stay so.
+- **A QR code connects one device, then is used up**. On the Access page,
+  **Connect a device** shows a code that works once, within 15 minutes, and
+  the page says at once which device took it. Every phone is listed under
+  its person (*Safari on iPhone*, last seen) and is disconnected on its
+  own, or all of a person's at once, open pages included.
+- **Links made before connect nobody any more**, printed QR codes included.
+  Phones that opened one stay connected and are listed once they load the
+  page, within 30 days.
 - **Sign out all the others** for the devices signed in with the engineer
   password, whose last use is remembered when tabula stops.
 - **Initialize**, a new tab of the Scenes page: the console's three ways

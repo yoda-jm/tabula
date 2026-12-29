@@ -46,8 +46,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, ready fun
 		sessions = fs.String("sessions", "sessions", "directory where recorded sessions are kept")
 		scenes   = fs.String("scenes", "scenes", "directory of the scene files (.scn) to load into the console, or to save it as")
 		record   = fs.Bool("record", false, "record from the start (stops on exit): the audio tracks at once when they are on, the console once connected and synced")
-		accessF  = fs.String("access", "access.json", "file keeping the access links made on the Access page")
-		guest    = fs.String("guest", "none", "role of other devices without an access link: none, viewer or engineer")
+		accessF  = fs.String("access", "access.json", "file keeping the people, devices and password of the Access page")
+		guest    = fs.String("guest", "none", "role of other devices, not connected on the Access page: none, viewer or engineer")
 		resetPw  = fs.Bool("reset-password", false, "remove the engineer password (and its sessions) from the access file, then exit")
 		hosts    = fs.String("allowed-hosts", "", "other host names the GUI is opened by, comma-separated (a DNS name, a reverse proxy); IP addresses, localhost and this machine's name always work")
 		logF     = fs.String("log", "", `file the log is appended to, besides the terminal (default tabula.log in the -sessions directory; "none": the terminal only)`)
@@ -120,7 +120,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, ready fun
 	}
 	guestRole, err := webapi.ParseRole(*guest)
 	if err == nil && guestRole == webapi.RoleMusician {
-		err = errors.New("a musician needs an access link (their mix)")
+		err = errors.New("a musician is added on the Access page (with their mix)")
 	}
 	if err != nil {
 		log.Error("-guest", "err", err)

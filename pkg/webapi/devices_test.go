@@ -99,6 +99,10 @@ func TestCodeConnectsOneDevice(t *testing.T) {
 			t.Fatalf("preview: %d", w.Code)
 		}
 	}
+	// With "no-referrer", browsers send the form with "Origin: null", which is refused.
+	if p := from(h, phone, "GET", "/a/"+code, "", "").Header().Get("Referrer-Policy"); p != "same-origin" {
+		t.Errorf("Referrer-Policy %q", p)
+	}
 	first, second := from(h, phone, "GET", "/a/"+code, "", ""), from(h, other, "GET", "/a/"+code, "", "")
 	w := tap(h, phone, code, "", first)
 	a := cookieOf(w)
@@ -118,6 +122,13 @@ func TestCodeConnectsOneDevice(t *testing.T) {
 		t.Errorf("after: %+v", st)
 	}
 
+	// Once disconnected, trying the used code again brings nothing back.
+	from(h, here, "DELETE", "/api/access/"+g.ID+"/devices/"+st.Devices[0].ID, "", "")
+	if w := tap(h, phone, code, "", first); w.Code != http.StatusForbidden {
+		t.Errorf("a used code after disconnecting: %d", w.Code)
+	}
+	a = scan(t, h, phone, newCode(t, h, g.ID), "")
+
 	// A device of Theo opening Theo's next code leaves it for another one.
 	code = newCode(t, h, g.ID)
 	if w := from(h, phone, "GET", "/a/"+code, "", a); w.Code != http.StatusSeeOther {
@@ -135,8 +146,25 @@ func TestCodeConnectsOneDevice(t *testing.T) {
 	if w := from(h, phone, "POST", "/a/"+code, "", ""); w.Code != http.StatusForbidden {
 		t.Errorf("old code: %d", w.Code)
 	}
-	if newCode(t, h, g.ID) == code {
+	next := newCode(t, h, g.ID)
+	if next == code {
 		t.Error("an old code is given again")
+	}
+
+	// A cookie of another shape than ours is not taken as the device's.
+	req := httptest.NewRequest("POST", "/a/"+next, nil)
+	req.Host = "192.0.2.1:8033"
+	weak := strings.Repeat("=", 32)
+	req.AddCookie(&http.Cookie{Name: inviteCookie, Value: weak})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if c := cookieOf(rec); c == "" || c == weak {
+		t.Errorf("the device's cookie: %q", c)
+	}
+
+	// The engineer's own browser is warned, not connected in passing.
+	if w := from(h, here, "GET", "/a/"+newCode(t, h, g.ID), "", ""); !strings.Contains(w.Body.String(), "engineer&#39;s browser") {
+		t.Errorf("the engineer opens a code: %s", w.Body)
 	}
 }
 
@@ -249,6 +277,11 @@ func TestAdoptDevice(t *testing.T) {
 	api, h, g := linkServer(t)
 	const secret = "the-link-of-an-older-tabula"
 	api.acc.data.Grants[0].Token = secret
+	api.acc.saveLocked()
+	api.SetAccessFile(api.acc.path) // as this tabula starting on the older one's file
+	if st := accessOf(t, h, here, "").Grants[0]; time.Until(st.TokenUntil) < oldLinkFor-time.Minute || st.Token != "" {
+		t.Errorf("the old link: %+v", st)
+	}
 	if w := from(h, other, "GET", "/a/"+secret, "", ""); w.Code != http.StatusForbidden {
 		t.Errorf("the old link: %d", w.Code)
 	}
@@ -263,10 +296,44 @@ func TestAdoptDevice(t *testing.T) {
 	if n := len(api.acc.snapshot().Grants[0].Devices); n != 1 {
 		t.Errorf("%d devices", n)
 	}
-	from(h, here, "DELETE", "/api/access/"+g.ID+"/devices", "", "")
-	if v := whoFor(t, h, phone, secret); v.Role != RoleNone {
-		t.Errorf("the old secret after disconnecting everything: %+v", v)
+	// A script holding the secret is no device, but its use shows.
+	remote(h, "GET", "/api/whoami", "", secret)
+	if st := accessOf(t, h, here, "").Grants[0]; len(st.Devices) != 1 || st.Seen.IsZero() {
+		t.Errorf("a script with the old secret: %+v", st)
 	}
+
+	refused := func(what string) {
+		t.Helper()
+		if w := from(h, phone, "GET", "/api/record", "", secret); w.Code != http.StatusForbidden {
+			t.Errorf("the old secret %s: %d", what, w.Code)
+		}
+		if st := accessOf(t, h, here, "").Grants[0]; !st.TokenUntil.IsZero() {
+			t.Errorf("still shown %s: %+v", what, st)
+		}
+	}
+	old := func(until time.Time) {
+		api.acc.mu.Lock()
+		api.acc.data.Grants[0].Token, api.acc.data.Grants[0].TokenUntil = secret, until
+		api.acc.mu.Unlock()
+	}
+	old(time.Now().Add(-time.Second))
+	refused("past its end")
+
+	old(time.Now().Add(time.Hour))
+	if w := from(h, here, "DELETE", "/api/access/"+g.ID+"/old-link", "", ""); w.Code != http.StatusNoContent {
+		t.Errorf("end the old link: %d", w.Code)
+	}
+	refused("once ended")
+	if v := whoFor(t, h, phone, own); v.Role != RoleMusician {
+		t.Errorf("the device after ending the old link: %+v", v)
+	}
+
+	// Disconnecting one device of two ends it too.
+	old(time.Now().Add(time.Hour))
+	api.acc.addDevice(g.ID, "tablet", time.Now())
+	d := api.acc.snapshot().Grants[0].Devices
+	from(h, here, "DELETE", "/api/access/"+g.ID+"/devices/"+d[1].ID, "", "")
+	refused("after disconnecting a device")
 }
 
 func TestDeviceLastUse(t *testing.T) {
@@ -325,7 +392,7 @@ func TestDisconnectEndsStream(t *testing.T) {
 	}
 	a, _, _ := api.acc.addDevice(g.ID, "phone", time.Now())
 	b, _, _ := api.acc.addDevice(g.ID, "tablet", time.Now())
-	api.acc.data.Grants[0].Token = "old" // of a phone connected by an older tabula
+	api.acc.data.Grants[0].Token, api.acc.data.Grants[0].TokenUntil = "old", time.Now().Add(time.Hour) // of a phone connected by an older tabula
 	first, second, old := stream(a), stream(b), stream("old")
 	d := api.acc.snapshot().Grants[0].Devices
 	if v := api.hub.online(); v.Grants[g.ID].Streams != 3 || v.Devices[d[0].ID].Streams != 1 {

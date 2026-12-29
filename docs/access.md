@@ -16,8 +16,8 @@ role:
 
 The machine running `tabula` is the engineer, unless an
 [engineer password](#engineer-password) is set: then every browser signs in
-with it, that machine included. Other devices get their role from an
-**access link** the engineer makes for them; without one they get the guest
+with it, that machine included. Other devices are connected with a **QR
+code** the engineer shows for their person; the others get the guest
 role, none by default (`-guest viewer` lets anyone on the network watch,
 `-guest engineer` gives everyone full control as before).
 
@@ -30,34 +30,36 @@ role, none by default (`-guest viewer` lets anyone on the network watch,
    tabula -http :8033 -console 192.168.1.62
    ```
 
-2. On the **Access** page, make a link for each musician: their name and
+2. On the **Access** page, add each musician: their name and
    the bus of their in-ear mix (the list shows the bus names from the
    console). Viewers and a second engineer device (a tablet at front of
-   house) get links of their role.
-3. Show the link's **QR code**: the musician scans it with their phone,
-   which opens their mix. The phone remembers the access (a cookie); the
-   musician does not need the link again.
+   house) are added with their role.
+3. Show the **QR code**: the musician scans it with their phone and taps
+   **Connect**, which opens their mix. The code is used up, and the page
+   says which device took it. The phone remembers the access (a cookie);
+   the musician does not need a code again.
+4. For another device of the same person, **Connect a device** shows
+   another code.
 
-![The Access page: settings, the engineer password, a new link, and the people with the devices each one connected](img/access-page.png)
+![The Access page: settings, the engineer password, the people with their devices, and the QR code that connects one more](img/access-page.png)
 
-Links are made of the address of this machine and a secret: when the
+Codes hold the address of this machine: when the
 laptop has several addresses (Wi-Fi and Ethernet), pick the one the phones
-use in **Links use**.
+use in **QR codes use**.
 
-**Links that survive a new IP address.** A venue's network can give the
-laptop another IP address than at the last show, and links made with the
-old one stop working. When the laptop's name answers on the network
+**Phones that stay connected at another venue.** A venue's network can give
+the laptop another IP address than at the last show. A phone keeps its
+access for the address it was connected with: at another one, it needs a
+new code. When the laptop's name answers on the network
 (`actarus.local`: avahi on Linux, Bonjour on macOS, Windows 10 and later),
-links use it instead, and keep working whatever address the laptop gets.
-tabula checks it before offering it: it asks the network for the name, the
-way phones do, and uses it only if the answer is an address of this
+codes use it instead, and phones stay connected whatever address the laptop
+gets. tabula checks it before offering it: it asks the network for the name,
+the way phones do, and uses it only if the answer is an address of this
 machine (checked again every minute; when tabula listens on all its
-addresses, `-http :8033`). **Links use the laptop's name** switches between
-the name and the IP address: a phone that cannot open `.local` names (some
-older Android phones, a Wi-Fi that blocks them) needs the IP address. The
-choice is remembered by the browser. A phone that scanned a link once
-keeps its access (a cookie per address: a phone that used the IP link and
-then opens the name link signs in again with the link).
+addresses, `-http :8033`). **QR codes use the laptop's name** switches
+between the name and the IP address: a phone that cannot open `.local` names
+(some older Android phones, a Wi-Fi that blocks them) needs the IP address.
+The choice is remembered by the browser.
 
 ## The musician's page
 
@@ -114,7 +116,7 @@ write, so this holds for anything talking to its API, not only its pages.
 
 ## Who is online
 
-The Access page says, for each link, each device that opened it and each
+The Access page says, for each person, each of their devices and each
 signed-in device, whether a page is
 open with it now (*Online*, with the address of the device) or when it was
 last seen, and the *People and their devices* card counts the people online: at the soundcheck, you
@@ -123,39 +125,50 @@ to `tabula`; a phone that closes it, or whose screen locks for long, goes
 offline. A phone that drops off the Wi-Fi sends nothing more: on Linux,
 `tabula` closes its connection once 20 s of data go unanswered, so it shows
 offline within half a minute (elsewhere the system takes longer). *Last
-seen* of a device is remembered when `tabula` stops, to within an hour. Devices open without a link (with
+seen* of a device is remembered when `tabula` stops, to within an hour. Devices open without being connected (with
 `-guest viewer`) are listed by address.
 
-## Devices
+## Codes and devices
 
-Each phone, tablet or browser that opens a link becomes a device of that
-person, listed under their name: *Safari on iPhone*, *Chrome on Android*.
-Nothing is asked of the musician, no account and no email.
+A code connects **one device**. Nothing is asked of the musician, no account
+and no email. The device is then listed under their name: *Safari on
+iPhone*, *Chrome on Android*.
 
+- A code works once, within 15 minutes. Opening it uses nothing up, only
+  **Connect** does: a phone or a messaging app may open a link by itself to
+  preview it.
+- When a code is used, the page says by which device, at once: if it is not
+  the right one, disconnect it and show another code.
+- Scan with the phone's **camera**, which opens the usual browser. A QR
+  scanner (the one of the iPhone's Control Centre) or a messaging app may
+  open the page in a browser of its own and forget it when closed: the code
+  is used up, and the phone needs another one.
 - **Disconnect** ends one device at once, its open pages included; the
-  person's other devices stay connected.
+  person's other devices stay connected. It comes back only with a new code.
 - **Disconnect all of Theo's devices** (with two or more) ends them all.
-  An engineer using a link keeps the device in use: *Disconnect all the
-  others*.
-- Both ask whether to **replace the link** too, ticked by default: the old
-  link and its QR code then open nothing, so the device cannot come back
-  with them. Untick it to keep the link, for a printed QR code, or a phone
-  that is only being tidied away: whoever has the link can connect again.
-- A device that leaves (**Options → Leave**) goes from the list. A browser
-  that forgets its cookies (a private window) is a new device each time;
-  a link keeps 50 devices at most, the one unused for the longest goes.
-- A phone that opened its link with an older `tabula` stays connected, and
-  is listed the next time it loads the page.
+  An engineer connected with a code keeps the device in use: *Disconnect
+  all the others*.
+- A device that leaves (**Options → Leave**) goes from the list. A phone
+  whose browser data is cleared needs a new code. A person keeps 50 devices
+  at most, the one unused for the longest goes.
 
-## Managing links
+**Links made by tabula 0.4 or older** could be opened by any number of
+devices. They connect nobody any more, printed QR codes included. The phones
+that opened one stay connected, and are listed once they load the page.
+Those that have not done so within 30 days of the update are disconnected,
+and so are they when one of the person's devices is disconnected, or with
+**End the old link now**. Until then the page says when an old link was last
+used by something not listed.
 
-- **Delete** ends an access at once: the pages opened with it stop and show
-  "no access".
+## Managing people
+
+- **Delete** removes a person and disconnects their devices at once: their
+  pages stop and show "no access".
 - Accesses are kept in `access.json` (or the file given with `-access`),
   readable by its owner only since it holds the secrets. For a device it
   keeps the browser and system, the dates and a hash of its cookie, not its
   address.
-- Changes made through a link are recorded with its name (`web Theo`) in
+- Changes made by a person are recorded with their name (`web Theo`) in
   [recorded sessions](recording.md), so a replay shows who moved what.
 
 ## Engineer password
@@ -169,8 +182,8 @@ signs out.
 ![The engineer password and the signed-in devices on the Access page](img/access-password.png)
 
 - A browser without access shows the sign-in page: the engineer types the
-  password there. Musicians and viewers still use their links, which work
-  as before (and so do engineer links).
+  password there. Musicians and viewers still use their codes (and so do
+  other engineers added on the page).
 
   ![The sign-in page on a phone](img/sign-in.png)
 
@@ -189,7 +202,7 @@ signs out.
   never in clear.
 - **Lost it?** Stop `tabula` and run `tabula -reset-password` (with the same
   `-access` file if you use one): the password and the signed-in devices are
-  removed, the links are kept, and the machine is the engineer again.
+  removed, the people are kept, and the machine is the engineer again.
 - A password and `-guest engineer` (everyone is the engineer) do not go
   together: `tabula` refuses to start with both, and the Access page does
   not offer the password then.
@@ -200,16 +213,16 @@ signs out.
 
 ## Security
 
-`tabula` uses plain HTTP on the local network. Anyone holding a link, or
-able to read the network traffic, has that access (the password included,
-when signing in from another device); delete a link to revoke it, or
-disconnect a device and replace the link. Without
+`tabula` uses plain HTTP on the local network. Anyone
+able to read the network traffic has the access of the devices they see (the
+password included, when signing in from another device), and a code that
+works once does not change that; disconnect a device to revoke it. Without
 an engineer password, every request from the machine itself is the
 engineer's: anyone at the laptop has full control, and behind a reverse
 proxy on that machine (to add HTTPS, say) **every** request comes from the
 machine itself, so every device would be the engineer: set a password
 then. In any case, do not expose `tabula` beyond the band's network (no port
-forwarding). An engineer link or a session from another device controls
+forwarding). An engineer's device or a session from another device controls
 the console and the recordings but cannot make `tabula` run a program of
 its choice: a custom audio recorder command is only accepted from the
 engineer on the machine itself (signed in there when a password is set;
@@ -219,7 +232,7 @@ behind a reverse proxy, from any engineer).
 sends its requests from the laptop too. `tabula` refuses what such a page
 could do with it:
 
-- A request that changes something (a write, a link, the password, the
+- A request that changes something (a write, a code, the password, the
   recorder) coming from a page of another site is refused: the browser says
   where a request comes from (`Sec-Fetch-Site`, `Origin`). Requests without
   those headers, from `curl` or a script, are not browser pages and pass.

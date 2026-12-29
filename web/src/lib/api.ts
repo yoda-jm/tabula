@@ -140,7 +140,7 @@ export interface StateNode {
 }
 
 export interface Change extends ValueView {
-  /** "console", "local" (this tabula's engineer) or "web <name>" (an access link) */
+  /** "console", "local" (this tabula's engineer) or "web <name>" (a person of the Access page) */
   origin: string;
 }
 
@@ -154,7 +154,7 @@ export interface Whoami {
   bus?: number;
   buses?: number[];
   local: boolean;
-  /** signed in with an access link */
+  /** a device of a person of the Access page */
   link: boolean;
   /** signed in with the engineer password */
   session?: boolean;
@@ -170,15 +170,26 @@ export interface Grant {
   bus?: number;
   /** a device signed in with the engineer password (its token is not shown) */
   session?: boolean;
-  token: string;
   created: string;
-  /** a session's last use, right to within an hour */
+  /** the code waiting for a device */
+  invite?: Invite;
+  /** an older tabula's link still lets the phones that opened it in, until then */
+  token_until?: string;
+  /** last use of a session, or of an old link by a browser not listed; right to within an hour */
   seen?: string;
-  /** the devices that opened the link */
+  /** the devices connected with a code */
   devices?: Device[];
 }
 
-/** Device is a browser that opened an access link. */
+/** Invite is a code that connects one device: the link /a/<token>. */
+export interface Invite {
+  token: string;
+  expires: string;
+  /** seconds left when it was sent */
+  left: number;
+}
+
+/** Device is a browser connected with a code. */
 export interface Device {
   id: string;
   /** the browser and its system: "Safari on iPhone" */
@@ -202,21 +213,21 @@ export interface Presence {
 export interface Online {
   /** by access; one not opened since tabula started is left out */
   grants: Record<string, Presence>;
-  /** by device of a link, the same */
+  /** by device of a person, the same */
   devices: Record<string, Presence>;
   /** the addresses of devices open without an access */
   guests: string[];
 }
 
 export interface AccessStatus {
-  /** access links and signed-in devices */
+  /** people and signed-in devices */
   grants: Grant[];
   musicians_can_write: boolean;
   /** an engineer password is set */
   password: boolean;
   /** the access of this browser, if any */
   current?: string;
-  /** the device this browser is, when it uses a link */
+  /** the device this browser is, when it is a person's */
   current_device?: string;
   guest: Role;
   /** where other devices reach this tabula */
@@ -324,14 +335,18 @@ export const accessApi = {
   add: (name: string, role: Role, bus?: number) => call<Grant>("POST", "/api/access", { name, role, bus }),
   remove: (id: string) => call<void>("DELETE", "/api/access/" + encodeURIComponent(id)),
   /**
-   * disconnect ends one device of a link, or all of them but this browser;
-   * newLink replaces the link too, so the old one opens nothing any more
+   * disconnect ends one device of a person, or all of them but this browser,
+   * and the code waiting for a device
    */
-  disconnect: (id: string, device: string | undefined, newLink: boolean) =>
+  disconnect: (id: string, device?: string) =>
     call<void>(
       "DELETE",
-      `/api/access/${encodeURIComponent(id)}/devices${device ? "/" + encodeURIComponent(device) : ""}${newLink ? "?new_link=true" : ""}`,
+      `/api/access/${encodeURIComponent(id)}/devices${device ? "/" + encodeURIComponent(device) : ""}`,
     ),
+  /** endOldLink stops letting in the phones that hold an older tabula's link and are not listed */
+  endOldLink: (id: string) => call<void>("DELETE", `/api/access/${encodeURIComponent(id)}/old-link`),
+  /** invite gives the code that connects one more device of a person */
+  invite: (id: string) => call<Invite>("POST", `/api/access/${encodeURIComponent(id)}/invite`, {}),
   settings: (musicians_can_write: boolean) => call<AccessStatus>("POST", "/api/access/settings", { musicians_can_write }),
   /** password sets, changes or (empty) removes the engineer password; current is needed when one is set */
   password: (current: string, password: string) => call<AccessStatus>("POST", "/api/access/password", { current, password }),

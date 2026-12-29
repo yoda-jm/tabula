@@ -1,7 +1,7 @@
 // Hash routes: #/mixer, #/channel/ch/01, #/meters, #/monitor, #/routing,
 // #/patchlist, #/fx (#/fx/5: FX slot 5), #/scenes, #/usb, #/browser, #/check,
 // #/record, #/cue (live CUE), #/guided (the guided soundcheck), #/connect, #/mix (a musician's in-ear mix; #/mix/3 shows bus 3 to
-// the engineer), #/access (#/access/tablet: with a link and its QR code for a
+// the engineer), #/access (#/access/tablet: with a QR code for a
 // tablet first, the page the demo launchers open).
 
 import { useCallback, useEffect, useState } from "react";

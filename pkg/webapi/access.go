@@ -88,12 +88,14 @@ type Grant struct {
 	// Token is a session's cookie, never sent to another browser. A person
 	// added by an older tabula has one too, the secret of the link their
 	// phones hold: it connects nobody any more, but those phones stay
-	// connected and become devices (adoptDevice).
-	Token   string    `json:"token,omitempty"`
-	Invite  *Invite   `json:"invite,omitempty"` // person: the code waiting for a device
-	Created time.Time `json:"created"`
-	Seen    time.Time `json:"seen,omitzero"`     // session: last use, right to within seenEvery
-	Devices []Device  `json:"devices,omitempty"` // person: the browsers connected
+	// connected and become devices (adoptDevice), until TokenUntil or until
+	// one of the person's devices is disconnected.
+	Token      string    `json:"token,omitempty"`
+	TokenUntil time.Time `json:"token_until,omitzero"`
+	Invite     *Invite   `json:"invite,omitempty"` // person: the code waiting for a device
+	Created    time.Time `json:"created"`
+	Seen       time.Time `json:"seen,omitzero"`     // session, or old link without a device: last use, right to within seenEvery
+	Devices    []Device  `json:"devices,omitempty"` // person: the browsers connected
 }
 
 type accessData struct {
@@ -131,6 +133,16 @@ func (a *access) load(path string) error {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	a.data = d
+	changed := false
+	for i := range a.data.Grants {
+		if g := &a.data.Grants[i]; !g.Session && g.Token != "" && g.TokenUntil.IsZero() {
+			g.TokenUntil = time.Now().Add(oldLinkFor).UTC().Truncate(time.Second)
+			changed = true
+		}
+	}
+	if changed {
+		return a.saveLocked()
+	}
 	return nil
 }
 
@@ -155,7 +167,7 @@ func (a *access) byToken(token string) (Grant, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, g := range a.data.Grants {
-		if g.Token != "" && subtle.ConstantTimeCompare([]byte(g.Token), []byte(token)) == 1 {
+		if g.hasToken(time.Now()) && subtle.ConstantTimeCompare([]byte(g.Token), []byte(token)) == 1 {
 			g.Devices = nil // shared with the list: read under the lock only
 			return g, true
 		}
@@ -228,7 +240,7 @@ func (a *access) snapshot() accessData {
 // SetAccessFile keeps the accesses in path (JSON), loading those it holds.
 func (s *Server) SetAccessFile(path string) error { return s.acc.load(path) }
 
-// SetGuestRole sets the role of other devices without an access link.
+// SetGuestRole sets the role of devices not connected on the Access page.
 func (s *Server) SetGuestRole(r Role) {
 	s.acc.mu.Lock()
 	s.acc.guest = r
@@ -298,7 +310,9 @@ func callerFrom(r *http.Request) caller {
 func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := s.callerOf(r)
-		s.noteUse(c)
+		if !adoptable(c, r) || r.URL.Path != "/api/whoami" { // else it becomes a device right away
+			s.noteUse(c)
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			need, ok := routeRoles[r.Method+" "+r.URL.Path]
 			if !ok {
@@ -434,10 +448,12 @@ type accessView struct {
 func (s *Server) accessStatus(r *http.Request) accessView {
 	d := s.acc.snapshot()
 	for i := range d.Grants {
-		d.Grants[i].Token = "" // for its browsers only
-		if !d.Grants[i].Invite.valid(time.Now()) {
-			d.Grants[i].Invite = nil
+		g := &d.Grants[i]
+		if !g.hasToken(time.Now()) {
+			g.TokenUntil = time.Time{}
 		}
+		g.Token = "" // for its browsers only
+		g.Invite = g.Invite.view(time.Now())
 		for j := range d.Grants[i].Devices {
 			d.Grants[i].Devices[j].Hash = ""
 		}
@@ -515,6 +531,7 @@ func (s *Server) addAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("access added", "name", g.Name, "role", g.Role, "bus", g.Bus)
+	g.Invite = g.Invite.view(time.Now())
 	writeJSON(w, http.StatusCreated, g)
 }
 
@@ -555,6 +572,7 @@ func (s *Server) accessRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /a/{token}", s.getInvite)
 	mux.HandleFunc("POST /a/{token}", s.postInvite)
 	mux.HandleFunc("POST /api/access/{id}/invite", s.addInvite)
+	mux.HandleFunc("DELETE /api/access/{id}/old-link", s.deleteOldLink)
 	mux.HandleFunc("GET /api/whoami", s.getWhoami)
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("POST /api/login", s.postLogin)

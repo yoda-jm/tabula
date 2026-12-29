@@ -214,7 +214,7 @@ function AboutCard() {
         <dd>
           <code>{about.scenes}</code>
         </dd>
-        <dt>Access links</dt>
+        <dt>Accesses</dt>
         <dd>{about.access ? <code>{about.access}</code> : <span className="muted">kept in memory only</span>}</dd>
         <dt>GUI</dt>
         <dd>

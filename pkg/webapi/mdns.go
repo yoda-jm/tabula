@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// The machine's name on the local network: an access link made with
+// The machine's name on the local network: a QR code made with
 // http://actarus.local:8033 keeps working when a venue hands the laptop
 // another IP address. It is offered only once checked: a multicast DNS
 // query for the name (as phones resolve .local names) must be answered
