@@ -250,6 +250,15 @@ func waitText(secs int) string {
 
 // deviceName names a session after the browser, its system and its address.
 func deviceName(r *http.Request) string {
+	where := clientIP(r)
+	if isLoopback(r.RemoteAddr) {
+		where = "this machine"
+	}
+	return fmt.Sprintf("%s (%s)", browserName(r), where)
+}
+
+// browserName names a browser and its system, as it claims to be.
+func browserName(r *http.Request) string {
 	ua := r.UserAgent()
 	browser := "A browser"
 	for _, b := range []struct{ key, name string }{
@@ -271,11 +280,7 @@ func deviceName(r *http.Request) string {
 			break
 		}
 	}
-	where := clientIP(r)
-	if isLoopback(r.RemoteAddr) {
-		where = "this machine"
-	}
-	return fmt.Sprintf("%s%s (%s)", browser, system, where)
+	return browser + system
 }
 
 func setAccessCookie(w http.ResponseWriter, token string) {
@@ -286,6 +291,9 @@ func setAccessCookie(w http.ResponseWriter, token string) {
 // signIn makes a session for the request's device and hands it its cookie;
 // r then reads as signed in.
 func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
+	if err := s.leaveDevice(callerFrom(r)); err != nil {
+		return err
+	}
 	g, err := s.acc.addSession(deviceName(r))
 	if err != nil {
 		return err

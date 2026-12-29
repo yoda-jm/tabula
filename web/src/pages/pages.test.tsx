@@ -18,7 +18,7 @@ import { MarkerButton } from "../components/Marker";
 import { UpdateBanner } from "../components/shell";
 import { ALL_STRIPS } from "../lib/strips";
 import { store } from "../store/store";
-import { AccessPage, TABLET, tabletLink } from "./AccessPage";
+import { AccessPage, Devices, DisconnectDialog, TABLET, tabletLink } from "./AccessPage";
 import { BrowserPage } from "./BrowserPage";
 import { ChannelPage } from "./ChannelPage";
 import { CheckLines, CheckPage } from "./CheckPage";
@@ -246,6 +246,27 @@ describe("pages", () => {
     expect(render(<ConnectPage />)).toContain("tabula-emu");
     render(<AccessPage />);
     render(<AccessPage tablet />);
+  });
+
+  it("the devices of a person", () => {
+    const at = "2026-12-15T20:00:00Z";
+    const device = (id: string, name: string) => ({ id, name, created: at, seen: at });
+    const grant = {
+      id: "g", name: "Theo", role: "musician" as const, bus: 3, token: "t", created: at,
+      devices: [device("a", "Safari on iPhone"), device("b", "Chrome on Android")],
+    };
+    const online = { grants: {}, devices: { a: { streams: 1, addr: "192.0.2.10", seen: at } }, guests: [] };
+    const all = render(<Devices grant={grant} online={online} onEnd={noop} />);
+    expect(all).toContain("192.0.2.10");
+    expect(all).toContain("Last seen");
+    expect(all).toContain("Disconnect all of Theo&#x27;s devices");
+    const mine = render(<Devices grant={grant} current="a" online={online} onEnd={noop} />);
+    expect(mine).toContain("This device");
+    expect(mine).not.toContain("Disconnect Safari on iPhone");
+    expect(render(<Devices grant={{ ...grant, devices: undefined }} onEnd={noop} />)).toContain("No device connected");
+    const ask = render(<DisconnectDialog ending={{ grant, device: grant.devices[1] }} onConfirm={noop} onCancel={noop} />);
+    expect(ask).toContain("Disconnect Chrome on Android (Theo)?");
+    expect(ask).toContain("stop working");
   });
 
   it("finds the tablet's link", () => {

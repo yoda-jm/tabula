@@ -4,6 +4,8 @@
 // engineer password, when set, signs browsers in as the engineer (this
 // machine included); they are listed as signed-in devices. Each access says
 // whether a page is open with it now, or when it was last seen.
+// The devices that opened a link are listed under it, to disconnect one, or
+// all those of a person.
 //
 // #/access/tablet, the page the demo launchers open, starts with a card to
 // connect a tablet: an engineer link named Tablet (made the first time), its
@@ -13,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { ConfirmDialog } from "../components/shell";
 import { ROLE_LABELS, linkBase } from "../lib/access";
-import type { AccessStatus, Grant, Online, Presence, Role } from "../lib/api";
+import type { AccessStatus, Device, Grant, Online, Presence, Role } from "../lib/api";
 import { accessApi, api } from "../lib/api";
 import { usePersistent } from "../lib/route";
 import { ALL_STRIPS } from "../lib/strips";
@@ -38,6 +40,7 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
   const [byName, setByName] = usePersistent("tabula.access.byName", true);
   const [shown, setShown] = useState<string | null>(null); // grant whose QR code is open
   const [removing, setRemoving] = useState<Grant | null>(null);
+  const [ending, setEnding] = useState<Ending | null>(null); // devices to disconnect
   const live = useOnline();
   const online = live ?? st?.online;
 
@@ -50,7 +53,9 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
       (e: Error) => setError(e.message),
     );
   }, []);
-  useEffect(refresh, [refresh]);
+  // a device that opens a link, or leaves, changes the list
+  const known = live ? [...Object.keys(live.grants), ...Object.keys(live.devices)].sort().join() : "";
+  useEffect(refresh, [refresh, known]);
   useEffect(() => {
     if (st && !st.urls.includes(ip) && st.urls.length) setIp(st.urls[0]);
   }, [st, ip]);
@@ -64,6 +69,12 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
     accessApi.settings(on).then(setSt, (e: Error) => store.toast(e.message, "error"));
   const remove = (g: Grant) =>
     accessApi.remove(g.id).then(refresh, (e: Error) => store.toast(e.message, "error"));
+
+  const disconnect = ({ grant, device }: Ending, newLink: boolean) =>
+    accessApi.disconnect(grant.id, device?.id, newLink).then(refresh, (e: Error) => {
+      store.toast(e.message, "error");
+      refresh(); // it may have left by itself meanwhile
+    });
 
   return (
     <div className="page access">
@@ -132,7 +143,7 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
       {st && (
         <section className="card section">
           <header className="section-head">
-            <h3>Links</h3>
+            <h3>People and their devices</h3>
             {links.length > 0 && <span className="muted">{linksOnline} online</span>}
           </header>
           {links.length === 0 && <p className="muted">No access link yet.</p>}
@@ -160,6 +171,7 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
                   </button>
                 </div>
                 {shown === g.id && <QrCode text={link(g)} />}
+                <Devices grant={g} current={st.current_device} online={online} onEnd={(device) => setEnding({ grant: g, device })} />
               </li>
             ))}
           </ul>
@@ -178,7 +190,82 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
           Pages opened with this link stop at once. A new link can be made later.
         </ConfirmDialog>
       )}
+      {ending && (
+        <DisconnectDialog
+          ending={ending}
+          current={st?.current_device}
+          onConfirm={(newLink) => {
+            void disconnect(ending, newLink);
+            setEnding(null);
+          }}
+          onCancel={() => setEnding(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/** Ending is what the engineer asked to disconnect: one device of a link, or all of them. */
+interface Ending {
+  grant: Grant;
+  device?: Device;
+}
+
+/** Devices lists the devices that opened a link. */
+export function Devices(props: { grant: Grant; current?: string; online?: Online; onEnd(device?: Device): void }) {
+  const { grant, current, online, onEnd } = props;
+  const devices = grant.devices ?? [];
+  if (devices.length === 0) return <p className="muted devices-none">No device connected.</p>;
+  const others = devices.filter((d) => d.id !== current).length;
+  return (
+    <>
+      <ul className="devices">
+        {devices.map((d) => (
+          <li key={d.id}>
+            <span>{d.name}</span>
+            <OnlineTag p={online?.devices[d.id]} seen={d.seen} />
+            {d.id === current ? (
+              <span className="muted">This device</span>
+            ) : (
+              <button type="button" className="btn danger-text" onClick={() => onEnd(d)} aria-label={`Disconnect ${d.name}`}>
+                Disconnect
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {others > 1 && (
+        <button type="button" className="btn danger-text" onClick={() => onEnd()}>
+          {others < devices.length ? "Disconnect all the others" : `Disconnect all of ${grant.name}'s devices`}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** DisconnectDialog asks before disconnecting, and whether the link stays good for coming back. */
+export function DisconnectDialog(props: { ending: Ending; current?: string; onConfirm(newLink: boolean): void; onCancel(): void }) {
+  const { ending, current, onConfirm, onCancel } = props;
+  const { grant, device } = ending;
+  const [newLink, setNewLink] = useState(true);
+  const mine = grant.devices?.some((d) => d.id === current);
+  return (
+    <ConfirmDialog
+      title={device ? `Disconnect ${device.name} (${grant.name})?` : `Disconnect ${mine ? "the other" : "all"} devices of ${grant.name}?`}
+      confirm="Disconnect"
+      onConfirm={() => onConfirm(newLink)}
+      onCancel={onCancel}
+    >
+      <p>{device ? "Its open pages stop at once." : "Their open pages stop at once."}</p>
+      <label className="check">
+        <input type="checkbox" checked={newLink} onChange={(e) => setNewLink(e.target.checked)} /> Also replace the link of {grant.name}
+      </label>
+      <p className="muted">
+        {newLink
+          ? "The old link and its QR code stop working: show the new one to connect a device again. Devices still connected stay so."
+          : "The link stays the same: whoever has it can connect again."}
+      </p>
+    </ConfirmDialog>
   );
 }
 
@@ -372,6 +459,7 @@ function PasswordCard({ st, onChange }: { st: AccessStatus; onChange(s: AccessSt
 /** Sessions lists the browsers signed in with the engineer password. */
 function Sessions(props: { sessions: Grant[]; current?: string; online?: Online; onChange(): void }) {
   const { sessions, current, online, onChange } = props;
+  const [asking, setAsking] = useState(false);
   const signOut = async (g: Grant) => {
     try {
       if (g.id === current) {
@@ -385,11 +473,36 @@ function Sessions(props: { sessions: Grant[]; current?: string; online?: Online;
       store.toast((e as Error).message, "error");
     }
   };
+  const others = sessions.filter((g) => g.id !== current);
+  const signOutOthers = async () => {
+    setAsking(false);
+    try {
+      for (const g of others) await accessApi.remove(g.id);
+    } catch (e) {
+      store.toast((e as Error).message, "error");
+    }
+    onChange();
+  };
   return (
     <section className="card section">
       <header className="section-head">
         <h3>Signed-in devices</h3>
+        {others.length > 1 && (
+          <button type="button" className="btn danger-text" onClick={() => setAsking(true)}>
+            Sign out all the others
+          </button>
+        )}
       </header>
+      {asking && (
+        <ConfirmDialog
+          title={`Sign out ${others.length} devices?`}
+          confirm="Sign out"
+          onConfirm={() => void signOutOthers()}
+          onCancel={() => setAsking(false)}
+        >
+          Their open pages stop at once. They can sign in again with the engineer password.
+        </ConfirmDialog>
+      )}
       {sessions.length === 0 && <p className="muted">No device is signed in with the password.</p>}
       <ul className="grants">
         {sessions.map((g) => (
@@ -400,7 +513,7 @@ function Sessions(props: { sessions: Grant[]; current?: string; online?: Online;
                 since {new Date(g.created).toLocaleString()}
                 {g.id === current ? ", this browser" : ""}
               </span>
-              <OnlineTag p={online?.grants[g.id]} />
+              <OnlineTag p={online?.grants[g.id]} seen={g.seen} />
             </div>
             <div className="grant-actions">
               <button type="button" className="btn danger-text" onClick={() => void signOut(g)}>
@@ -414,11 +527,15 @@ function Sessions(props: { sessions: Grant[]; current?: string; online?: Online;
   );
 }
 
-/** OnlineTag says whether a page is open with an access now, or when it was last seen. */
-function OnlineTag({ p }: { p?: Presence }) {
+/**
+ * OnlineTag says whether a page is open with an access now, or when it was
+ * last seen: since tabula started (p), or as the access file remembers (seen).
+ */
+function OnlineTag({ p, seen: kept }: { p?: Presence; seen?: string }) {
   if (p && p.streams > 0) return <span className="presence on">Online{p.addr ? ` · ${p.addr}` : ""}</span>;
-  if (!p) return <span className="presence">Not opened since tabula started</span>;
-  const seen = new Date(p.seen);
+  const last = p?.seen ?? kept;
+  if (!last) return <span className="presence">Not opened since tabula started</span>;
+  const seen = new Date(last);
   const time = seen.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const today = seen.toDateString() === new Date().toDateString();
   return <span className="presence">Last seen {today ? time : `${seen.toLocaleDateString()} ${time}`}</span>;

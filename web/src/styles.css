@@ -2232,6 +2232,26 @@ button.iem-pan:disabled {
   flex-wrap: wrap;
   gap: 8px;
 }
+.devices {
+  list-style: none;
+  margin: 10px 0 8px;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line);
+  display: grid;
+  gap: 6px;
+}
+.devices li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.devices li > :last-child {
+  margin-left: auto;
+}
+.devices-none {
+  margin: 8px 0 0;
+}
 .qr {
   display: block;
   width: min(280px, 100%);

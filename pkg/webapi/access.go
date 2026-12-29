@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -14,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,8 +32,9 @@ import (
 // engineer's, unless an engineer password is set (password.go): then every
 // browser signs in with it. Other devices get the guest role (none by
 // default) unless they opened an access link, /a/<token>, made by the
-// engineer on the Access page: the link sets a cookie holding the token.
-// Deleting an access ends it at once, open pages included.
+// engineer on the Access page: each device that opens the link gets a cookie
+// of its own (devices.go). Deleting an access, or disconnecting a device,
+// ends it at once, open pages included.
 
 type Role string
 
@@ -82,6 +83,8 @@ type Grant struct {
 	Session bool      `json:"session,omitempty"` // signed in with the engineer password
 	Token   string    `json:"token"`
 	Created time.Time `json:"created"`
+	Seen    time.Time `json:"seen,omitzero"`     // session: last use, right to within seenEvery
+	Devices []Device  `json:"devices,omitempty"` // link: the browsers that opened it
 }
 
 type accessData struct {
@@ -144,6 +147,7 @@ func (a *access) byToken(token string) (Grant, bool) {
 	defer a.mu.Unlock()
 	for _, g := range a.data.Grants {
 		if subtle.ConstantTimeCompare([]byte(g.Token), []byte(token)) == 1 {
+			g.Devices = nil // shared with the list: read under the lock only
 			return g, true
 		}
 	}
@@ -173,7 +177,7 @@ func (a *access) add(name string, role Role, bus int) (Grant, error) {
 		Name:    name,
 		Role:    role,
 		Bus:     bus,
-		Token:   randomString(18, base64.RawURLEncoding.EncodeToString),
+		Token:   newLinkToken(),
 		Created: time.Now().UTC().Truncate(time.Second),
 	}
 	a.mu.Lock()
@@ -206,6 +210,9 @@ func (a *access) snapshot() accessData {
 	defer a.mu.Unlock()
 	d := a.data
 	d.Grants = append([]Grant{}, a.data.Grants...)
+	for i := range d.Grants {
+		d.Grants[i].Devices = slices.Clone(d.Grants[i].Devices)
+	}
 	return d
 }
 
@@ -228,9 +235,10 @@ func (s *Server) SetListenAddr(addr string) {
 
 // caller is who makes a request.
 type caller struct {
-	Role  Role
-	Grant *Grant // the access link used, if any
-	Local bool   // from this machine
+	Role   Role
+	Grant  *Grant // the access used, if any
+	Device string // the link's device, if any
+	Local  bool   // from this machine
 }
 
 // origin is the name recorded with the changes the caller makes.
@@ -258,8 +266,8 @@ func isLoopback(remoteAddr string) bool {
 func (s *Server) callerOf(r *http.Request) caller {
 	local := isLoopback(r.RemoteAddr)
 	if ck, err := r.Cookie(accessCookie); err == nil && ck.Value != "" {
-		if g, ok := s.acc.byToken(ck.Value); ok {
-			return caller{Role: g.Role, Grant: &g, Local: local}
+		if g, device, ok := s.acc.byCookie(ck.Value); ok {
+			return caller{Role: g.Role, Grant: &g, Device: device, Local: local}
 		}
 	}
 	s.acc.mu.Lock()
@@ -281,6 +289,7 @@ func callerFrom(r *http.Request) caller {
 func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := s.callerOf(r)
+		s.noteUse(c)
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			need, ok := routeRoles[r.Method+" "+r.URL.Path]
 			if !ok {
@@ -368,21 +377,31 @@ func (s *Server) whoami(r *http.Request) whoView {
 }
 
 func (s *Server) getWhoami(w http.ResponseWriter, r *http.Request) {
+	s.adoptDevice(w, r)
 	writeJSON(w, http.StatusOK, s.whoami(r))
 }
 
-// login handles an access link: it keeps the token in a cookie and opens the
-// page of the access's role.
+// login handles an access link: it makes the browser a device of the link,
+// unless it is one already, and opens the page of the access's role.
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	g, ok := s.acc.byToken(r.PathValue("token"))
-	if !ok {
+	if !ok || g.Session {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusForbidden)
 		fmt.Fprint(w, `<!doctype html><meta name="viewport" content="width=device-width"><title>tabula</title>`+
 			`<p style="font:16px system-ui;margin:2em">This access link is not valid any more. Ask the engineer for a new one.</p>`)
 		return
 	}
-	setAccessCookie(w, g.Token)
+	if c := callerFrom(r); c.Device == "" || c.Grant.ID != g.ID {
+		if err := s.leaveDevice(c); err != nil {
+			httpError(w, http.StatusInternalServerError, err)
+			return
+		}
+		if err := s.connectDevice(w, r, g); err != nil {
+			httpError(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
 	target := "/#/mixer"
 	if g.Role == RoleMusician {
 		target = "/#/mix"
@@ -390,9 +409,15 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
-// logout forgets the access on this device; a session ends.
+// logout forgets the access on this device; a session, or the device of a
+// link, ends.
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	if c := callerFrom(r); c.Grant != nil && c.Grant.Session {
+	c := callerFrom(r)
+	if err := s.leaveDevice(c); err != nil {
+		httpError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if c.Grant != nil && c.Grant.Session {
 		if _, err := s.acc.remove(c.Grant.ID); err != nil {
 			httpError(w, http.StatusInternalServerError, err)
 			return
@@ -409,8 +434,9 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 type accessView struct {
 	Grants            []Grant    `json:"grants"` // links and sessions (without their token)
 	MusiciansCanWrite bool       `json:"musicians_can_write"`
-	Password          bool       `json:"password"`          // an engineer password is set
-	Current           string     `json:"current,omitempty"` // the caller's access
+	Password          bool       `json:"password"`                 // an engineer password is set
+	Current           string     `json:"current,omitempty"`        // the caller's access
+	CurrentDevice     string     `json:"current_device,omitempty"` // the caller's device, with a link
 	Guest             Role       `json:"guest"`
 	URLs              []string   `json:"urls"`               // where other devices reach this tabula
 	NameURL           string     `json:"name_url,omitempty"` // the same with this machine's .local name, when the network answers for it (mdns.go)
@@ -424,10 +450,13 @@ func (s *Server) accessStatus(r *http.Request) accessView {
 		if d.Grants[i].Session {
 			d.Grants[i].Token = "" // a session's token is its device's only
 		}
+		for j := range d.Grants[i].Devices {
+			d.Grants[i].Devices[j].Hash = ""
+		}
 	}
-	current := ""
+	current, device := "", ""
 	if c := s.callerOf(r); c.Grant != nil { // not callerFrom: signing in changes it
-		current = c.Grant.ID
+		current, device = c.Grant.ID, c.Device
 	}
 	s.acc.mu.Lock()
 	guest := s.acc.guest
@@ -443,7 +472,7 @@ func (s *Server) accessStatus(r *http.Request) accessView {
 			nameURL = "http://" + net.JoinHostPort(name, port)
 		}
 	}
-	return accessView{Grants: d.Grants, MusiciansCanWrite: d.MusiciansCanWrite, Password: d.Password != nil, Current: current,
+	return accessView{Grants: d.Grants, MusiciansCanWrite: d.MusiciansCanWrite, Password: d.Password != nil, Current: current, CurrentDevice: device,
 		Guest: guest, URLs: urls, NameURL: nameURL, Reachable: reachable, Online: s.hub.online()}
 }
 
@@ -543,5 +572,7 @@ func (s *Server) accessRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/access", s.getAccess)
 	mux.HandleFunc("POST /api/access", s.addAccess)
 	mux.HandleFunc("DELETE /api/access/{id}", s.deleteAccess)
+	mux.HandleFunc("DELETE /api/access/{id}/devices", s.deleteDevices)
+	mux.HandleFunc("DELETE /api/access/{id}/devices/{device}", s.deleteDevice)
 	mux.HandleFunc("POST /api/access/settings", s.accessSettings)
 }

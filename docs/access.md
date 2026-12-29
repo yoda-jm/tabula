@@ -38,7 +38,7 @@ role, none by default (`-guest viewer` lets anyone on the network watch,
    which opens their mix. The phone remembers the access (a cookie); the
    musician does not need the link again.
 
-![The Access page: settings, the engineer password, a new link, and the links, one with its QR code](img/access-page.png)
+![The Access page: settings, the engineer password, a new link, and the people with the devices each one connected](img/access-page.png)
 
 Links are made of the address of this machine and a secret: when the
 laptop has several addresses (Wi-Fi and Ethernet), pick the one the phones
@@ -114,23 +114,47 @@ write, so this holds for anything talking to its API, not only its pages.
 
 ## Who is online
 
-The Access page says, for each link and signed-in device, whether a page is
+The Access page says, for each link, each device that opened it and each
+signed-in device, whether a page is
 open with it now (*Online*, with the address of the device) or when it was
-last seen, and the Links card counts those online: at the soundcheck, you
+last seen, and the *People and their devices* card counts the people online: at the soundcheck, you
 see whose phone has its in-ear page open. An open page keeps a connection
 to `tabula`; a phone that closes it, or whose screen locks for long, goes
 offline. A phone that drops off the Wi-Fi sends nothing more: on Linux,
 `tabula` closes its connection once 20 s of data go unanswered, so it shows
 offline within half a minute (elsewhere the system takes longer). *Last
-seen* counts from the start of `tabula`. Devices open without a link (with
+seen* of a device is remembered when `tabula` stops, to within an hour. Devices open without a link (with
 `-guest viewer`) are listed by address.
+
+## Devices
+
+Each phone, tablet or browser that opens a link becomes a device of that
+person, listed under their name: *Safari on iPhone*, *Chrome on Android*.
+Nothing is asked of the musician, no account and no email.
+
+- **Disconnect** ends one device at once, its open pages included; the
+  person's other devices stay connected.
+- **Disconnect all of Theo's devices** (with two or more) ends them all.
+  An engineer using a link keeps the device in use: *Disconnect all the
+  others*.
+- Both ask whether to **replace the link** too, ticked by default: the old
+  link and its QR code then open nothing, so the device cannot come back
+  with them. Untick it to keep the link, for a printed QR code, or a phone
+  that is only being tidied away: whoever has the link can connect again.
+- A device that leaves (**Options → Leave**) goes from the list. A browser
+  that forgets its cookies (a private window) is a new device each time;
+  a link keeps 50 devices at most, the one unused for the longest goes.
+- A phone that opened its link with an older `tabula` stays connected, and
+  is listed the next time it loads the page.
 
 ## Managing links
 
 - **Delete** ends an access at once: the pages opened with it stop and show
   "no access".
 - Accesses are kept in `access.json` (or the file given with `-access`),
-  readable by its owner only since it holds the secrets.
+  readable by its owner only since it holds the secrets. For a device it
+  keeps the browser and system, the dates and a hash of its cookie, not its
+  address.
 - Changes made through a link are recorded with its name (`web Theo`) in
   [recorded sessions](recording.md), so a replay shows who moved what.
 
@@ -154,7 +178,8 @@ signs out.
   is not locked out.
 - **Signed-in devices** lists the browsers signed in with the password
   (named after the browser, its system and its address); **Sign out** ends
-  one at once, its pages included. **Sign out** in the top bar ends the
+  one at once, its pages included, and **Sign out all the others** all but
+  this browser. **Sign out** in the top bar ends the
   session of this browser.
 - Changing the password (it needs the current one) or removing it signs out
   every other device.
@@ -173,7 +198,8 @@ signs out.
 
 `tabula` uses plain HTTP on the local network. Anyone holding a link, or
 able to read the network traffic, has that access (the password included,
-when signing in from another device); delete a link to revoke it. Without
+when signing in from another device); delete a link to revoke it, or
+disconnect a device and replace the link. Without
 an engineer password, every request from the machine itself is the
 engineer's: anyone at the laptop has full control, and behind a reverse
 proxy on that machine (to add HTTPS, say) **every** request comes from the

@@ -172,6 +172,20 @@ export interface Grant {
   session?: boolean;
   token: string;
   created: string;
+  /** a session's last use, right to within an hour */
+  seen?: string;
+  /** the devices that opened the link */
+  devices?: Device[];
+}
+
+/** Device is a browser that opened an access link. */
+export interface Device {
+  id: string;
+  /** the browser and its system: "Safari on iPhone" */
+  name: string;
+  created: string;
+  /** its last use, right to within an hour */
+  seen: string;
 }
 
 /** Presence tells whether an access is in use: a page open with it keeps an event stream open. */
@@ -188,6 +202,8 @@ export interface Presence {
 export interface Online {
   /** by access; one not opened since tabula started is left out */
   grants: Record<string, Presence>;
+  /** by device of a link, the same */
+  devices: Record<string, Presence>;
   /** the addresses of devices open without an access */
   guests: string[];
 }
@@ -200,6 +216,8 @@ export interface AccessStatus {
   password: boolean;
   /** the access of this browser, if any */
   current?: string;
+  /** the device this browser is, when it uses a link */
+  current_device?: string;
   guest: Role;
   /** where other devices reach this tabula */
   urls: string[];
@@ -305,6 +323,15 @@ export const accessApi = {
   list: () => call<AccessStatus>("GET", "/api/access"),
   add: (name: string, role: Role, bus?: number) => call<Grant>("POST", "/api/access", { name, role, bus }),
   remove: (id: string) => call<void>("DELETE", "/api/access/" + encodeURIComponent(id)),
+  /**
+   * disconnect ends one device of a link, or all of them but this browser;
+   * newLink replaces the link too, so the old one opens nothing any more
+   */
+  disconnect: (id: string, device: string | undefined, newLink: boolean) =>
+    call<void>(
+      "DELETE",
+      `/api/access/${encodeURIComponent(id)}/devices${device ? "/" + encodeURIComponent(device) : ""}${newLink ? "?new_link=true" : ""}`,
+    ),
   settings: (musicians_can_write: boolean) => call<AccessStatus>("POST", "/api/access/settings", { musicians_can_write }),
   /** password sets, changes or (empty) removes the engineer password; current is needed when one is set */
   password: (current: string, password: string) => call<AccessStatus>("POST", "/api/access/password", { current, password }),

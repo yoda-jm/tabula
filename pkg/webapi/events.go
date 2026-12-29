@@ -15,7 +15,8 @@ import (
 type hub struct {
 	mu        sync.Mutex
 	subs      map[chan []byte]*sub
-	seen      map[string]presence // by access, since tabula started
+	seen      map[string]presence       // by access, since tabula started
+	devices   map[string]devicePresence // by device of a link
 	meterKick chan struct{}
 }
 
@@ -23,6 +24,7 @@ type hub struct {
 type sub struct {
 	want     map[meterKey]bool // meter groups it asked for
 	grant    string            // the access it was opened with, if any
+	device   string            // the link's device it was opened on, if any
 	addr     string            // the browser's IP address
 	local    bool              // from this machine
 	engineer bool              // it gets the "online" events
@@ -38,10 +40,27 @@ type presence struct {
 	Seen    time.Time `json:"seen"`           // when it last opened or closed one
 }
 
+type devicePresence struct {
+	presence
+	grant string
+}
+
+// opened and closed count an event stream more or less.
+func (p *presence) opened(addr string) {
+	p.Streams++
+	p.Addr, p.Seen = addr, time.Now()
+}
+
+func (p *presence) closed() {
+	p.Streams--
+	p.Seen = time.Now()
+}
+
 // onlineView tells which devices have a page open, for the Access page.
 type onlineView struct {
-	Grants map[string]presence `json:"grants"` // by access; one never opened is left out
-	Guests []string            `json:"guests"` // addresses of devices open without an access
+	Grants  map[string]presence `json:"grants"`  // by access; one never opened is left out
+	Devices map[string]presence `json:"devices"` // by device of a link, the same
+	Guests  []string            `json:"guests"`  // addresses of devices open without an access
 }
 
 // pingEvery is how often a stream gets a "ping" event, so a browser can tell
@@ -53,6 +72,7 @@ var resyncMsg = []byte("event: resync\ndata: {}\n\n")
 func (h *hub) init() {
 	h.subs = map[chan []byte]*sub{}
 	h.seen = map[string]presence{}
+	h.devices = map[string]devicePresence{}
 	h.meterKick = make(chan struct{}, 1)
 }
 
@@ -136,7 +156,7 @@ func (h *hub) add(meters []meterKey, c caller, addr string) (chan []byte, <-chan
 	ch := make(chan []byte, 256)
 	sb := &sub{want: map[meterKey]bool{}, addr: addr, local: c.Local, engineer: c.Role == RoleEngineer, quit: make(chan struct{})}
 	if c.Grant != nil {
-		sb.grant = c.Grant.ID
+		sb.grant, sb.device = c.Grant.ID, c.Device
 	}
 	for _, k := range meters {
 		sb.want[k] = true
@@ -145,9 +165,14 @@ func (h *hub) add(meters []meterKey, c caller, addr string) (chan []byte, <-chan
 	h.subs[ch] = sb
 	if sb.grant != "" {
 		p := h.seen[sb.grant]
-		p.Streams++
-		p.Addr, p.Seen = addr, time.Now()
+		p.opened(addr)
 		h.seen[sb.grant] = p
+	}
+	if sb.device != "" {
+		p := h.devices[sb.device]
+		p.opened(addr)
+		p.grant = sb.grant
+		h.devices[sb.device] = p
 	}
 	h.publishOnlineLocked()
 	h.mu.Unlock()
@@ -171,7 +196,39 @@ func (h *hub) kick(grant string) {
 		}
 	}
 	delete(h.seen, grant)
+	maps.DeleteFunc(h.devices, func(_ string, p devicePresence) bool { return p.grant == grant })
 	h.publishOnlineLocked()
+}
+
+// kickDevices ends the event streams opened on these devices of an access,
+// and those opened with the access before its browser became a device: they
+// come back if they still may.
+func (h *hub) kickDevices(grant string, devices []string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for ch, sb := range h.subs {
+		if sb.grant == grant && (sb.device == "" || slices.Contains(devices, sb.device)) {
+			close(sb.quit)
+			h.closedLocked(ch, sb)
+		}
+	}
+	for _, d := range devices {
+		delete(h.devices, d)
+	}
+	h.publishOnlineLocked()
+}
+
+// closedLocked forgets a stream that ended.
+func (h *hub) closedLocked(ch chan []byte, sb *sub) {
+	delete(h.subs, ch)
+	if p, ok := h.seen[sb.grant]; ok {
+		p.closed()
+		h.seen[sb.grant] = p
+	}
+	if p, ok := h.devices[sb.device]; ok {
+		p.closed()
+		h.devices[sb.device] = p
+	}
 }
 
 func (h *hub) remove(ch chan []byte) {
@@ -181,12 +238,7 @@ func (h *hub) remove(ch chan []byte) {
 	if !ok {
 		return // kicked
 	}
-	delete(h.subs, ch)
-	if p, ok := h.seen[sb.grant]; ok {
-		p.Streams--
-		p.Seen = time.Now()
-		h.seen[sb.grant] = p
-	}
+	h.closedLocked(ch, sb)
 	h.publishOnlineLocked()
 }
 
@@ -198,7 +250,10 @@ func (h *hub) online() onlineView {
 }
 
 func (h *hub) onlineLocked() onlineView {
-	v := onlineView{Grants: maps.Clone(h.seen), Guests: []string{}}
+	v := onlineView{Grants: maps.Clone(h.seen), Devices: map[string]presence{}, Guests: []string{}}
+	for id, p := range h.devices {
+		v.Devices[id] = p.presence
+	}
 	for _, sb := range h.subs {
 		if sb.grant == "" && !sb.local && !slices.Contains(v.Guests, sb.addr) {
 			v.Guests = append(v.Guests, sb.addr)
@@ -234,8 +289,13 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		addr = r.RemoteAddr
 	}
-	ch, quit := s.hub.add(parseMeterKeys(r.URL.Query().Get("meters")), callerFrom(r), addr)
+	c := callerFrom(r)
+	ch, quit := s.hub.add(parseMeterKeys(r.URL.Query().Get("meters")), c, addr)
 	defer s.hub.remove(ch)
+	if c.Grant != nil && s.callerOf(r).Grant == nil {
+		return // the access ended while the stream opened: too late for kick
+	}
+	defer s.noteUse(c) // a page may stay open for a whole show
 
 	first, _ := json.Marshal(s.status())
 	fmt.Fprintf(w, "event: status\ndata: %s\n\n", first)

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### tabula
+- **The Access page lists each person's devices**, and disconnects one of
+  them or all of them at once, open pages included. Every phone that opens
+  a link is now a device of its own (*Safari on iPhone*, last seen);
+  disconnecting it can replace the link too, so the old QR code does not
+  let it back in, while the person's other devices stay connected
+  (`DELETE /api/access/{id}/devices`). Phones connected before stay so.
+- **Sign out all the others** for the devices signed in with the engineer
+  password, whose last use is remembered when tabula stops.
+
 ### Fixes
 - **An audio device chosen from another device** (an engineer link or
   session) must be one of the list, to record from or to play to; a
