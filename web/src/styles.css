@@ -2272,22 +2272,59 @@ button.iem-pan:disabled {
 .code > p {
   margin: 8px 0 0;
 }
-.qr {
+.code-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+.type-code p {
+  margin: 0 0 6px;
+}
+.type-code code {
+  display: block;
+  margin-bottom: 14px;
+  word-break: break-all;
+}
+.type-address {
+  font-variant-ligatures: none; /* typed by hand: "://" as it is */
+  font-size: 18px;
+}
+.type-digits {
+  font-size: 34px;
+  font-weight: 700;
+}
+.qr-button {
   display: block;
   width: min(280px, 100%);
-  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.qr-button.large {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: auto;
+  background: #fff;
+  cursor: zoom-out;
+}
+.qr-button.large .qr {
+  width: min(100vw, 100vh);
+  margin: auto;
+}
+.qr {
+  display: block;
+  width: 100%;
   border-radius: 6px;
 }
-.tablet-card .qr {
+.tablet-card .qr-button:not(.large) {
   width: min(360px, 100%);
 }
 .tablet-steps {
   margin: 0 0 6px;
   padding-left: 1.4em;
-}
-.tablet-url code {
-  word-break: break-all;
-  font-size: 1.05em;
 }
 
 /* ---------- effects ---------- */

@@ -112,7 +112,8 @@ On the machine itself, open <http://localhost:8033>.
 3. On the laptop, open the **Access** page, add a person with the role
    **engineer** (or **viewer**, or **musician** with their bus), scan the
    **QR code** with the tablet and tap **Connect**. The code works once; the
-   tablet remembers it. (`http://localhost:8033/#/access/tablet` adds an
+   tablet remembers it. If it cannot scan, open the short address shown next
+   to the QR code and type the 8 digits. (`http://localhost:8033/#/access/tablet` adds an
    engineer named *Tablet* and shows the QR code first, as the launcher does.)
 
 That is the normal way: the machine running tabula is the engineer, every

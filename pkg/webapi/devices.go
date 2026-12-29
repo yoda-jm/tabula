@@ -1,6 +1,7 @@
 package webapi
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
@@ -8,9 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"math"
+	"math/big"
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -32,6 +36,7 @@ type Device struct {
 // Invite is a code that connects one device of a person: the link /a/<token>.
 type Invite struct {
 	Token   string    `json:"token"`
+	Digits  string    `json:"digits"` // the same code, to type on /c when the device cannot scan
 	Expires time.Time `json:"expires"`
 	Left    int       `json:"left,omitempty"` // seconds, as sent: the browser's clock may be wrong
 }
@@ -53,8 +58,19 @@ func (g *Grant) hasToken(now time.Time) bool {
 	return g.Token != "" && (g.Session || now.Before(g.TokenUntil))
 }
 
-func newInvite(now time.Time) *Invite {
-	return &Invite{Token: randomString(18, base64.RawURLEncoding.EncodeToString), Expires: now.Add(inviteFor).UTC().Truncate(time.Second)}
+const inviteDigits = 8
+
+// newInviteLocked makes a code; its digits are no other waiting code's.
+func (a *access) newInviteLocked(now time.Time) *Invite {
+	digits := ""
+	for digits == "" || a.byDigitsLocked(digits, now) != nil {
+		n, err := rand.Int(rand.Reader, big.NewInt(100_000_000))
+		if err != nil {
+			panic(err) // crypto/rand does not fail
+		}
+		digits = fmt.Sprintf("%0*d", inviteDigits, n)
+	}
+	return &Invite{Token: randomString(18, base64.RawURLEncoding.EncodeToString), Digits: digits, Expires: now.Add(inviteFor).UTC().Truncate(time.Second)}
 }
 
 func (v *Invite) valid(now time.Time) bool { return v != nil && now.Before(v.Expires) }
@@ -64,7 +80,7 @@ func (v *Invite) view(now time.Time) *Invite {
 	if !v.valid(now) {
 		return nil
 	}
-	return &Invite{Token: v.Token, Expires: v.Expires, Left: int(v.Expires.Sub(now).Seconds())}
+	return &Invite{Token: v.Token, Digits: v.Digits, Expires: v.Expires, Left: int(v.Expires.Sub(now).Seconds())}
 }
 
 const (
@@ -95,10 +111,10 @@ func (a *access) invite(id string, now time.Time) (Invite, bool, error) {
 	if g == nil || g.Session {
 		return Invite{}, false, nil
 	}
-	if g.Invite.valid(now.Add(inviteAgain)) {
+	if g.Invite.valid(now.Add(inviteAgain)) && g.Invite.Digits != "" {
 		return *g.Invite, true, nil
 	}
-	g.Invite = newInvite(now)
+	g.Invite = a.newInviteLocked(now)
 	return *g.Invite, true, a.saveLocked()
 }
 
@@ -120,6 +136,26 @@ func (a *access) inviteLocked(token string, now time.Time) *Grant {
 		}
 	}
 	return nil
+}
+
+func (a *access) byDigitsLocked(digits string, now time.Time) *Invite {
+	var found *Invite
+	for i := range a.data.Grants {
+		if v := a.data.Grants[i].Invite; v.valid(now) && v.Digits != "" && subtle.ConstantTimeCompare([]byte(v.Digits), []byte(digits)) == 1 {
+			found = v
+		}
+	}
+	return found
+}
+
+// tokenOf finds the code with these digits.
+func (a *access) tokenOf(digits string, now time.Time) (string, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if v := a.byDigitsLocked(digits, now); v != nil {
+		return v.Token, true
+	}
+	return "", false
 }
 
 // useInvite uses a code up: the browser holding cookie becomes a device of
@@ -418,6 +454,8 @@ func invitePage(w http.ResponseWriter, status int, body string) {
 		`body{font:18px system-ui;background:#0d0f14;color:#e8eaf0;margin:0;padding:15vh 24px;text-align:center}`+
 		`h1{font-size:28px;overflow-wrap:anywhere}.muted{color:#9aa1b0;font-size:15px}`+
 		`button{font:600 22px system-ui;padding:18px 48px;margin:16px 0;border:0;border-radius:12px;background:#f0b13c;color:#111}`+
+		`input{font:600 32px ui-monospace,monospace;letter-spacing:4px;width:9.5em;max-width:100%;box-sizing:border-box;padding:12px;`+
+		`text-align:center;border:2px solid #4a5060;border-radius:10px;background:#171a22;color:inherit}.error{color:#ff8a80}`+
 		`button.other{background:#2a2e39;color:inherit;font-size:17px;padding:12px 24px}`+
 		`</style><body>`+body)
 }
@@ -487,4 +525,62 @@ func (s *Server) deleteOldLink(w http.ResponseWriter, r *http.Request) {
 	s.hub.kickDevices(id, nil)
 	s.log.Info("old link ended", "id", id)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// typePage is where a device that cannot scan types the digits of a code.
+func typePage(w http.ResponseWriter, status int, problem string) {
+	if problem != "" {
+		problem = `<p class="error" role="alert">` + html.EscapeString(problem) + `</p>`
+	}
+	invitePage(w, status, `<h1>Connect this device</h1><p>Type the 8 digits shown next to the QR code.</p>`+problem+
+		`<form method="post" action="/c"><input name="digits" inputmode="numeric" autocomplete="off" maxlength="16" `+
+		`placeholder="0000 0000" aria-label="Code, 8 digits" autofocus required><br><button>Continue</button></form>`)
+}
+
+func (s *Server) getDigits(w http.ResponseWriter, r *http.Request) { typePage(w, http.StatusOK, "") }
+
+// postDigits opens the page of the code with the digits typed; nothing is
+// used up before its Connect button. Digits are easier to guess than a
+// link: wrong ones are limited like passwords, but counted apart.
+func (s *Server) postDigits(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<12)
+	digits := strings.Map(func(c rune) rune {
+		if c == ' ' || c == '-' {
+			return -1
+		}
+		return c
+	}, r.PostFormValue("digits"))
+	if len(digits) != inviteDigits || strings.Trim(digits, "0123456789") != "" {
+		typePage(w, http.StatusBadRequest, "The code has 8 digits.") // a slip, not a guess
+		return
+	}
+	token, wait := s.tryDigits(clientIP(r), digits, time.Now())
+	switch {
+	case wait > 0:
+		secs := int(math.Ceil(wait.Seconds()))
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
+		typePage(w, http.StatusTooManyRequests, "Too many wrong codes: try again in "+waitText(secs)+".")
+	case token == "":
+		s.log.Warn("wrong connection code", "from", clientIP(r))
+		typePage(w, http.StatusForbidden, "This code is wrong, used or too old. The engineer's page shows the right one.")
+	default:
+		http.Redirect(w, r, "/a/"+token, http.StatusSeeOther)
+	}
+}
+
+// tryDigits checks digits against the limiter, one try at a time. It returns
+// the wait when the client must not try yet.
+func (s *Server) tryDigits(ip, digits string, now time.Time) (token string, wait time.Duration) {
+	s.digitsMu.Lock()
+	defer s.digitsMu.Unlock()
+	if d := s.digitsLimiter.wait(ip, now); d > 0 {
+		return "", d
+	}
+	token, ok := s.acc.tokenOf(digits, now)
+	if !ok {
+		s.digitsLimiter.failed(ip, now)
+		return "", 0
+	}
+	s.digitsLimiter.succeeded(ip)
+	return token, 0
 }

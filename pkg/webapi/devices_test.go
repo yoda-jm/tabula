@@ -3,8 +3,10 @@ package webapi
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,6 +76,115 @@ func tap(h http.Handler, addr, code, cookie string, page *httptest.ResponseRecor
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	return w
+}
+
+// typed sends digits from the page a device without a camera opens.
+func typed(h http.Handler, addr, digits string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("POST", "/c", strings.NewReader("digits="+url.QueryEscape(digits)))
+	req.RemoteAddr, req.Host = addr, "192.0.2.1:8033"
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	return w
+}
+
+func TestTypedCode(t *testing.T) {
+	api, h, g := linkServer(t)
+	digits := g.Invite.Digits
+	if len(digits) != inviteDigits {
+		t.Fatalf("digits %q", digits)
+	}
+	if w := from(h, phone, "GET", "/c", "", ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "<form") {
+		t.Errorf("the page to type: %d", w.Code)
+	}
+	for range 3 { // typing uses nothing up; spaces are fine
+		w := typed(h, phone, digits[:4]+" "+digits[4:])
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/a/"+g.Invite.Token {
+			t.Fatalf("typed: %d %v", w.Code, w.Header())
+		}
+	}
+	scan(t, h, phone, g.Invite.Token, "")
+	if w := typed(h, phone, digits); w.Code != http.StatusForbidden {
+		t.Errorf("typed once used: %d", w.Code)
+	}
+
+	// Too old, or voided by a disconnection.
+	v, _, _ := api.acc.invite(g.ID, time.Now())
+	if _, ok := api.acc.tokenOf(v.Digits, time.Now().Add(inviteFor)); ok {
+		t.Error("old digits still work")
+	}
+	from(h, here, "DELETE", "/api/access/"+g.ID+"/devices", "", "")
+	if _, ok := api.acc.tokenOf(v.Digits, time.Now()); ok {
+		t.Error("the digits still work after disconnecting")
+	}
+	if _, ok := api.acc.tokenOf("", time.Now()); ok {
+		t.Error("no digits work")
+	}
+}
+
+func TestTypedCodeGuessing(t *testing.T) {
+	api, h, g := linkServer(t)
+	wrong := "00000000"
+	if g.Invite.Digits == wrong {
+		wrong = "00000001"
+	}
+	for _, slip := range []string{"", "1234", "abcdefgh", "123456789"} {
+		if w := typed(h, phone, slip); w.Code != http.StatusBadRequest {
+			t.Errorf("%q: %d", slip, w.Code)
+		}
+	}
+	for range maxFails {
+		if w := typed(h, phone, wrong); w.Code != http.StatusForbidden {
+			t.Fatalf("wrong: %d", w.Code)
+		}
+	}
+	if w := typed(h, phone, g.Invite.Digits); w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+		t.Errorf("the right one after too many: %d", w.Code)
+	}
+	if w := typed(h, other, g.Invite.Digits); w.Code != http.StatusSeeOther {
+		t.Errorf("another device: %d", w.Code)
+	}
+	// All devices together; the QR code and the password are not held up.
+	now := time.Now()
+	for i := range globalFails {
+		api.tryDigits(fmt.Sprint("198.51.100.", i), wrong, now)
+	}
+	if w := typed(h, "192.0.2.77:5000", g.Invite.Digits); w.Code != http.StatusTooManyRequests {
+		t.Errorf("a new device during an attack: %d", w.Code)
+	}
+	if d := api.limiter.wait("192.0.2.77", now); d != 0 {
+		t.Errorf("passwords wait %v too", d)
+	}
+	scan(t, h, phone, g.Invite.Token, "")
+}
+
+// A burst of tries at once is counted before it is checked: the limit for
+// all devices together holds, for a right code too.
+func TestTypedCodeBurst(t *testing.T) {
+	_, h, g := linkServer(t)
+	wrong := "00000000"
+	if g.Invite.Digits == wrong {
+		wrong = "00000001"
+	}
+	var wg sync.WaitGroup
+	var checked, refused atomic.Int32
+	for i := range 200 {
+		wg.Go(func() {
+			switch typed(h, fmt.Sprintf("198.51.100.%d:5000", i), wrong).Code {
+			case http.StatusForbidden:
+				checked.Add(1)
+			case http.StatusTooManyRequests:
+				refused.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if checked.Load() != globalFails || refused.Load() != 200-globalFails {
+		t.Errorf("%d checked, %d refused", checked.Load(), refused.Load())
+	}
+	if w := typed(h, phone, g.Invite.Digits); w.Code != http.StatusTooManyRequests {
+		t.Errorf("a right code past the limit: %d", w.Code)
+	}
 }
 
 func newCode(t *testing.T, h http.Handler, id string) string {

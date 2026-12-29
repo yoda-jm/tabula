@@ -26,7 +26,19 @@ function NoLink() {
     <>
       <h2>No access</h2>
       <p>This device cannot see the console. Ask the engineer for a QR code to scan with it, or a link to open here. Each one connects one device.</p>
+      <TypeLink />
     </>
+  );
+}
+
+/** TypeLink opens the page to type a code, for a device that cannot scan. */
+function TypeLink() {
+  return (
+    <p>
+      <a className="btn" href="/c">
+        Type a code
+      </a>
+    </p>
   );
 }
 
@@ -83,6 +95,7 @@ function SignIn() {
         </p>
       )}
       <p className="muted">Musicians and viewers: ask the engineer for a QR code to scan.</p>
+      <TypeLink />
     </>
   );
 }

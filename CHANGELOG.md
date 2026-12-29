@@ -8,6 +8,9 @@
   the page says at once which device took it. Every phone is listed under
   its person (*Safari on iPhone*, last seen) and is disconnected on its
   own, or all of a person's at once, open pages included.
+- **A device that cannot scan** opens a short address (`/c`) and types 8
+  digits, shown next to the QR code: the same code, used up with it. Wrong
+  digits are limited. A click on the QR code fills the screen with it.
 - **Links made before connect nobody any more**, printed QR codes included.
   Phones that opened one stay connected and are listed once they load the
   page, within 30 days.

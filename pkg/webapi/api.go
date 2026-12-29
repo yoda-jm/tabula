@@ -55,10 +55,12 @@ type Server struct {
 	replayAt     float64
 	recordOnSync bool
 
-	acc        access
-	listenAddr string
-	loginMu    sync.Mutex   // one password check at a time (password.go)
-	limiter    loginLimiter // password.go
+	acc           access
+	listenAddr    string
+	loginMu       sync.Mutex   // one password check at a time (password.go)
+	limiter       loginLimiter // password.go
+	digitsMu      sync.Mutex   // one try at a time (devices.go)
+	digitsLimiter loginLimiter // apart from the passwords'
 
 	allowedHosts []string // origin.go
 	mdns         mdnsName // mdns.go

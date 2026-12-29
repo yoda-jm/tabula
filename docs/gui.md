@@ -841,8 +841,8 @@ people online: at the soundcheck, you see whose phone is on. See
 
 Opened as `#/access/tablet` (what the demo launchers open), the page starts
 with **Connect a tablet**: a code for an engineer named *Tablet*, added the
-first time, with this computer's IP address, and the address
-to type when the tablet cannot scan it.
+first time, with this computer's IP address, and a short
+address and 8 digits to type when the tablet cannot scan it.
 
 ## Connect
 

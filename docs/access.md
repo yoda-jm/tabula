@@ -38,6 +38,8 @@ role, none by default (`-guest viewer` lets anyone on the network watch,
    **Connect**, which opens their mix. The code is used up, and the page
    says which device took it. The phone remembers the access (a cookie);
    the musician does not need a code again.
+   A tablet that cannot scan opens the short address shown next to the QR
+   code (`http://192.168.1.20:8033/c`) in its browser and types the 8 digits.
 4. For another device of the same person, **Connect a device** shows
    another code.
 
@@ -137,6 +139,18 @@ iPhone*, *Chrome on Android*.
 - A code works once, within 15 minutes. Opening it uses nothing up, only
   **Connect** does: a phone or a messaging app may open a link by itself to
   preview it.
+- **Without scanning**: the 8 digits next to the QR code are the same code,
+  to type at the address shown there, `/c` (*Type a code* on the "no access"
+  page leads there too). Whichever is used first uses up both. A click on
+  the QR code fills the screen with it, which helps a camera that focuses
+  badly up close.
+- Digits are easier to guess than a link, so wrong ones are limited: after 5
+  in a row a device waits 30 seconds, then twice as long after each further
+  one, and all devices together get 30 a minute. Trying without a break, that
+  leaves about one chance in 220,000 for each code shown, an engineer's
+  included. Somebody doing so on the Wi-Fi keeps others from typing codes
+  meanwhile (the log says from which address); the QR code still works.
+  Behind a reverse proxy, all devices count as one.
 - When a code is used, the page says by which device, at once: if it is not
   the right one, disconnect it and show another code.
 - Scan with the phone's **camera**, which opens the usual browser. A QR
