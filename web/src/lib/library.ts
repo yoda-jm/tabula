@@ -81,8 +81,13 @@ export interface LibraryRequest {
   scope?: number;
 }
 
+/** What the console's Initialize erases: its mix, its presets, or its show (cues, scenes, snippets). */
+export type InitWhat = "console" | "library" | "show";
+
 export const libraryApi = {
   run: (req: LibraryRequest) => call<void>("POST", "/api/library", req, LONG), // waits for the console, then reads back
+  /** init runs one of the console's Initialize commands; what it changed is read again in the background. */
+  init: (what: InitWhat) => call<void>("POST", "/api/library/init", { what }, LONG),
 };
 
 /** describe says in words what a request does, for confirmations and toasts. */
