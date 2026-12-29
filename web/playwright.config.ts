@@ -15,6 +15,9 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
   use: {
     trace: "retain-on-failure",
+    // the full browser: the "headless shell" Playwright takes by default has no
+    // page warning about a certificate, which https.spec.ts goes through
+    channel: "chromium",
     launchOptions: { executablePath: process.env.CHROMIUM },
   },
   projects: [{ name: "phone", use: devices["Pixel 7"] }],
