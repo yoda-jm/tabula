@@ -299,9 +299,9 @@ func (s *Server) noteUse(c caller) {
 
 // signedInAs hands a browser its cookie; r then reads as signed in with it.
 func signedInAs(w http.ResponseWriter, r *http.Request, cookie string) {
-	setAccessCookie(w, cookie)
+	setAccessCookie(w, r, cookie)
 	r.Header.Del("Cookie")
-	r.AddCookie(&http.Cookie{Name: accessCookie, Value: cookie})
+	r.AddCookie(&http.Cookie{Name: accessCookieName(r), Value: cookie})
 }
 
 // adoptDevice gives a cookie of its own to a browser holding the secret of
@@ -354,9 +354,9 @@ const inviteCookie = "tabula_invite"
 // invited answers a browser that is connected already: with this very code,
 // or as a device of the person the code is for.
 func (s *Server) invited(w http.ResponseWriter, r *http.Request) bool {
-	if ck, err := r.Cookie(inviteCookie); err == nil {
+	if ck, err := r.Cookie(inviteCookieName(r)); err == nil {
 		if g, device, ok := s.acc.byCookie(ck.Value); ok && device != "" {
-			setAccessCookie(w, ck.Value)
+			setAccessCookie(w, r, ck.Value)
 			openPage(w, r, g.Role)
 			return true
 		}
@@ -390,9 +390,9 @@ func (s *Server) getInvite(w http.ResponseWriter, r *http.Request) {
 		usedInvite(w)
 		return
 	}
-	if ck, err := r.Cookie(inviteCookie); err != nil || !deviceToken.MatchString(ck.Value) {
-		http.SetCookie(w, &http.Cookie{Name: inviteCookie, Value: newDeviceToken(), Path: r.URL.Path, MaxAge: 3600,
-			HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	if ck, err := r.Cookie(inviteCookieName(r)); err != nil || !deviceToken.MatchString(ck.Value) {
+		http.SetCookie(w, &http.Cookie{Name: inviteCookieName(r), Value: newDeviceToken(), Path: r.URL.Path, MaxAge: 3600,
+			HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
 	}
 	what := map[Role]string{RoleMusician: "their in-ear mix", RoleViewer: "to watch the console", RoleEngineer: "full control of the console"}[g.Role]
 	name := html.EscapeString(g.Name)
@@ -413,7 +413,7 @@ func (s *Server) postInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cookie := newDeviceToken() // for a script, which has not opened the page
-	if ck, err := r.Cookie(inviteCookie); err == nil && deviceToken.MatchString(ck.Value) {
+	if ck, err := r.Cookie(inviteCookieName(r)); err == nil && deviceToken.MatchString(ck.Value) {
 		cookie = ck.Value
 	}
 	g, device, dropped, ok, err := s.acc.useInvite(r.PathValue("token"), cookie, browserName(r), time.Now())
@@ -431,7 +431,7 @@ func (s *Server) postInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	s.hub.connected(g.ID, device, clientIP(r))
 	s.log.Info("device connected", "access", g.Name, "device", browserName(r))
-	setAccessCookie(w, cookie)
+	setAccessCookie(w, r, cookie)
 	openPage(w, r, g.Role)
 }
 

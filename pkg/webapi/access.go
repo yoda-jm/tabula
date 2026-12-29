@@ -286,7 +286,7 @@ func isLoopback(remoteAddr string) bool {
 
 func (s *Server) callerOf(r *http.Request) caller {
 	local := isLoopback(r.RemoteAddr)
-	if ck, err := r.Cookie(accessCookie); err == nil && ck.Value != "" {
+	if ck, err := r.Cookie(accessCookieName(r)); err == nil && ck.Value != "" {
 		if g, device, ok := s.acc.byCookie(ck.Value); ok {
 			return caller{Role: g.Role, Grant: &g, Device: device, Local: local}
 		}
@@ -380,16 +380,17 @@ type whoView struct {
 	Bus               int    `json:"bus,omitempty"`
 	Buses             []int  `json:"buses,omitempty"` // the musician's mix: bus and linked partner
 	Local             bool   `json:"local"`
-	Link              bool   `json:"link"`     // a device of somebody the engineer added
-	Session           bool   `json:"session"`  // signed in with the engineer password
-	Password          bool   `json:"password"` // an engineer password is set
+	Link              bool   `json:"link"`                 // a device of somebody the engineer added
+	Session           bool   `json:"session"`              // signed in with the engineer password
+	Password          bool   `json:"password"`             // an engineer password is set
+	HTTPSPort         int    `json:"https_port,omitempty"` // where the same pages are served over HTTPS
 	MusiciansCanWrite bool   `json:"musicians_can_write"`
 }
 
 func (s *Server) whoami(r *http.Request) whoView {
 	c := s.callerOf(r)
 	d := s.acc.snapshot()
-	v := whoView{Role: c.Role, Local: c.Local, MusiciansCanWrite: d.MusiciansCanWrite, Password: d.Password != nil}
+	v := whoView{Role: c.Role, Local: c.Local, MusiciansCanWrite: d.MusiciansCanWrite, Password: d.Password != nil, HTTPSPort: s.getHTTPSPort()}
 	if c.Grant != nil {
 		v.Session, v.Link = c.Grant.Session, !c.Grant.Session
 	}
@@ -426,7 +427,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		s.log.Info("signed out", "device", c.Grant.Name)
 		s.hub.kick(c.Grant.ID)
 	}
-	http.SetCookie(w, &http.Cookie{Name: accessCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: accessCookieName(r), Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
 	r.Header.Del("Cookie")
 	writeJSON(w, http.StatusOK, s.whoami(r))
 }
@@ -439,10 +440,11 @@ type accessView struct {
 	Current           string     `json:"current,omitempty"`        // the caller's access
 	CurrentDevice     string     `json:"current_device,omitempty"` // the caller's device, with a link
 	Guest             Role       `json:"guest"`
-	URLs              []string   `json:"urls"`               // where other devices reach this tabula
-	NameURL           string     `json:"name_url,omitempty"` // the same with this machine's .local name, when the network answers for it (mdns.go)
-	Reachable         bool       `json:"reachable"`          // false when listening on this machine only
-	Online            onlineView `json:"online"`             // which devices have a page open
+	URLs              []string   `json:"urls"`                 // where other devices reach this tabula
+	NameURL           string     `json:"name_url,omitempty"`   // the same with this machine's .local name, when the network answers for it (mdns.go)
+	HTTPSPort         int        `json:"https_port,omitempty"` // the same addresses with https and this port, for the engineers' devices
+	Reachable         bool       `json:"reachable"`            // false when listening on this machine only
+	Online            onlineView `json:"online"`               // which devices have a page open
 }
 
 func (s *Server) accessStatus(r *http.Request) accessView {
@@ -466,7 +468,7 @@ func (s *Server) accessStatus(r *http.Request) accessView {
 	guest := s.acc.guest
 	s.acc.mu.Unlock()
 	s.mu.Lock()
-	listen := s.listenAddr
+	listen, httpsPort := s.listenAddr, s.httpsPort
 	s.mu.Unlock()
 	urls, reachable := baseURLs(listen)
 	nameURL := ""
@@ -477,7 +479,7 @@ func (s *Server) accessStatus(r *http.Request) accessView {
 		}
 	}
 	return accessView{Grants: d.Grants, MusiciansCanWrite: d.MusiciansCanWrite, Password: d.Password != nil, Current: current, CurrentDevice: device,
-		Guest: guest, URLs: urls, NameURL: nameURL, Reachable: reachable, Online: s.hub.online()}
+		Guest: guest, URLs: urls, NameURL: nameURL, HTTPSPort: httpsPort, Reachable: reachable, Online: s.hub.online()}
 }
 
 // baseURLs lists the URLs other devices can use to reach a server listening

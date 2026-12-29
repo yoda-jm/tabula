@@ -160,6 +160,8 @@ export interface Whoami {
   session?: boolean;
   /** an engineer password is set: this machine signs in too */
   password?: boolean;
+  /** the port of the same pages over HTTPS, when tabula serves them */
+  https_port?: number;
   musicians_can_write: boolean;
 }
 
@@ -236,6 +238,8 @@ export interface AccessStatus {
   urls: string[];
   /** the same with this machine's name ("http://actarus.local:8033"), when the network answers for it */
   name_url?: string;
+  /** the port of the same addresses over HTTPS, when tabula serves it: for the engineers' devices */
+  https_port?: number;
   /** false when tabula listens on this machine only */
   reachable: boolean;
   /** which devices have a page open */

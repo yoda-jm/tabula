@@ -1,7 +1,12 @@
 // The page of a browser without access: with an engineer password set, the
-// engineer signs in here (this machine included); others need a code.
+// engineer signs in here (this machine included); others need a code. From
+// another device over plain HTTP, it leads to the same page over HTTPS first:
+// the password would go over the Wi-Fi in clear.
 
 import { useState } from "react";
+import { CertificateNote } from "../components/CertificateNote";
+import { secureUrl } from "../lib/access";
+import type { Whoami } from "../lib/api";
 import { api } from "../lib/api";
 import { useAccess } from "../store/hooks";
 
@@ -14,7 +19,7 @@ export function NoAccess() {
       </header>
       <main className="main">
         <div className="page">
-          <div className="card noaccess">{who?.password ? <SignIn /> : <NoLink />}</div>
+          <div className="card noaccess">{who?.password ? <SignInHere who={who} /> : <NoLink />}</div>
         </div>
       </main>
     </div>
@@ -39,6 +44,31 @@ function TypeLink() {
         Type a code
       </a>
     </p>
+  );
+}
+
+/** SignInHere offers HTTPS before the password form, where it matters and tabula serves it. */
+export function SignInHere({ who, url = window.location.href }: { who: Whoami; url?: string }) {
+  const [here, setHere] = useState(false);
+  if (here || who.local || !who.https_port || url.startsWith("https:")) return <SignIn />;
+  return (
+    <>
+      <h2>Sign in</h2>
+      <p>Engineer: sign in on the encrypted page, so that the password cannot be read on the Wi-Fi.</p>
+      <p>
+        <a className="btn" href={secureUrl(url, who.https_port)}>
+          Open the encrypted page
+        </a>
+      </p>
+      <CertificateNote />
+      <p>
+        <button type="button" className="btn" onClick={() => setHere(true)}>
+          Sign in here without encryption
+        </button>
+      </p>
+      <p className="muted">Musicians and viewers: ask the engineer for a QR code to scan.</p>
+      <TypeLink />
+    </>
   );
 }
 

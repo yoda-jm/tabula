@@ -262,7 +262,7 @@ names need `-allowed-hosts`.
 Every API request is checked against the caller's role (see
 [access](access.md)): requests from the machine running `tabula` are the
 engineer's, unless an engineer password is set; other devices are connected
-with a code, which sets a cookie of the device's own (`tabula_access`), or get the guest role
+with a code, which sets a cookie of the device's own (`tabula_access`, over HTTPS `__Host-tabula_access`), or get the guest role
 (`-guest`, none by default). With a password, every browser (this machine
 included) signs in with `POST /api/login`, which sets the same cookie.
 
@@ -281,10 +281,10 @@ A refused request gets 403 with `{"error": "..."}`.
 | POST | `/a/{token}` | | uses the code up: makes the browser a device, sets its cookie and redirects to `/#/mix` (musician) or `/#/mixer`; 403 page as above |
 | GET | `/c` | | the page to type the digits of a code, for a device that cannot scan |
 | POST | `/c` | form: `digits` (spaces and dashes are ignored) | redirects to `/a/{token}`, uses nothing up; 400 page when not 8 digits, 403 page for a wrong, used or too old code, 429 page after too many wrong ones (with `Retry-After`; the limits of `login`, counted apart) |
-| GET | `/api/whoami` | | `{"role", "name"?, "bus"?, "buses"?, "local", "link", "session", "password", "musicians_can_write"}` |
+| GET | `/api/whoami` | | `{"role", "name"?, "bus"?, "buses"?, "local", "link", "session", "password", "https_port"?, "musicians_can_write"}`; `https_port`: the same pages over HTTPS |
 | POST | `/api/login` | `{"password": "..."}` | signs in with the engineer password: makes a session, sets the cookie, answers the new `whoami`; 403 wrong password, 429 too many wrong ones (with `Retry-After`), 409 no password set |
 | POST | `/api/logout` | | forgets the cookie and ends the session or the device; answers the new `whoami` |
-| GET | `/api/access` | | `{"grants": [Grant], "musicians_can_write", "password", "current"?, "current_device"?, "guest", "urls", "name_url"?, "reachable", "online": Online}`; `name_url` (`http://actarus.local:8033`) when tabula listens on all its addresses and a multicast DNS query for this machine's `.local` name is answered with one of its addresses (checked again after a minute, 15 s after no answer) |
+| GET | `/api/access` | | `{"grants": [Grant], "musicians_can_write", "password", "current"?, "current_device"?, "guest", "urls", "name_url"?, "https_port"?, "reachable", "online": Online}`; `name_url` (`http://actarus.local:8033`) when tabula listens on all its addresses and a multicast DNS query for this machine's `.local` name is answered with one of its addresses (checked again after a minute, 15 s after no answer) |
 | POST | `/api/access` | `{"name": "Theo", "role": "musician", "bus": 3}` | 201 + `Grant`, with its first `invite` |
 | POST | `/api/access/{id}/invite` | | `Invite`: the code that connects one more device of the person, the one still waiting or a new one when less than 5 minutes are left; 404 for no such person |
 | DELETE | `/api/access/{id}` | | 204; event streams opened with it end |

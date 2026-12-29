@@ -63,6 +63,68 @@ between the name and the IP address: a phone that cannot open `.local` names
 (some older Android phones, a Wi-Fi that blocks them) needs the IP address.
 The choice is remembered by the browser.
 
+## HTTPS on the engineer's devices
+
+Started with `-https` as well as `-http`, `tabula` also serves its pages over
+HTTPS:
+
+```sh
+tabula -http :8033 -https :8443 -console 192.168.1.62
+```
+
+There is nothing to install, and it needs no Internet: `tabula` makes its own
+certificate at the first start. Without `-https`, everything uses plain HTTP.
+
+- **An engineer's code** leads to HTTPS (`https://192.168.1.20:8443/…`), so
+  what gives that tablet full control cannot be read on the Wi-Fi. **The
+  sign-in page** on another device offers the encrypted page before it asks
+  for the password.
+- **The browser warns** that the connection is not private, because nobody
+  it knows vouches for the certificate. In Chrome: **Advanced**, then
+  **Proceed**. In Safari: **Show Details**, then **visit this website**.
+  Chrome remembers it for a week, for that address: it warns again after
+  that, and at a venue where the laptop's address is another one (not when
+  codes use the laptop's name). How long Safari remembers it is not
+  documented by Apple.
+- **Musicians and viewers** stay on plain HTTP: they scan and connect
+  without a warning. Somebody listening to the Wi-Fi could take over a
+  musician's access: their in-ear mix, nothing more.
+- **If a device cannot get past the warning**, untick **Engineers' codes use
+  HTTPS** on the Access page and scan again: that code uses plain HTTP.
+- The machine running `tabula` keeps using `http://localhost:8033`: nothing
+  leaves it.
+- A device connected over HTTPS is not connected over HTTP, and the other
+  way round: the browser never sends the first one's cookie in clear.
+
+**What it does not protect from.** It keeps the traffic from being read, not
+from somebody who pretends to be `tabula`: with a certificate of their own
+they get the same warning, and the browser cannot tell the two apart. That
+takes an attack on the network during the show, not only listening. The best
+protection is a Wi-Fi of the band's own, with a password the audience does
+not have.
+
+The certificate is in `https.pem`, next to `access.json`, readable by its
+owner only since it holds the key. It is kept from one start to the next, and
+replaced when it is about to expire (after a bit more than two years: iPhones
+and iPads refuse longer ones). Deleting it makes a new one, and browsers warn
+again.
+
+Two flags say where `tabula` serves its pages:
+
+```sh
+tabula -http :8033                  # HTTP only
+tabula -http :8033 -https :8443     # HTTP, and HTTPS on port 8443
+tabula -http :8033 -https auto      # the same, or HTTP only when 8443 is taken
+```
+
+A port given by hand must be free, or `tabula` does not start. The demo
+launchers use `-https auto`. With
+a domain name and a certificate browsers trust, put both the certificate and
+its key in one PEM file: `-https-cert my.pem -allowed-hosts tabula.example.com`.
+There is no warning then, when the devices open it by that name: the QR codes
+still use the laptop's address or `.local` name. Renewing that file, and
+making the name lead to the laptop at each venue, are up to you.
+
 ## The musician's page
 
 ![A musician's in-ear mix on a phone](img/in-ear-mix.png)
@@ -100,7 +162,7 @@ The page is a small desk filling the phone's screen:
   a reload.
 - **Options → Keep the screen on** holds as long as the page is open (and
   comes back when the phone shows the page again), when the browser allows
-  it, which needs HTTPS: over plain HTTP on the local network, set the
+  it, which needs HTTPS: musicians' codes use plain HTTP, so set the
   phone's screen timeout instead.
 - When the phone loses `tabula`, a red bar says *Connection lost —
   reconnecting…* and the meters go blank; the page comes back by itself.
@@ -229,10 +291,11 @@ signs out.
 
 ## Security
 
-`tabula` uses plain HTTP on the local network. Anyone
-able to read the network traffic has the access of the devices they see (the
-password included, when signing in from another device), and a code that
-works once does not change that; disconnect a device to revoke it. Without
+On the local network, `tabula` uses plain HTTP, except for the engineer's
+devices when it is started [with HTTPS](#https-on-the-engineers-devices). Anyone able to read the network traffic has the access of the
+devices they see over plain HTTP (the password included, when signing in
+there), and a code that works once does not change that; disconnect a device
+to revoke it. Without
 an engineer password, every request from the machine itself is the
 engineer's: anyone at the laptop has full control, and behind a reverse
 proxy on that machine (to add HTTPS, say) **every** request comes from the

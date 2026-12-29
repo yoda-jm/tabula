@@ -22,8 +22,9 @@ and unpack it in a folder of its own. Next to the programs is a launcher:
 It starts the emulator with a demo band (`demo.scn`), starts tabula open to
 the network, and opens the browser on **Connect a tablet**: a QR code, and
 the address it opens. Put the tablet on the same Wi-Fi as the computer and
-scan the code with its camera: the tablet has full control, and remembers
-it. Close the launcher's window (or press Ctrl-C in it) to stop everything.
+scan the code with its camera. The browser warns that the connection is not
+private, which is [expected](#the-browser-says-your-connection-is-not-private):
+the page says what to tap. The tablet then has full control, and remembers it. Close the launcher's window (or press Ctrl-C in it) to stop everything.
 
 The first time only:
 
@@ -43,7 +44,8 @@ The first time only:
 
 The launcher keeps the demo's files (the tablet's link, recordings, scenes)
 in a `demo` folder next to it, so the tablet stays connected from one day
-to the next. It uses port 8033 (set `TABULA_PORT` to change it); if tabula
+to the next. It uses port 8033 (set `TABULA_PORT` to change it), and 8443 for
+HTTPS when it is free; if tabula
 already runs there, it only opens the page. With a real console, or for
 your own options, start the programs by hand as below.
 
@@ -151,7 +153,8 @@ Check, in this order:
      network*), or allow tabula on public networks too
      (*Windows Security → Firewall & network protection → Allow an app
      through firewall*).
-   - *Linux*: usually nothing to do; with `ufw` on, `sudo ufw allow 8033/tcp`.
+   - *Linux*: usually nothing to do; with `ufw` on, `sudo ufw allow 8033/tcp`
+     and `sudo ufw allow 8443/tcp` (HTTPS, when started with `-https :8443`).
 3. **The tablet is not on the same network.** A guest Wi-Fi, a mobile hotspot
    in between or Wi-Fi isolation (*AP isolation*, *client isolation*, common
    in hotels and some venues) keeps devices from seeing each other. Try from
@@ -176,6 +179,15 @@ The laptop's name works too, on most phones and tablets: `http://my-mac.local:80
 (on a Mac, the name is in *System Settings → General → Sharing → Local
 hostname*). Some older Android devices, and some Wi-Fi networks, do not
 answer `.local` names: use the IP address then.
+
+### The browser says "Your connection is not private"
+
+That is expected on the engineer's tablet when tabula is started with
+`-https`, as the demo launchers do: its code leads to HTTPS, with a certificate
+tabula makes itself. In Chrome tap **Advanced**, then **Proceed**;
+in Safari **Show Details**, then **visit this website**. See
+[HTTPS on the engineer's devices](access.md#https-on-the-engineers-devices),
+which also says how to do without.
 
 ### The tablet shows "No access"
 

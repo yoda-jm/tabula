@@ -31,7 +31,7 @@ import { MixerPage } from "./MixerPage";
 import { MetersPage } from "./MetersPage";
 import { MixPage, MusicianApp } from "./MixPage";
 import { MonitorPage } from "./MonitorPage";
-import { NoAccess } from "./NoAccess";
+import { NoAccess, SignInHere } from "./NoAccess";
 import { PatchListEditor } from "./PatchListPage";
 import { PlayRoutingNote, RecordPage } from "./RecordPage";
 import { RoutingPage } from "./RoutingPage";
@@ -278,6 +278,9 @@ describe("pages", () => {
     expect(code).toContain("http://192.0.2.1:8033/a/secret");
     expect(code.replace(/<!-- -->/g, "")).toMatch(/192\.0\.2\.1:8033\/c<.*1234 5678</);
     expect(code).toContain("one device");
+    expect(code).not.toContain("certificate");
+    const secure = render(<Code invite={{ token: "secret", digits: "12345678", expires: at, left: 890 }} base="https://192.0.2.1:8443" onExpired={noop} />);
+    expect(secure).toContain("tabula makes its own certificate"); // and what to tap
   });
 
   it("finds the engineer of the tablet card", () => {
@@ -360,6 +363,17 @@ describe("pages", () => {
   it("a device without access", () => {
     store.setAccess({ role: "none", local: false, link: false, musicians_can_write: false });
     render(<NoAccess />);
+  });
+
+  it("the sign-in page leads to HTTPS before it asks for the password over the Wi-Fi", () => {
+    const who = { role: "none", local: false, link: false, password: true, https_port: 8443, musicians_can_write: false } as const;
+    const page = (w: object, url: string) => render(<SignInHere who={{ ...who, ...w }} url={url} />);
+    const plain = page({}, "http://192.0.2.1:8033/#/mixer");
+    expect(plain).toContain('href="https://192.0.2.1:8443#/mixer"');
+    expect(plain).not.toContain('type="password"');
+    expect(page({}, "https://192.0.2.1:8443/")).toContain('type="password"');
+    expect(page({ local: true }, "http://localhost:8033/")).toContain('type="password"');
+    expect(page({ https_port: undefined }, "http://192.0.2.1:8033/")).toContain('type="password"');
   });
 
   it("asks to reload a page opened before tabula was updated", () => {
