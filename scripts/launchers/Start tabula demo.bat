@@ -21,7 +21,7 @@ if not exist demo mkdir demo
 set SCENE=
 if exist demo.scn set SCENE=-scene demo.scn
 start "" /b tabula-emu.exe -listen 127.0.0.1:10023 %SCENE% -library demo\library
-start "" /b tabula.exe -http :%PORT% -https none -console 127.0.0.1 -access demo\access.json -sessions demo\sessions -scenes demo\scenes
+start "" /b tabula.exe -http :%PORT% -https auto -console 127.0.0.1 -access demo\access.json -sessions demo\sessions -scenes demo\scenes
 
 rem curl comes with Windows 10 (1803) and later; without it, give tabula a few seconds
 where curl >NUL 2>&1 || (timeout /t 4 /nobreak >NUL & goto up)

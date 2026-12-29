@@ -399,7 +399,8 @@ function TabletCard({ st, ip, secure, onAdded }: { st: AccessStatus; ip: string;
     (id ? accessApi.invite(id) : accessApi.add(TABLET, "engineer")).then(onAdded, failed).finally(() => (making.current = false));
   }, [needed, id, onAdded]);
   const left = useLeft(g?.invite, onAdded); // a new one is made then
-  const base = codeBase(linkBase(st, false, ip), "engineer", st.https_port, secure);
+  const plain = linkBase(st, false, ip);
+  const base = codeBase(plain, "engineer", st.https_port, secure);
   return (
     <section className="card section tablet-card">
       <header className="section-head">
@@ -412,7 +413,8 @@ function TabletCard({ st, ip, secure, onAdded }: { st: AccessStatus; ip: string;
       ) : g && !g.invite && connected > 0 ? (
         <>
           <p>
-            {connected === 1 ? "A tablet is connected" : `${connected} tablets are connected`}, and stays so: open <code>{base}</code> on it.
+            {connected === 1 ? "A tablet is connected" : `${connected} tablets are connected`}, and stays so: open <code>{base}</code> on it
+            {base !== plain && <> (<code>{plain}</code> if it was connected without HTTPS)</>}.
           </p>
           <button type="button" className="btn" onClick={() => accessApi.invite(g.id).then(onAdded, failed)}>
             Connect another tablet

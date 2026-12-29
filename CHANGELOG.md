@@ -21,9 +21,10 @@
   port 8443. An engineer's code leads there, and so does the sign-in page
   on another device: the password and what gives full control cannot be
   read on the Wi-Fi. The browser warns about the certificate the first
-  time. Musicians' codes stay on plain HTTP, without a warning. `-https
-  none` turns it off, as the demo launchers do; `-https-cert` uses a
-  certificate of your own.
+  time. Musicians' codes stay on plain HTTP, without a warning. Two
+  flags, `-http` and `-https` (`auto` by default, `none` turns it off);
+  the demo launchers set both. `-https-cert` uses a certificate of your
+  own.
 - **Initialize**, a new tab of the Scenes page: the console's three ways
   of starting over (the console's mix, the show's cues, scenes and
   snippets, the presets), each after a confirmation, with armed writes;

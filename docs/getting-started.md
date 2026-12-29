@@ -22,8 +22,9 @@ and unpack it in a folder of its own. Next to the programs is a launcher:
 It starts the emulator with a demo band (`demo.scn`), starts tabula open to
 the network, and opens the browser on **Connect a tablet**: a QR code, and
 the address it opens. Put the tablet on the same Wi-Fi as the computer and
-scan the code with its camera: the tablet has full control, and remembers
-it. Close the launcher's window (or press Ctrl-C in it) to stop everything.
+scan the code with its camera. The browser warns that the connection is not
+private, which is [expected](#the-browser-says-your-connection-is-not-private):
+the page says what to tap. The tablet then has full control, and remembers it. Close the launcher's window (or press Ctrl-C in it) to stop everything.
 
 The first time only:
 
@@ -43,7 +44,8 @@ The first time only:
 
 The launcher keeps the demo's files (the tablet's link, recordings, scenes)
 in a `demo` folder next to it, so the tablet stays connected from one day
-to the next. It uses port 8033 (set `TABULA_PORT` to change it); if tabula
+to the next. It uses port 8033 (set `TABULA_PORT` to change it), and 8443 for
+HTTPS when it is free; if tabula
 already runs there, it only opens the page. With a real console, or for
 your own options, start the programs by hand as below.
 

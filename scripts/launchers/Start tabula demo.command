@@ -24,7 +24,7 @@ scene=()
 mkdir -p demo
 ./tabula-emu -listen 127.0.0.1:10023 "${scene[@]}" -library demo/library &
 emu=$!
-./tabula -http ":$PORT" -https none -console 127.0.0.1 \
+./tabula -http ":$PORT" -https auto -console 127.0.0.1 \
 	-access demo/access.json -sessions demo/sessions -scenes demo/scenes &
 tab=$!
 trap 'kill $tab $emu 2>/dev/null; wait 2>/dev/null' EXIT

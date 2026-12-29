@@ -103,8 +103,17 @@ replaced when it is about to expire (after a bit more than two years: iPhones
 and iPads refuse longer ones). Deleting it makes a new one, and browsers warn
 again.
 
-`-https none` serves plain HTTP only; `-https :9443` uses another port. When
-port 8443 is taken, `tabula` says so in its log and starts without HTTPS. With
+Two flags say where `tabula` serves its pages:
+
+```sh
+tabula -http :8033                  # HTTP on 8033, and HTTPS on 8443
+tabula -http :8033 -https :9443     # HTTPS on another port
+tabula -http :8033 -https none      # HTTP only
+```
+
+`-https auto` is the default: HTTPS on port 8443 as soon as other devices can
+reach `tabula`. When that port is taken, `tabula` says so in its log and starts
+without HTTPS; a port given by hand must be free. With
 a domain name and a certificate browsers trust, put both the certificate and
 its key in one PEM file: `-https-cert my.pem -allowed-hosts tabula.example.com`.
 There is no warning then, when the devices open it by that name: the QR codes
