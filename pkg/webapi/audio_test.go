@@ -355,7 +355,7 @@ func TestCustomRecorderIsLocalOnly(t *testing.T) {
 		return []audio.Device{{Recorder: "arecord", ID: "hw:0", Name: "DN32-USB", Channels: 32}}
 	}
 	h := api.Handler(http.NotFoundHandler())
-	g, _ := api.acc.add("FOH tablet", RoleEngineer, 0)
+	g, _ := addConnected(api, "FOH tablet", RoleEngineer, 0)
 	custom := `{"enabled":true,"recorder":"custom","command":"sh -c 'touch /tmp/owned'","tracks":"1-2","channels":2}`
 	if w := remote(h, "POST", "/api/audio/config", custom, g.Token); w.Code != http.StatusForbidden {
 		t.Errorf("remote engineer, custom command: %d %s", w.Code, w.Body)

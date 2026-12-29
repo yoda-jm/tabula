@@ -138,7 +138,7 @@ func TestPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := api.Handler(http.NotFoundHandler())
-	theo, _ := api.acc.add("Theo", RoleMusician, 3)
+	theo, _ := addConnected(api, "Theo", RoleMusician, 3)
 
 	if w := from(h, phone, "POST", "/api/login", `{"password":"x"}`, ""); w.Code != http.StatusConflict {
 		t.Errorf("login without a password: %d", w.Code)
@@ -168,9 +168,6 @@ func TestPassword(t *testing.T) {
 	json.Unmarshal(w.Body.Bytes(), &st)
 	if !st.Password || len(st.Grants) != 2 || !st.Grants[1].Session || st.Grants[1].Token != "" || st.Current != st.Grants[1].ID {
 		t.Errorf("status: %+v", st)
-	}
-	if st.Grants[0].Token == "" {
-		t.Error("the link lost its token")
 	}
 	if v := whoFor(t, h, here, mine); v.Role != RoleEngineer || !v.Session || v.Link || !v.Password {
 		t.Errorf("signed in: %+v", v)
@@ -268,7 +265,7 @@ func TestResetPassword(t *testing.T) {
 	}
 	h := api.Handler(http.NotFoundHandler())
 	from(h, here, "POST", "/api/access/password", `{"password":"correct horse"}`, "")
-	api.acc.add("Theo", RoleMusician, 3)
+	addConnected(api, "Theo", RoleMusician, 3)
 
 	again := New(quiet) // as tabula -reset-password does
 	again.SetAccessFile(file)

@@ -31,9 +31,9 @@ import (
 // mute) and engineer (everything). Requests from this machine are the
 // engineer's, unless an engineer password is set (password.go): then every
 // browser signs in with it. Other devices get the guest role (none by
-// default) unless they opened an access link, /a/<token>, made by the
-// engineer on the Access page: each device that opens the link gets a cookie
-// of its own (devices.go). Deleting an access, or disconnecting a device,
+// default) unless they are a device of somebody the engineer added on the
+// Access page: a code, /a/<token>, connects one device, which gets a cookie
+// of its own (devices.go), and is used up. Deleting an access, or disconnecting a device,
 // ends it at once, open pages included.
 
 type Role string
@@ -80,15 +80,20 @@ const maxBody = maxSceneFile + 1<<16
 
 // Grant is an access given to a person or a device.
 type Grant struct {
-	ID      string    `json:"id"`
-	Name    string    `json:"name"`
-	Role    Role      `json:"role"`
-	Bus     int       `json:"bus,omitempty"`     // musician: their in-ear mix, bus 1-16
-	Session bool      `json:"session,omitempty"` // signed in with the engineer password
-	Token   string    `json:"token"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Role    Role   `json:"role"`
+	Bus     int    `json:"bus,omitempty"`     // musician: their in-ear mix, bus 1-16
+	Session bool   `json:"session,omitempty"` // signed in with the engineer password
+	// Token is a session's cookie, never sent to another browser. A person
+	// added by an older tabula has one too, the secret of the link their
+	// phones hold: it connects nobody any more, but those phones stay
+	// connected and become devices (adoptDevice).
+	Token   string    `json:"token,omitempty"`
+	Invite  *Invite   `json:"invite,omitempty"` // person: the code waiting for a device
 	Created time.Time `json:"created"`
 	Seen    time.Time `json:"seen,omitzero"`     // session: last use, right to within seenEvery
-	Devices []Device  `json:"devices,omitempty"` // link: the browsers that opened it
+	Devices []Device  `json:"devices,omitempty"` // person: the browsers connected
 }
 
 type accessData struct {
@@ -150,7 +155,7 @@ func (a *access) byToken(token string) (Grant, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, g := range a.data.Grants {
-		if subtle.ConstantTimeCompare([]byte(g.Token), []byte(token)) == 1 {
+		if g.Token != "" && subtle.ConstantTimeCompare([]byte(g.Token), []byte(token)) == 1 {
 			g.Devices = nil // shared with the list: read under the lock only
 			return g, true
 		}
@@ -181,7 +186,7 @@ func (a *access) add(name string, role Role, bus int) (Grant, error) {
 		Name:    name,
 		Role:    role,
 		Bus:     bus,
-		Token:   newLinkToken(),
+		Invite:  newInvite(time.Now()),
 		Created: time.Now().UTC().Truncate(time.Second),
 	}
 	a.mu.Lock()
@@ -230,7 +235,7 @@ func (s *Server) SetGuestRole(r Role) {
 	s.acc.mu.Unlock()
 }
 
-// SetListenAddr tells the server where it listens, to make access links.
+// SetListenAddr tells the server where it listens, for the codes' addresses.
 func (s *Server) SetListenAddr(addr string) {
 	s.mu.Lock()
 	s.listenAddr = addr
@@ -241,7 +246,7 @@ func (s *Server) SetListenAddr(addr string) {
 type caller struct {
 	Role   Role
 	Grant  *Grant // the access used, if any
-	Device string // the link's device, if any
+	Device string // the person's device, if any
 	Local  bool   // from this machine
 }
 
@@ -361,7 +366,7 @@ type whoView struct {
 	Bus               int    `json:"bus,omitempty"`
 	Buses             []int  `json:"buses,omitempty"` // the musician's mix: bus and linked partner
 	Local             bool   `json:"local"`
-	Link              bool   `json:"link"`     // signed in with an access link
+	Link              bool   `json:"link"`     // a device of somebody the engineer added
 	Session           bool   `json:"session"`  // signed in with the engineer password
 	Password          bool   `json:"password"` // an engineer password is set
 	MusiciansCanWrite bool   `json:"musicians_can_write"`
@@ -389,34 +394,6 @@ func (s *Server) whoami(r *http.Request) whoView {
 func (s *Server) getWhoami(w http.ResponseWriter, r *http.Request) {
 	s.adoptDevice(w, r)
 	writeJSON(w, http.StatusOK, s.whoami(r))
-}
-
-// login handles an access link: it makes the browser a device of the link,
-// unless it is one already, and opens the page of the access's role.
-func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	g, ok := s.acc.byToken(r.PathValue("token"))
-	if !ok || g.Session {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusForbidden)
-		fmt.Fprint(w, `<!doctype html><meta name="viewport" content="width=device-width"><title>tabula</title>`+
-			`<p style="font:16px system-ui;margin:2em">This access link is not valid any more. Ask the engineer for a new one.</p>`)
-		return
-	}
-	if c := callerFrom(r); c.Device == "" || c.Grant.ID != g.ID {
-		if err := s.leaveDevice(c); err != nil {
-			httpError(w, http.StatusInternalServerError, err)
-			return
-		}
-		if err := s.connectDevice(w, r, g); err != nil {
-			httpError(w, http.StatusInternalServerError, err)
-			return
-		}
-	}
-	target := "/#/mixer"
-	if g.Role == RoleMusician {
-		target = "/#/mix"
-	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 // logout forgets the access on this device; a session, or the device of a
@@ -457,8 +434,9 @@ type accessView struct {
 func (s *Server) accessStatus(r *http.Request) accessView {
 	d := s.acc.snapshot()
 	for i := range d.Grants {
-		if d.Grants[i].Session {
-			d.Grants[i].Token = "" // a session's token is its device's only
+		d.Grants[i].Token = "" // for its browsers only
+		if !d.Grants[i].Invite.valid(time.Now()) {
+			d.Grants[i].Invite = nil
 		}
 		for j := range d.Grants[i].Devices {
 			d.Grants[i].Devices[j].Hash = ""
@@ -574,7 +552,9 @@ func (s *Server) accessSettings(w http.ResponseWriter, r *http.Request) {
 
 // accessRoutes adds the access routes; guard checks the roles.
 func (s *Server) accessRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /a/{token}", s.login)
+	mux.HandleFunc("GET /a/{token}", s.getInvite)
+	mux.HandleFunc("POST /a/{token}", s.postInvite)
+	mux.HandleFunc("POST /api/access/{id}/invite", s.addInvite)
 	mux.HandleFunc("GET /api/whoami", s.getWhoami)
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("POST /api/login", s.postLogin)
