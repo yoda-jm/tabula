@@ -33,6 +33,9 @@
   and `/-action/initshow`.
 
 ### Fixes
+- **Fixed: empty pages in browsers from before Safari 15.4 or Chrome 92**:
+  the Access page opened for a tablet, the Access page once a device had
+  used its code, and the guided soundcheck.
 - **Wrong passwords from other devices no longer lock out the machine
   running tabula**: the limit of 30 a minute for all devices together left
   it waiting too, right password included. It keeps its own limit (5 in a

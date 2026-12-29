@@ -30,7 +30,7 @@ export const TABLET = "Tablet";
 
 /** tabletGrant is the engineer of the tablet card: the last one named Tablet. */
 export function tabletGrant(grants: Grant[]): Grant | undefined {
-  return grants.filter((g) => !g.session && g.role === "engineer" && g.name === TABLET).at(-1);
+  return grants.filter((g) => !g.session && g.role === "engineer" && g.name === TABLET).pop();
 }
 
 export function AccessPage({ tablet = false }: { tablet?: boolean }) {
@@ -277,7 +277,7 @@ function useLeft(invite: Invite | undefined, onExpired: () => void): number {
 
 /** CodeDone says what became of the code that was on screen: who used it up, or nobody in time. */
 export function CodeDone({ grant, before }: { grant: Grant; before: string[] }) {
-  const d = grant.devices?.filter((x) => !before.includes(x.id)).at(-1);
+  const d = grant.devices?.filter((x) => !before.includes(x.id)).pop();
   if (!d) return <p className="muted code">The code does not work any more. Connect a device shows a new one.</p>;
   const at = new Date(d.created).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return (
