@@ -89,12 +89,13 @@ func (s *Server) homeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/copy/stop", s.stopCopy)
 }
 
-// recordingSession reports whether the session is being recorded: its
+// recordingSession reports whether the session is being recorded (or
+// finished): its
 // files are not complete.
 func (s *Server) recordingSession(name string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.rec != nil && filepath.Base(s.rec.Dir()) == name
+	return s.writingLocked(name)
 }
 
 var (
