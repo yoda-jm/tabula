@@ -132,7 +132,10 @@ func (s *Server) ResetPassword() (bool, error) {
 
 // loginLimiter slows down password guessing: after maxFails wrong passwords
 // in a row a client waits, twice as long after each further one; and all
-// clients together get at most globalFails wrong passwords a minute.
+// clients together get at most globalFails wrong passwords a minute. This
+// machine is outside that last limit, which others must not be able to turn
+// against the engineer: it keeps its own count only, and its wrong passwords
+// are not counted with theirs.
 type loginLimiter struct {
 	mu      sync.Mutex
 	clients map[string]*loginClient
@@ -152,8 +155,9 @@ const (
 	globalFails = 30
 )
 
-// wait returns how long ip must wait before trying again (0: now).
-func (l *loginLimiter) wait(ip string, now time.Time) time.Duration {
+// wait returns how long ip must wait before trying again (0: now); local
+// says it is this machine.
+func (l *loginLimiter) wait(ip string, local bool, now time.Time) time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	var d time.Duration
@@ -161,7 +165,7 @@ func (l *loginLimiter) wait(ip string, now time.Time) time.Duration {
 		d = c.until.Sub(now)
 	}
 	l.recent = trimBefore(l.recent, now.Add(-time.Minute))
-	if len(l.recent) >= globalFails {
+	if !local && len(l.recent) >= globalFails {
 		d = max(d, l.recent[0].Add(time.Minute).Sub(now))
 	}
 	return d
@@ -175,7 +179,7 @@ func trimBefore(ts []time.Time, t time.Time) []time.Time {
 	return ts[i:]
 }
 
-func (l *loginLimiter) failed(ip string, now time.Time) {
+func (l *loginLimiter) failed(ip string, local bool, now time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.clients == nil {
@@ -199,7 +203,9 @@ func (l *loginLimiter) failed(ip string, now time.Time) {
 		wait := time.Duration(float64(firstWait) * math.Pow(2, float64(c.fails-maxFails)))
 		c.until = now.Add(min(wait, longestWait))
 	}
-	l.recent = append(l.recent, now)
+	if !local {
+		l.recent = append(l.recent, now)
+	}
 }
 
 func (l *loginLimiter) succeeded(ip string) {
@@ -222,15 +228,15 @@ func clientIP(r *http.Request) string {
 func (s *Server) tryPassword(r *http.Request, password string) (ok bool, wait time.Duration) {
 	s.loginMu.Lock()
 	defer s.loginMu.Unlock()
-	ip := clientIP(r)
-	if d := s.limiter.wait(ip, time.Now()); d > 0 {
+	ip, local := clientIP(r), isLoopback(r.RemoteAddr)
+	if d := s.limiter.wait(ip, local, time.Now()); d > 0 {
 		return false, d
 	}
 	if s.acc.checkPassword(password) {
 		s.limiter.succeeded(ip)
 		return true, 0
 	}
-	s.limiter.failed(ip, time.Now())
+	s.limiter.failed(ip, local, time.Now())
 	time.Sleep(loginDelay)
 	return false, 0
 }

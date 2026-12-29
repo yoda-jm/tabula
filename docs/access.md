@@ -211,7 +211,9 @@ signs out.
 - Changing the password (it needs the current one) or removing it signs out
   every other device.
 - Wrong passwords are slowed down: after 5 in a row a device waits 30
-  seconds, then twice as long after each further one.
+  seconds, then twice as long after each further one. All devices together
+  get 30 wrong passwords a minute, except the machine running `tabula`: a
+  device that keeps guessing does not lock the engineer out of it.
 - The password is kept as a salted hash (PBKDF2-SHA256) in `access.json`,
   never in clear.
 - **Lost it?** Stop `tabula` and run `tabula -reset-password` (with the same

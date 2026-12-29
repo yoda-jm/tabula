@@ -76,42 +76,59 @@ func TestLoginLimiter(t *testing.T) {
 	var l loginLimiter
 	t0 := time.Now()
 	for i := 0; i < maxFails-1; i++ {
-		l.failed("a", t0)
+		l.failed("a", false, t0)
 	}
-	if d := l.wait("a", t0); d != 0 {
+	if d := l.wait("a", false, t0); d != 0 {
 		t.Errorf("after %d failures: %v", maxFails-1, d)
 	}
-	l.failed("a", t0)
-	if d := l.wait("a", t0); d != firstWait {
+	l.failed("a", false, t0)
+	if d := l.wait("a", false, t0); d != firstWait {
 		t.Errorf("after %d failures: %v", maxFails, d)
 	}
-	if d := l.wait("b", t0); d != 0 {
+	if d := l.wait("b", false, t0); d != 0 {
 		t.Errorf("another client waits %v", d)
 	}
 	t1 := t0.Add(firstWait)
-	if d := l.wait("a", t1); d != 0 {
+	if d := l.wait("a", false, t1); d != 0 {
 		t.Errorf("after the wait: %v", d)
 	}
-	l.failed("a", t1)
-	if d := l.wait("a", t1); d != 2*firstWait {
+	l.failed("a", false, t1)
+	if d := l.wait("a", false, t1); d != 2*firstWait {
 		t.Errorf("doubled: %v", d)
 	}
 	l.succeeded("a")
-	if d := l.wait("a", t1); d != 0 {
+	if d := l.wait("a", false, t1); d != 0 {
 		t.Errorf("after success: %v", d)
 	}
 
 	// all clients together
 	var g loginLimiter
 	for i := 0; i < globalFails; i++ {
-		g.failed(string(rune('A'+i)), t0.Add(time.Duration(i)*time.Second))
+		g.failed(string(rune('A'+i)), false, t0.Add(time.Duration(i)*time.Second))
 	}
 	last := t0.Add(globalFails * time.Second)
-	if d := g.wait("new", last); d != time.Minute-globalFails*time.Second {
+	if d := g.wait("new", false, last); d != time.Minute-globalFails*time.Second {
 		t.Errorf("global: %v", d)
 	}
-	if d := g.wait("new", t0.Add(time.Minute+time.Second)); d != 0 {
+	// this machine is outside it, with its own count and nobody else's
+	if d := g.wait("::1", true, last); d != 0 {
+		t.Errorf("global, this machine: %v", d)
+	}
+	for i := 0; i < maxFails; i++ {
+		g.failed("::1", true, last)
+	}
+	if d := g.wait("::1", true, last); d != firstWait {
+		t.Errorf("this machine after %d failures: %v", maxFails, d)
+	}
+	if d := g.wait("new", false, t0.Add(time.Minute+time.Second)); d != 0 {
 		t.Errorf("global, a minute later: %v", d)
+	}
+	var m loginLimiter
+	for i := 0; i < globalFails; i++ {
+		m.failed("::1", true, t0)
+	}
+	if d := m.wait("new", false, t0); d != 0 {
+		t.Errorf("this machine's wrong passwords count for the others: %v", d)
 	}
 }
 

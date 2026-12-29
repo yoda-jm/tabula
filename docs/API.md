@@ -322,7 +322,9 @@ half a minute.
 `login` and a wrong `current` password count as tries: after 5 wrong
 passwords in a row a client waits 30 s, twice as long after each further
 one (up to an hour), and all clients together get 30 wrong passwords a
-minute at most. The password is kept as a PBKDF2-SHA256 hash in the access
+minute at most. The machine running tabula is outside that last limit and
+keeps its own count only, so that nobody else locks the engineer out. The
+password is kept as a PBKDF2-SHA256 hash in the access
 file; `tabula -reset-password` removes it.
 
 ## Recording and replay
