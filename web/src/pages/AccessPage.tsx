@@ -45,13 +45,16 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
   const live = useOnline();
   const online = live ?? st?.online;
 
+  const asked = useRef(0);
   const refresh = useCallback(() => {
+    const n = ++asked.current;
     accessApi.list().then(
       (s) => {
+        if (n !== asked.current) return; // a list asked before a change, answered after it
         setSt(s);
         setError("");
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => n === asked.current && setError(e.message),
     );
   }, []);
   // a device that connects, or leaves, changes the list

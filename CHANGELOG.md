@@ -38,6 +38,9 @@
   and `/-action/initshow`.
 
 ### Fixes
+- **The QR code of a person just added could stay hidden** on the Access
+  page, when the list asked before was answered after: the older answer is
+  now ignored.
 - **Wrong passwords from other devices no longer lock out the machine
   running tabula**: the limit of 30 a minute for all devices together left
   it waiting too, right password included. It keeps its own limit (5 in a
