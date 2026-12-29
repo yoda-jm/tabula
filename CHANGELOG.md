@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- **An audio device chosen from another device** (an engineer link or
+  session) must be one of the list, to record from or to play to; a
+  device typed by hand is chosen on the machine running tabula, like a
+  custom command.
+- **Loading a scene file** sends its scene settings only: a line of
+  anything else (the console's preferences, a command) is skipped and
+  listed.
+- **A session whose `meta.json` names a track outside its folder** is
+  refused when opened.
+
+### Docs
+- **Contributing**: `CONTRIBUTING.md` (build, the checks CI runs, code
+  style, docs with each change), issue forms (bug, remote app or console
+  compatibility with `unhandled.jsonl`, idea) and a pull request template.
+- The README and the site's front page say what has been tried on a real
+  console (an M32C: three shows, the GUI's writes) and what only against
+  `tabula-emu`.
+
 ## v0.4.0 — guided soundcheck, live CUE, local replay
 
 ### Licence

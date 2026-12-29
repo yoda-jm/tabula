@@ -1,0 +1,45 @@
+name: Remote app / console compatibility
+description: Results of a remote app against tabula-emu, or of tabula against a real console. What works matters as much as what does not.
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying it. [Testing with editors](https://github.com/yoda-jm/tabula/blob/main/docs/testing-with-editors.md) says how to run the emulator so that it logs every request it does not understand to `var/unhandled.jsonl`.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What you tried
+      options:
+        - A remote app against tabula-emu
+        - tabula against a real console
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Remote app or console, with its version
+      placeholder: X32-Edit 4.3 on Windows, Mixing Station 3.2.1, X32-Mix on iOS, M32R firmware 4.13…
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: tabula version
+      placeholder: v0.4.0, dev 760bcfc…
+    validations:
+      required: true
+  - type: textarea
+    id: works
+    attributes:
+      label: What works
+  - type: textarea
+    id: broken
+    attributes:
+      label: What does not work
+      description: The page or action, what you expected and what happened.
+  - type: textarea
+    id: unhandled
+    attributes:
+      label: Unhandled requests
+      description: Attach `var/unhandled.jsonl`, or paste the debug page's JSON (http://localhost:8032/api/unhandled).

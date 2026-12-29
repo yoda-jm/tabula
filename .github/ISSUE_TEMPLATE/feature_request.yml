@@ -1,0 +1,20 @@
+name: Idea or feature request
+description: Something tabula could do for a show, a rehearsal or after it.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The situation (before, during or after a show; engineer or musician) and what is missing today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How tabula could do it
+  - type: textarea
+    id: other
+    attributes:
+      label: How other apps do it
+      description: X32-Edit, Mixing Station, a Yamaha or Allen & Heath desk…

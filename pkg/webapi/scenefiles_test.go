@@ -79,7 +79,8 @@ func TestSceneFiles(t *testing.T) {
 		t.Fatalf("listing: %+v", l.Files)
 	}
 
-	// A file from the browser: one known line, one this console does not know.
+	// A file from the browser: one known line, one this console does not
+	// know, and one that is no scene setting (the console's preferences).
 	demo, err := os.ReadFile("../../testdata/scenes/demo.scn")
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +92,7 @@ func TestSceneFiles(t *testing.T) {
 		}
 	}
 	_, rest, _ := strings.Cut(strings.TrimPrefix(config, "/ch/01/config "), `" `)
-	upload := "#4.0# \"Uploaded\" \"\" %000000000 1\n/ch/01/config \"Uploaded\" " + rest + "\n/no/such/node 1\n"
+	upload := "#4.0# \"Uploaded\" \"\" %000000000 1\n/ch/01/config \"Uploaded\" " + rest + "\n/no/such/node 1\n/-prefs/ip/addr 10 9 8 7\n"
 	put := func(name, body, query string) int {
 		req, _ := http.NewRequest("PUT", ts.URL+"/api/scenefiles/"+name+query, strings.NewReader(body))
 		resp, err := http.DefaultClient.Do(req)
@@ -137,8 +138,12 @@ func TestSceneFiles(t *testing.T) {
 	}
 	var p sceneProgress
 	decode(t, resp, &p)
-	if !p.Done || p.Sent != 1 || p.Total != 1 || p.Error != "" || len(p.Skipped) != 1 || p.Skipped[0] != "/no/such/node 1" {
+	if !p.Done || p.Sent != 1 || p.Total != 1 || p.Error != "" || len(p.Skipped) != 2 || p.Skipped[0] != "/no/such/node 1" ||
+		p.Skipped[1] != "/-prefs/ip/addr 10 9 8 7" {
 		t.Errorf("load: %+v", p)
+	}
+	if v, _, _ := emuSrv.Store().Get("/-prefs/ip/addr/0"); v.Int == 10 {
+		t.Errorf("a line that is no scene setting reached the console: %v", v)
 	}
 	if v, _, _ := emuSrv.Store().Get("/ch/01/config/name"); v.Str != "Uploaded" {
 		t.Errorf("console: %q", v.Str)

@@ -61,9 +61,38 @@ subscriptions, the requests it did not understand, and every parameter:
 Pre-release: [v0.4.0](https://github.com/yoda-jm/tabula/releases/tag/v0.4.0)
 (26 December 2026), what changed in the [changelog](CHANGELOG.md). The
 parameter schema covers every node of a scene file and round-trips real
-scenes byte for byte. Much of what tabula does to a console (writes, the
-USB card's audio, the USB stick) has been checked against the emulator more
-than against a real M32: try it before a show depends on it.
+scenes byte for byte. Some of what tabula does to a console has been
+checked only against the emulator (below): try it before a show depends on
+it.
+
+### Tried on a real console
+
+On a Midas M32C with a DL32 stage box, from a Linux laptop:
+
+- connecting, the full sync, and every move of the console followed and
+  recorded at three shows (sessions of an hour and more);
+- writes from the GUI, once armed;
+- the audio tracks of the console's DN32-USB card, through `arecord`
+  at a show (17 tracks, two sets of an hour, no dropout);
+- after the show, on those recordings: FLAC compression, the local replay
+  with CUE, markers, YouTube chapters, the concert video.
+
+Checked against `tabula-emu` only so far, so try them on your console
+before a show depends on them:
+
+- the guided soundcheck (experimental);
+- replaying a session onto the console, and the virtual soundcheck;
+- the console's USB stick (player, backup recording) and loading scene files;
+- the read-back of changes lost on the Wi-Fi, and the audio recovering by
+  itself mid-show (simulated);
+- live CUE (with a simulated card);
+- recording through ffmpeg on macOS and Windows;
+- X32 consoles: only an M32C has been tried. Of the remote apps, M32-Edit
+  runs against `tabula-emu` and a user reports X32-Mix's faders working;
+  X32-Edit and Mixing Station have not been tried.
+
+Tried something of this list? Please say how it went
+([contributing](CONTRIBUTING.md)).
 
 ## Download
 
@@ -120,6 +149,11 @@ The GUI lives in `web/` (React, TypeScript, Vite) and is embedded in the
 `tabula` binary; a plain `go build` without it serves a page saying so.
 `tabula -web-dir web/dist` serves the GUI from that folder instead of the
 one built in (a GUI just rebuilt, without rebuilding tabula).
+
+## Contributing
+
+Reports from a real console or a remote app are as welcome as code: see
+[CONTRIBUTING.md](CONTRIBUTING.md), and the issue forms.
 
 ## Name
 

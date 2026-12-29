@@ -18,6 +18,7 @@ import (
 
 	"github.com/yoda-jm/tabula/pkg/console"
 	"github.com/yoda-jm/tabula/pkg/scene"
+	"github.com/yoda-jm/tabula/pkg/schema"
 	"github.com/yoda-jm/tabula/pkg/state"
 )
 
@@ -346,7 +347,8 @@ const sceneProgressEvery = 50
 // loadSceneFile sends a scene file to the console, line by line, each
 // echoed before the next goes (console.Client.ApplyText). It goes on if
 // the browser leaves: half a scene would be worse. Lines this console
-// does not know (another model, another firmware) are skipped and told.
+// does not know (another model, another firmware) and lines that are not
+// scene settings are skipped and told.
 func (s *Server) loadSceneFile(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.sceneFilePath(w, r)
 	if !ok {
@@ -385,6 +387,14 @@ func (s *Server) loadSceneFile(w http.ResponseWriter, r *http.Request) {
 	scratch := state.New(mirror.Schema())
 	var send, skipped []string
 	for _, line := range lines {
+		// a scene file holds scene settings: a line of anything else (the
+		// console's preferences, a command) is not sent, and no backup
+		// would put it back
+		path, _ := schema.SplitLine(strings.TrimLeft(line, " "))
+		if n := mirror.Schema().Node(path); n != nil && !n.InScene {
+			skipped = append(skipped, line)
+			continue
+		}
 		if _, err := scratch.ApplyText(line, "check"); err != nil {
 			skipped = append(skipped, line)
 			continue

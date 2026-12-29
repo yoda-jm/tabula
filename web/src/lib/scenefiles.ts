@@ -20,7 +20,7 @@ export interface SceneProgress {
   sent: number;
   total: number;
   done: boolean;
-  /** lines this console does not know (another model or firmware) */
+  /** lines this console does not know (another model or firmware), or that are not scene settings */
   skipped?: string[];
   error?: string;
   /** writes were disarmed during the load: they disarm once it is over */

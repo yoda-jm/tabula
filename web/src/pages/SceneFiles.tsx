@@ -224,8 +224,8 @@ function LoadProgress() {
       {p.skipped?.length ? (
         <details>
           <summary className="note">
-            {p.skipped.length} line{p.skipped.length === 1 ? "" : "s"} this console does not know, skipped (another model or
-            firmware)
+            {p.skipped.length} line{p.skipped.length === 1 ? "" : "s"} skipped: this console does not know them (another model
+            or firmware), or they are not scene settings
           </summary>
           <pre className="skipped">{p.skipped.join("\n")}</pre>
         </details>
