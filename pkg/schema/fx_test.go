@@ -142,3 +142,26 @@ func TestEffectAliases(t *testing.T) {
 		t.Errorf("Freeze 0: %v %v", v, err)
 	}
 }
+
+// "nan" and "inf" are no values of a fader, and a name holds no control
+// character: it would cut its node line in two.
+func TestWordsAndControlCharacters(t *testing.T) {
+	fader := Num{Scale: Level{}, Steps: 1024}
+	for _, s := range []string{"nan", "NaN", "inf", "-inf", "+Inf", "abc", ""} {
+		if v, err := fader.Parse(s); err == nil {
+			t.Errorf("%q: %v, want an error", s, v)
+		}
+		if v, err := fader.Coerce(osc.String(s)); err == nil {
+			t.Errorf("coerce %q: %v, want an error", s, v)
+		}
+	}
+	for _, s := range []string{"-oo", "-10.0", "+10", "1k49"} {
+		if _, err := fader.Parse(s); err != nil {
+			t.Errorf("%q: %v", s, err)
+		}
+	}
+	name := Str{Max: 12}
+	if v, err := name.Coerce(osc.String("Lead\nVox\t1")); err != nil || v.Str != "Lead Vox 1" {
+		t.Errorf("name: %q %v", v.Str, err)
+	}
+}
