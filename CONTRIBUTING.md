@@ -45,6 +45,11 @@ cd web && npm test -- --run && npm run build
 - CI also runs the Go tests on macOS and Windows. Tests that wait on
   goroutines are the ones that fail there: wait for a condition, not for a
   fixed time, and try `go test -count=300 -cpu 1,2,8 -run YourTest ./pkg/...`.
+- The guided soundcheck's presets (instruments, mics, starting points) are
+  data, not code: `web/src/data/soundcheck-presets.json`, explained in
+  [docs/soundcheck-presets.md](docs/soundcheck-presets.md). After editing
+  it, run `go test ./pkg/guided`: it rejects an unknown field, an id that
+  refers to nothing or a value the console has no setting for.
 - Tests use the made-up shows in `testdata/scenes` (`demo.scn`,
   `vocals.scn`…). Do not commit a real band's scene or names; your own
   scenes go in `var/` (ignored by git), for example `var/library`.
@@ -77,3 +82,9 @@ A change people can see goes in the docs too, not only in the commit:
   remote app.
 - Commit messages say what changed for the user, in a sentence
   ("Names with double quotes no longer break scene lines").
+
+## Licence
+
+tabula is free software under the [GNU AGPL, version 3 or later](LICENSE).
+By sending a pull request you agree that your contribution is published
+under the same licence.

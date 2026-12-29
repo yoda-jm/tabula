@@ -56,7 +56,7 @@ Versioned releases, with their notes, are on the
 On a Midas M32C with a DL32 stage box, from a Linux laptop:
 
 - connecting, the full sync, and every move of the console followed and
-  recorded at two shows (sessions of an hour and more);
+  recorded at three shows (sessions of an hour and more);
 - writes from the GUI, once armed;
 - the audio tracks of the console's DN32-USB card, through `arecord`
   at a show (17 tracks, two sets of an hour, no dropout);
@@ -66,6 +66,7 @@ On a Midas M32C with a DL32 stage box, from a Linux laptop:
 Checked against `tabula-emu` only so far, so try them on your console
 before a show depends on them:
 
+- the [guided soundcheck](gui.md#soundcheck) (experimental);
 - [replaying a session onto the console](recording.md#replaying-a-session),
   and the [virtual soundcheck](recording.md#virtual-soundcheck);
 - the console's USB stick (player, backup recording) and loading scene files;

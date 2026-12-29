@@ -61,16 +61,16 @@ subscriptions, the requests it did not understand, and every parameter:
 Pre-release: [v0.4.0](https://github.com/yoda-jm/tabula/releases/tag/v0.4.0)
 (26 December 2026), what changed in the [changelog](CHANGELOG.md). The
 parameter schema covers every node of a scene file and round-trips real
-scenes byte for byte. Much of what tabula does to a console (writes, the
-USB card's audio, the USB stick) has been checked against the emulator more
-than against a real M32: try it before a show depends on it.
+scenes byte for byte. Some of what tabula does to a console has been
+checked only against the emulator (below): try it before a show depends on
+it.
 
 ### Tried on a real console
 
 On a Midas M32C with a DL32 stage box, from a Linux laptop:
 
 - connecting, the full sync, and every move of the console followed and
-  recorded at two shows (sessions of an hour and more);
+  recorded at three shows (sessions of an hour and more);
 - writes from the GUI, once armed;
 - the audio tracks of the console's DN32-USB card, through `arecord`
   at a show (17 tracks, two sets of an hour, no dropout);
@@ -80,6 +80,7 @@ On a Midas M32C with a DL32 stage box, from a Linux laptop:
 Checked against `tabula-emu` only so far, so try them on your console
 before a show depends on them:
 
+- the guided soundcheck (experimental);
 - replaying a session onto the console, and the virtual soundcheck;
 - the console's USB stick (player, backup recording) and loading scene files;
 - the read-back of changes lost on the Wi-Fi, and the audio recovering by
