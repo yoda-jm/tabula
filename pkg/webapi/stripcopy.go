@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/yoda-jm/tabula/pkg/console"
 )
@@ -114,14 +113,14 @@ func (s *Server) copyStrips(w http.ResponseWriter, r *http.Request) {
 	for i, line := range send {
 		if err := c.ApplyText(line); err != nil {
 			if i > 0 {
-				s.undo.push(mirror, &undoStep{what: copyWhat(req.From, req.To, req.Sections) + " (stopped)", at: time.Now(), lines: before[:i], after: linesNow(mirror, before[:i])})
+				s.undo.push(mirror, newStep(mirror, copyWhat(req.From, req.To, req.Sections)+" (stopped)", before[:i]))
 				s.publishUndo()
 			}
 			httpError(w, http.StatusBadGateway, fmt.Errorf("stopped at %s: %w", line, err))
 			return
 		}
 	}
-	s.undo.push(mirror, &undoStep{what: copyWhat(req.From, req.To, req.Sections), at: time.Now(), lines: before, after: linesNow(mirror, before)})
+	s.undo.push(mirror, newStep(mirror, copyWhat(req.From, req.To, req.Sections), before))
 	s.publishUndo()
 	s.log.Info("strip copied", "from", req.From, "to", strings.Join(req.To, ","), "sections", strings.Join(req.Sections, ","), "nodes", len(send))
 	writeJSON(w, http.StatusOK, map[string]int{"nodes": len(send)})

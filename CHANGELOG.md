@@ -31,6 +31,11 @@
   the mix is saved as a backup scene file first
   (`POST /api/library/init`). `tabula-emu` now honours `/-action/initlib`
   and `/-action/initshow`.
+- **↷ Redo**, next to Undo (Ctrl+Shift+Z, ⌘⇧Z, Ctrl+Y), does the last
+  undone change again, until the next change made from tabula
+  (`POST /api/redo`). Like Undo, it leaves a value someone else has
+  changed since. Neither is refused any more when the console only rounded
+  a value one position away from what tabula sent.
 
 ### Fixes
 - **Two actions at the same moment**, from two devices for instance:
@@ -45,6 +50,8 @@
     first no longer plays on with nothing to stop it.
 - **Listening without recording starts again** after a recording ended by
   a disconnection, as it does after Stop.
+- **A person just added on the Access page could be missing from the list**
+  until the next change, when added in the first second.
 - **Wrong passwords from other devices no longer lock out the machine
   running tabula**: the limit of 30 a minute for all devices together left
   it waiting too, right password included. It keeps its own limit (5 in a

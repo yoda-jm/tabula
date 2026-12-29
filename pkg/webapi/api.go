@@ -127,6 +127,7 @@ func (s *Server) Handler(ui http.Handler) http.Handler {
 	mux.HandleFunc("GET /api/check", s.getCheck)
 	mux.HandleFunc("GET /api/undo", s.getUndo)
 	mux.HandleFunc("POST /api/undo", s.postUndo)
+	mux.HandleFunc("POST /api/redo", s.postRedo)
 	mux.HandleFunc("POST /api/strips/copy", s.copyStrips)
 	s.accessRoutes(mux)
 	s.libraryRoutes(mux)
@@ -193,7 +194,10 @@ func (s *Server) connectTo(addr string) error {
 				s.publishStatus()
 			}
 		})
-		unsub := mirror.Subscribe(s.publishChanges)
+		unsub := mirror.Subscribe(func(ch []state.Change) {
+			s.undo.noteReadback(mirror, ch)
+			s.publishChanges(ch)
+		})
 		s.mu.Lock()
 		if ctx.Err() != nil || s.client != c { // disconnected while syncing
 			s.mu.Unlock()
