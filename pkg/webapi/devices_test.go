@@ -152,7 +152,7 @@ func TestTypedCodeGuessing(t *testing.T) {
 	if w := typed(h, "192.0.2.77:5000", g.Invite.Digits); w.Code != http.StatusTooManyRequests {
 		t.Errorf("a new device during an attack: %d", w.Code)
 	}
-	if d := api.limiter.wait("192.0.2.77", now); d != 0 {
+	if d := api.limiter.wait("192.0.2.77", false, now); d != 0 {
 		t.Errorf("passwords wait %v too", d)
 	}
 	scan(t, h, phone, g.Invite.Token, "")
@@ -184,6 +184,34 @@ func TestTypedCodeBurst(t *testing.T) {
 	}
 	if w := typed(h, phone, g.Invite.Digits); w.Code != http.StatusTooManyRequests {
 		t.Errorf("a right code past the limit: %d", w.Code)
+	}
+}
+
+// The machine running tabula is within the limit for all devices together,
+// unlike for passwords: behind a proxy on it, every device looks local.
+func TestTypedCodeLocal(t *testing.T) {
+	api, h, g := linkServer(t)
+	wrong := "00000000"
+	if g.Invite.Digits == wrong {
+		wrong = "00000001"
+	}
+	now := time.Now()
+	for i := range globalFails - maxFails {
+		api.tryDigits(fmt.Sprint("198.51.100.", i), wrong, now)
+	}
+	for range maxFails - 1 {
+		if w := typed(h, here, wrong); w.Code != http.StatusForbidden {
+			t.Fatalf("wrong, from this machine: %d", w.Code)
+		}
+	}
+	if w := typed(h, here, g.Invite.Digits); w.Code != http.StatusSeeOther {
+		t.Errorf("right, below the limits: %d", w.Code)
+	}
+	typed(h, phone, wrong) // the last one for all: this machine's tries were counted
+	for _, addr := range []string{here, other} {
+		if w := typed(h, addr, g.Invite.Digits); w.Code != http.StatusTooManyRequests {
+			t.Errorf("%s past the limit: %d", addr, w.Code)
+		}
 	}
 }
 

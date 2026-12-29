@@ -573,12 +573,14 @@ func (s *Server) postDigits(w http.ResponseWriter, r *http.Request) {
 func (s *Server) tryDigits(ip, digits string, now time.Time) (token string, wait time.Duration) {
 	s.digitsMu.Lock()
 	defer s.digitsMu.Unlock()
-	if d := s.digitsLimiter.wait(ip, now); d > 0 {
+	// false, this machine included: the limit for all together is what protects
+	// 8 digits, and behind a proxy on this machine every device looks local
+	if d := s.digitsLimiter.wait(ip, false, now); d > 0 {
 		return "", d
 	}
 	token, ok := s.acc.tokenOf(digits, now)
 	if !ok {
-		s.digitsLimiter.failed(ip, now)
+		s.digitsLimiter.failed(ip, false, now)
 		return "", 0
 	}
 	s.digitsLimiter.succeeded(ip)
