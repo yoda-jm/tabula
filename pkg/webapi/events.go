@@ -200,6 +200,15 @@ func (h *hub) kick(grant string) {
 	h.publishOnlineLocked()
 }
 
+// connected tells the engineers' pages of a new device before it opens a
+// page: who used a code up must show at once.
+func (h *hub) connected(grant, device, addr string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.devices[device] = devicePresence{presence: presence{Addr: addr, Seen: time.Now()}, grant: grant}
+	h.publishOnlineLocked()
+}
+
 // kickDevices ends the event streams opened on these devices of an access,
 // and those opened with the access before its browser became a device: they
 // come back if they still may.

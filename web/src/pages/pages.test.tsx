@@ -18,7 +18,7 @@ import { MarkerButton } from "../components/Marker";
 import { UpdateBanner } from "../components/shell";
 import { ALL_STRIPS } from "../lib/strips";
 import { store } from "../store/store";
-import { AccessPage, Devices, DisconnectDialog, TABLET, tabletLink } from "./AccessPage";
+import { AccessPage, Code, CodeDone, Devices, DisconnectDialog, OldLink, TABLET, tabletGrant } from "./AccessPage";
 import { BrowserPage } from "./BrowserPage";
 import { ChannelPage } from "./ChannelPage";
 import { CheckLines, CheckPage } from "./CheckPage";
@@ -255,7 +255,7 @@ describe("pages", () => {
     const at = "2026-12-15T20:00:00Z";
     const device = (id: string, name: string) => ({ id, name, created: at, seen: at });
     const grant = {
-      id: "g", name: "Theo", role: "musician" as const, bus: 3, token: "t", created: at,
+      id: "g", name: "Theo", role: "musician" as const, bus: 3, created: at,
       devices: [device("a", "Safari on iPhone"), device("b", "Chrome on Android")],
     };
     const online = { grants: {}, devices: { a: { streams: 1, addr: "192.0.2.10", seen: at } }, guests: [] };
@@ -269,15 +269,22 @@ describe("pages", () => {
     expect(render(<Devices grant={{ ...grant, devices: undefined }} onEnd={noop} />)).toContain("No device connected");
     const ask = render(<DisconnectDialog ending={{ grant, device: grant.devices[1] }} onConfirm={noop} onCancel={noop} />);
     expect(ask).toContain("Disconnect Chrome on Android (Theo)?");
-    expect(ask).toContain("stop working");
+    expect(ask).toContain("a new QR code");
+    const code = render(<Code invite={{ token: "secret", expires: at, left: 890 }} base="http://192.0.2.1:8033" onExpired={noop} />);
+    expect(code).toMatch(/15.*min left/);
+    expect(render(<CodeDone grant={grant} before={["a"]} />)).toContain("<strong>Chrome on Android</strong> connected at");
+    expect(render(<CodeDone grant={grant} before={["a", "b"]} />)).toContain("does not work any more");
+    expect(render(<OldLink grant={{ ...grant, token_until: at, seen: at }} onEnd={noop} />)).toContain("Last used without being listed");
+    expect(code).toContain("http://192.0.2.1:8033/a/secret");
+    expect(code).toContain("one device");
   });
 
-  it("finds the tablet's link", () => {
+  it("finds the engineer of the tablet card", () => {
     const g = (id: string, name: string, role: "engineer" | "viewer", session = false) =>
-      ({ id, name, role, session, token: "t" + id, created: "2026-12-15T20:00:00Z" });
-    expect(tabletLink([])).toBeUndefined();
-    expect(tabletLink([g("1", "Theo", "engineer"), g("2", TABLET, "viewer"), g("3", TABLET, "engineer", true)])).toBeUndefined();
-    expect(tabletLink([g("1", TABLET, "engineer"), g("2", "Theo", "engineer"), g("3", TABLET, "engineer")])?.id).toBe("3");
+      ({ id, name, role, session, created: "2026-12-15T20:00:00Z" });
+    expect(tabletGrant([])).toBeUndefined();
+    expect(tabletGrant([g("1", "Theo", "engineer"), g("2", TABLET, "viewer"), g("3", TABLET, "engineer", true)])).toBeUndefined();
+    expect(tabletGrant([g("1", TABLET, "engineer"), g("2", "Theo", "engineer"), g("3", TABLET, "engineer")])?.id).toBe("3");
   });
 
   it("the setlist, and the marker button while recording", () => {

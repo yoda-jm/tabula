@@ -8,11 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
-// linkServer is a server with an access file and one link, Theo's.
+// linkServer is a server with an access file and one person, Theo.
 func linkServer(t *testing.T) (*Server, http.Handler, Grant) {
 	t.Helper()
 	api := New(quiet)
@@ -40,25 +42,155 @@ func accessOf(t *testing.T, h http.Handler, addr, token string) accessView {
 	return v
 }
 
+// scan opens a code on a browser and taps Connect; it returns the browser's
+// cookie, "" when it kept the one it had.
+func scan(t *testing.T, h http.Handler, addr, code, cookie string) string {
+	t.Helper()
+	page := from(h, addr, "GET", "/a/"+code, "", cookie)
+	if page.Code == http.StatusSeeOther {
+		return cookieOf(page)
+	}
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "<form") {
+		t.Fatalf("open the code: %d %s", page.Code, page.Body)
+	}
+	w := tap(h, addr, code, cookie, page)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	return cookieOf(w)
+}
+
+// tap sends the form of a code's page with the cookie the page set.
+func tap(h http.Handler, addr, code, cookie string, page *httptest.ResponseRecorder) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("POST", "/a/"+code, nil)
+	req.RemoteAddr, req.Host = addr, "192.0.2.1:8033"
+	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0")
+	for _, c := range page.Result().Cookies() {
+		req.AddCookie(c)
+	}
+	if cookie != "" {
+		req.AddCookie(&http.Cookie{Name: accessCookie, Value: cookie})
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	return w
+}
+
+func newCode(t *testing.T, h http.Handler, id string) string {
+	t.Helper()
+	w := from(h, here, "POST", "/api/access/"+id+"/invite", "", "")
+	var v Invite
+	json.Unmarshal(w.Body.Bytes(), &v)
+	if w.Code != http.StatusOK || v.Token == "" {
+		t.Fatalf("new code: %d %s", w.Code, w.Body)
+	}
+	return v.Token
+}
+
+func TestCodeConnectsOneDevice(t *testing.T) {
+	api, h, g := linkServer(t)
+	code := g.Invite.Token
+	if newCode(t, h, g.ID) != code {
+		t.Error("the code still waiting was replaced")
+	}
+	// Opening it uses nothing up: a preview does that by itself.
+	for range 3 {
+		if w := from(h, other, "GET", "/a/"+code, "", ""); w.Code != http.StatusOK || cookieOf(w) != "" {
+			t.Fatalf("preview: %d", w.Code)
+		}
+	}
+	// With "no-referrer", browsers send the form with "Origin: null", which is refused.
+	if p := from(h, phone, "GET", "/a/"+code, "", "").Header().Get("Referrer-Policy"); p != "same-origin" {
+		t.Errorf("Referrer-Policy %q", p)
+	}
+	first, second := from(h, phone, "GET", "/a/"+code, "", ""), from(h, other, "GET", "/a/"+code, "", "")
+	w := tap(h, phone, code, "", first)
+	a := cookieOf(w)
+	if w.Code != http.StatusSeeOther || whoFor(t, h, phone, a).Role != RoleMusician {
+		t.Fatalf("connect: %d %s", w.Code, w.Body)
+	}
+	// Somebody who had the page open too comes too late.
+	if w := tap(h, other, code, "", second); w.Code != http.StatusForbidden || cookieOf(w) != "" {
+		t.Errorf("second device: %d", w.Code)
+	}
+	// The first one trying again (its answer was lost) is the same device.
+	if w := tap(h, phone, code, "", first); w.Code != http.StatusSeeOther || cookieOf(w) != a {
+		t.Errorf("tapped twice: %d", w.Code)
+	}
+	st := accessOf(t, h, here, "").Grants[0]
+	if len(st.Devices) != 1 || st.Invite != nil || st.Token != "" {
+		t.Errorf("after: %+v", st)
+	}
+
+	// Once disconnected, trying the used code again brings nothing back.
+	from(h, here, "DELETE", "/api/access/"+g.ID+"/devices/"+st.Devices[0].ID, "", "")
+	if w := tap(h, phone, code, "", first); w.Code != http.StatusForbidden {
+		t.Errorf("a used code after disconnecting: %d", w.Code)
+	}
+	a = scan(t, h, phone, newCode(t, h, g.ID), "")
+
+	// A device of Theo opening Theo's next code leaves it for another one.
+	code = newCode(t, h, g.ID)
+	if w := from(h, phone, "GET", "/a/"+code, "", a); w.Code != http.StatusSeeOther {
+		t.Errorf("already connected: %d", w.Code)
+	}
+	if b := scan(t, h, other, code, ""); whoFor(t, h, other, b).Role != RoleMusician {
+		t.Error("the code was used up by a device connected already")
+	}
+
+	// Too old.
+	code = newCode(t, h, g.ID)
+	api.acc.mu.Lock()
+	api.acc.data.Grants[0].Invite.Expires = time.Now().Add(-time.Second)
+	api.acc.mu.Unlock()
+	if w := from(h, phone, "POST", "/a/"+code, "", ""); w.Code != http.StatusForbidden {
+		t.Errorf("old code: %d", w.Code)
+	}
+	next := newCode(t, h, g.ID)
+	if next == code {
+		t.Error("an old code is given again")
+	}
+
+	// A cookie of another shape than ours is not taken as the device's.
+	req := httptest.NewRequest("POST", "/a/"+next, nil)
+	req.Host = "192.0.2.1:8033"
+	weak := strings.Repeat("=", 32)
+	req.AddCookie(&http.Cookie{Name: inviteCookie, Value: weak})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if c := cookieOf(rec); c == "" || c == weak {
+		t.Errorf("the device's cookie: %q", c)
+	}
+
+	// The engineer's own browser is warned, not connected in passing.
+	if w := from(h, here, "GET", "/a/"+newCode(t, h, g.ID), "", ""); !strings.Contains(w.Body.String(), "engineer&#39;s browser") {
+		t.Errorf("the engineer opens a code: %s", w.Body)
+	}
+}
+
+// Two devices tapping Connect at the same moment: one is connected.
+func TestCodeRace(t *testing.T) {
+	api, h, g := linkServer(t)
+	var wg sync.WaitGroup
+	var won atomic.Int32
+	for range 20 {
+		wg.Go(func() {
+			if from(h, phone, "POST", "/a/"+g.Invite.Token, "", "").Code == http.StatusSeeOther {
+				won.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if n := len(api.acc.snapshot().Grants[0].Devices); won.Load() != 1 || n != 1 {
+		t.Errorf("%d connected, %d devices", won.Load(), n)
+	}
+}
+
 func TestDevices(t *testing.T) {
 	api, h, g := linkServer(t)
-	open := func(addr, link, cookie string) string {
-		t.Helper()
-		w := from(h, addr, "GET", "/a/"+link, "", cookie)
-		if w.Code != http.StatusSeeOther {
-			t.Fatalf("open the link: %d", w.Code)
-		}
-		return cookieOf(w)
-	}
-	a, b := open(phone, g.Token, ""), open(other, g.Token, "")
-	if a == "" || a == b || a == g.Token {
-		t.Fatalf("cookies %q %q", a, b)
-	}
-	if v := whoFor(t, h, phone, a); v.Role != RoleMusician || v.Bus != 3 || !v.Link || v.Session {
+	a, b := scan(t, h, phone, g.Invite.Token, ""), scan(t, h, other, newCode(t, h, g.ID), "")
+	if v := whoFor(t, h, phone, a); a == b || v.Role != RoleMusician || v.Bus != 3 || !v.Link || v.Session {
 		t.Errorf("a device: %+v", v)
-	}
-	if again := open(phone, g.Token, a); again != "" {
-		t.Errorf("the same device got another cookie")
 	}
 	devices := accessOf(t, h, here, "").Grants[0].Devices
 	if len(devices) != 2 || devices[0].Name != "Firefox on Linux" || devices[0].Seen.IsZero() {
@@ -69,11 +201,16 @@ func TestDevices(t *testing.T) {
 		t.Errorf("the file holds a device's cookie or address: %s", data)
 	}
 
-	// Only the engineer disconnects; one device goes, the other and the link stay.
+	// Only the engineer disconnects or makes codes. One device goes, the
+	// other stays; the code waiting goes too.
 	path := "/api/access/" + g.ID + "/devices"
 	if w := from(h, phone, "DELETE", path, "", a); w.Code != http.StatusForbidden {
 		t.Errorf("a musician disconnects: %d", w.Code)
 	}
+	if w := from(h, phone, "POST", "/api/access/"+g.ID+"/invite", "", a); w.Code != http.StatusForbidden {
+		t.Errorf("a musician makes a code: %d", w.Code)
+	}
+	code := newCode(t, h, g.ID)
 	if w := from(h, here, "DELETE", path+"/"+devices[0].ID, "", ""); w.Code != http.StatusNoContent {
 		t.Fatalf("disconnect: %d %s", w.Code, w.Body)
 	}
@@ -86,53 +223,43 @@ func TestDevices(t *testing.T) {
 	if v := whoFor(t, h, other, b); v.Role != RoleMusician {
 		t.Errorf("the other device: %+v", v)
 	}
-	a = open(phone, g.Token, "") // the link was kept
-
-	// With a new link, the old one opens nothing; the other device stays.
-	devices = accessOf(t, h, here, "").Grants[0].Devices
-	from(h, here, "DELETE", path+"/"+devices[1].ID+"?new_link=true", "", "")
-	if v := whoFor(t, h, phone, a); v.Role != RoleNone {
-		t.Errorf("disconnected device: %+v", v)
-	}
-	if w := from(h, phone, "GET", "/a/"+g.Token, "", ""); w.Code != http.StatusForbidden {
-		t.Errorf("the old link: %d", w.Code)
-	}
-	if v := whoFor(t, h, other, b); v.Role != RoleMusician {
-		t.Errorf("the other device after the new link: %+v", v)
+	if w := from(h, phone, "GET", "/a/"+code, "", ""); w.Code != http.StatusForbidden {
+		t.Errorf("the code after disconnecting: %d", w.Code)
 	}
 
 	// The whole person.
-	link := accessOf(t, h, here, "").Grants[0].Token
-	open(phone, link, "")
+	scan(t, h, phone, newCode(t, h, g.ID), "")
 	if w := from(h, here, "DELETE", path, "", ""); w.Code != http.StatusNoContent {
 		t.Errorf("disconnect all: %d", w.Code)
 	}
 	if n := len(accessOf(t, h, here, "").Grants[0].Devices); n != 0 {
 		t.Errorf("%d devices left", n)
 	}
-	if w := from(h, here, "DELETE", "/api/access/nope/devices", "", ""); w.Code != http.StatusNotFound {
-		t.Errorf("unknown access: %d", w.Code)
+	for _, r := range [][2]string{{"DELETE", "devices"}, {"POST", "invite"}} {
+		if w := from(h, here, r[0], "/api/access/nope/"+r[1], "", ""); w.Code != http.StatusNotFound {
+			t.Errorf("unknown person, %s: %d", r[1], w.Code)
+		}
 	}
 
-	// Leaving, or opening somebody else's link, ends the device.
-	a = open(phone, link, "")
+	// Leaving, or using somebody else's code, ends the device.
+	a = scan(t, h, phone, newCode(t, h, g.ID), "")
 	from(h, phone, "POST", "/api/logout", `{}`, a)
 	ana, _ := api.acc.add("Ana", RoleViewer, 0)
-	b = open(other, link, "")
-	open(other, ana.Token, b)
+	b = scan(t, h, other, newCode(t, h, g.ID), "")
+	scan(t, h, other, ana.Invite.Token, b)
 	st := accessOf(t, h, here, "")
 	if len(st.Grants[0].Devices) != 0 || len(st.Grants[1].Devices) != 1 {
 		t.Errorf("after leaving: %+v", st.Grants)
 	}
 }
 
-// An engineer on a link disconnects their other devices, not the one in use.
+// An engineer disconnects their other devices, not the one in use.
 func TestDisconnectOthers(t *testing.T) {
 	api, h, _ := linkServer(t)
 	g, _ := api.acc.add("Tablet", RoleEngineer, 0)
-	a := cookieOf(from(h, phone, "GET", "/a/"+g.Token, "", ""))
-	b := cookieOf(from(h, other, "GET", "/a/"+g.Token, "", ""))
-	if w := from(h, phone, "DELETE", "/api/access/"+g.ID+"/devices?new_link=true", "", a); w.Code != http.StatusNoContent {
+	a := scan(t, h, phone, g.Invite.Token, "")
+	b := scan(t, h, other, newCode(t, h, g.ID), "")
+	if w := from(h, phone, "DELETE", "/api/access/"+g.ID+"/devices", "", a); w.Code != http.StatusNoContent {
 		t.Fatalf("disconnect: %d", w.Code)
 	}
 	st := accessOf(t, h, phone, a)
@@ -144,11 +271,21 @@ func TestDisconnectOthers(t *testing.T) {
 	}
 }
 
-// A phone that opened its link with an older tabula holds the link's token:
-// it stays connected and becomes a device.
+// A phone connected by an older tabula holds its link's secret: it stays
+// connected and becomes a device, but the link connects nobody any more.
 func TestAdoptDevice(t *testing.T) {
 	api, h, g := linkServer(t)
-	w := from(h, phone, "GET", "/api/whoami", "", g.Token)
+	const secret = "the-link-of-an-older-tabula"
+	api.acc.data.Grants[0].Token = secret
+	api.acc.saveLocked()
+	api.SetAccessFile(api.acc.path) // as this tabula starting on the older one's file
+	if st := accessOf(t, h, here, "").Grants[0]; time.Until(st.TokenUntil) < oldLinkFor-time.Minute || st.Token != "" {
+		t.Errorf("the old link: %+v", st)
+	}
+	if w := from(h, other, "GET", "/a/"+secret, "", ""); w.Code != http.StatusForbidden {
+		t.Errorf("the old link: %d", w.Code)
+	}
+	w := from(h, phone, "GET", "/api/whoami", "", secret)
 	own := cookieOf(w)
 	if own == "" || !strings.Contains(w.Body.String(), `"musician"`) {
 		t.Fatalf("not adopted: %d %s", w.Code, w.Body)
@@ -159,15 +296,49 @@ func TestAdoptDevice(t *testing.T) {
 	if n := len(api.acc.snapshot().Grants[0].Devices); n != 1 {
 		t.Errorf("%d devices", n)
 	}
-	remote(h, "GET", "/api/whoami", "", g.Token) // a script, no browser
-	if n := len(api.acc.snapshot().Grants[0].Devices); n != 1 {
-		t.Errorf("a script became a device")
+	// A script holding the secret is no device, but its use shows.
+	remote(h, "GET", "/api/whoami", "", secret)
+	if st := accessOf(t, h, here, "").Grants[0]; len(st.Devices) != 1 || st.Seen.IsZero() {
+		t.Errorf("a script with the old secret: %+v", st)
 	}
+
+	refused := func(what string) {
+		t.Helper()
+		if w := from(h, phone, "GET", "/api/record", "", secret); w.Code != http.StatusForbidden {
+			t.Errorf("the old secret %s: %d", what, w.Code)
+		}
+		if st := accessOf(t, h, here, "").Grants[0]; !st.TokenUntil.IsZero() {
+			t.Errorf("still shown %s: %+v", what, st)
+		}
+	}
+	old := func(until time.Time) {
+		api.acc.mu.Lock()
+		api.acc.data.Grants[0].Token, api.acc.data.Grants[0].TokenUntil = secret, until
+		api.acc.mu.Unlock()
+	}
+	old(time.Now().Add(-time.Second))
+	refused("past its end")
+
+	old(time.Now().Add(time.Hour))
+	if w := from(h, here, "DELETE", "/api/access/"+g.ID+"/old-link", "", ""); w.Code != http.StatusNoContent {
+		t.Errorf("end the old link: %d", w.Code)
+	}
+	refused("once ended")
+	if v := whoFor(t, h, phone, own); v.Role != RoleMusician {
+		t.Errorf("the device after ending the old link: %+v", v)
+	}
+
+	// Disconnecting one device of two ends it too.
+	old(time.Now().Add(time.Hour))
+	api.acc.addDevice(g.ID, "tablet", time.Now())
+	d := api.acc.snapshot().Grants[0].Devices
+	from(h, here, "DELETE", "/api/access/"+g.ID+"/devices/"+d[1].ID, "", "")
+	refused("after disconnecting a device")
 }
 
 func TestDeviceLastUse(t *testing.T) {
 	api, h, g := linkServer(t)
-	a := cookieOf(from(h, phone, "GET", "/a/"+g.Token, "", ""))
+	a := scan(t, h, phone, g.Invite.Token, "")
 	seen := func() time.Time { return api.acc.snapshot().Grants[0].Devices[0].Seen }
 	c := caller{Grant: &g, Device: api.acc.snapshot().Grants[0].Devices[0].ID}
 	t0 := seen()
@@ -221,7 +392,8 @@ func TestDisconnectEndsStream(t *testing.T) {
 	}
 	a, _, _ := api.acc.addDevice(g.ID, "phone", time.Now())
 	b, _, _ := api.acc.addDevice(g.ID, "tablet", time.Now())
-	first, second, old := stream(a), stream(b), stream(g.Token)
+	api.acc.data.Grants[0].Token, api.acc.data.Grants[0].TokenUntil = "old", time.Now().Add(time.Hour) // of a phone connected by an older tabula
+	first, second, old := stream(a), stream(b), stream("old")
 	d := api.acc.snapshot().Grants[0].Devices
 	if v := api.hub.online(); v.Grants[g.ID].Streams != 3 || v.Devices[d[0].ID].Streams != 1 {
 		t.Errorf("online: %+v", v)

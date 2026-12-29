@@ -2,7 +2,7 @@
 // faders, one per source sending to their bus (channels, aux inputs, FX
 // returns; a linked pair is one), with its name, colour and meter, their own
 // bus volume fixed on the right, and an overview at the bottom to slide
-// through the sources without touching a fader. A musician's access link
+// through the sources without touching a fader. A musician's QR code
 // opens this page only; the engineer sees any bus's mix as the musician does
 // (#/mix/3).
 
@@ -53,7 +53,7 @@ function Leave({ name }: { name?: string }) {
   };
   return (
     <span className="iem-leave">
-      <span className="muted">{name ? `Access of ${name}` : "Access link"}</span>
+      <span className="muted">{name ? `Access of ${name}` : "Connected"}</span>
       <button type="button" className="btn" onClick={leave} title="Forget this access on this device">
         Leave
       </button>

@@ -557,7 +557,7 @@ func (s *Server) checkPhones(r *http.Request) checkLine {
 	l.Text = "Phones reach tabula at " + where + "."
 	switch {
 	case musicians == 0:
-		l.Text += " No musician has an access link yet (Access page)."
+		l.Text += " No musician is on the Access page yet."
 	default:
 		l.Text += fmt.Sprintf(" %d of %d musicians' phones have their mix open.", online, musicians)
 	}

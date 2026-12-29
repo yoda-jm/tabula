@@ -22,8 +22,8 @@ import (
 // The engineer password. Once set, nobody is the engineer by being on this
 // machine any more (behind a reverse proxy every request comes from it):
 // every browser signs in with the password, which makes a session, an
-// engineer access kept like the links but listed apart. Musician, viewer and
-// engineer links work as before.
+// engineer access kept like the people's but listed apart. The devices of
+// musicians, viewers and engineers work as before.
 
 // passwordIterations is the PBKDF2 cost of a new password hash (tests lower it).
 var passwordIterations = 600_000
@@ -298,9 +298,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	setAccessCookie(w, g.Token)
-	r.Header.Del("Cookie")
-	r.AddCookie(&http.Cookie{Name: accessCookie, Value: g.Token})
+	signedInAs(w, r, g.Token)
 	s.log.Info("signed in", "device", g.Name)
 	return nil
 }

@@ -63,7 +63,7 @@ page that sees it change was opened before tabula was updated.
 `About` (the engineer's) is which tabula runs and where it keeps its files,
 as absolute paths: `{"version", "started", "log", "sessions", "scenes",
 "access", "listen"}`; `log` is `""` when the log goes to the terminal only
-(`-log none`), `access` when the access links are kept in memory only.
+(`-log none`), `access` when the accesses are kept in memory only.
 
 ## Schema
 
@@ -222,7 +222,7 @@ entries `/-usb/dir/001`…`999` are lazy nodes: not read when connecting.
 - `status`: a `Status` (sent on connect and on every state change of the connection);
 - `change`: `[{"addr", "text", "value", "origin"}]` with origin `console`
   (made on the console or by another remote app), `local` (made through
-  this server from its machine) or `web <name>` (through an access link);
+  this server from its machine) or `web <name>` (a person of the Access page);
 - `access`: the musicians' permission changed — read `/api/whoami` again;
 - `online`: which devices have a page open (`Online`, see Access), each
   time an event stream opens or closes; to engineers only;
@@ -261,14 +261,14 @@ names need `-allowed-hosts`.
 
 Every API request is checked against the caller's role (see
 [access](access.md)): requests from the machine running `tabula` are the
-engineer's, unless an engineer password is set; other devices use an access
-link, which sets a cookie of the device's own (`tabula_access`), or get the guest role
+engineer's, unless an engineer password is set; other devices are connected
+with a code, which sets a cookie of the device's own (`tabula_access`), or get the guest role
 (`-guest`, none by default). With a password, every browser (this machine
 included) signs in with `POST /api/login`, which sets the same cookie.
 
 | Least role | Routes |
 |---|---|
-| none | `GET /api/whoami`, `POST /api/login`, `POST /api/logout`, `GET /a/{token}` |
+| none | `GET /api/whoami`, `POST /api/login`, `POST /api/logout`, `GET` and `POST /a/{token}` |
 | viewer | `GET /api/status`, `/api/schema`, `/api/state`, `/api/events`, `/api/record` |
 | musician | `POST /api/set`, only for the sends to their bus (and its linked partner) from channels, aux inputs and FX returns (`on`, `level`, `pan`), and their bus `fader` and `on`; allowed without arming when the musicians may change their mix |
 | engineer | everything else, including any route not listed here |
@@ -277,31 +277,38 @@ A refused request gets 403 with `{"error": "..."}`.
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| GET | `/a/{token}` | | makes the browser a device of the link (unless it is one already), sets its cookie and redirects to `/#/mix` (musician) or `/#/mixer`; 403 page if the link is not valid |
+| GET | `/a/{token}` | | the page of a code, with a button; uses nothing up. Redirects a device of that person to its page; 403 page if the code is used or older than 15 minutes |
+| POST | `/a/{token}` | | uses the code up: makes the browser a device, sets its cookie and redirects to `/#/mix` (musician) or `/#/mixer`; 403 page as above |
 | GET | `/api/whoami` | | `{"role", "name"?, "bus"?, "buses"?, "local", "link", "session", "password", "musicians_can_write"}` |
 | POST | `/api/login` | `{"password": "..."}` | signs in with the engineer password: makes a session, sets the cookie, answers the new `whoami`; 403 wrong password, 429 too many wrong ones (with `Retry-After`), 409 no password set |
 | POST | `/api/logout` | | forgets the cookie and ends the session or the device; answers the new `whoami` |
 | GET | `/api/access` | | `{"grants": [Grant], "musicians_can_write", "password", "current"?, "current_device"?, "guest", "urls", "name_url"?, "reachable", "online": Online}`; `name_url` (`http://actarus.local:8033`) when tabula listens on all its addresses and a multicast DNS query for this machine's `.local` name is answered with one of its addresses (checked again after a minute, 15 s after no answer) |
-| POST | `/api/access` | `{"name": "Theo", "role": "musician", "bus": 3}` | 201 + `Grant` |
+| POST | `/api/access` | `{"name": "Theo", "role": "musician", "bus": 3}` | 201 + `Grant`, with its first `invite` |
+| POST | `/api/access/{id}/invite` | | `Invite`: the code that connects one more device of the person, the one still waiting or a new one when less than 5 minutes are left; 404 for no such person |
 | DELETE | `/api/access/{id}` | | 204; event streams opened with it end |
-| DELETE | `/api/access/{id}/devices/{device}` | `?new_link=true` | 204: disconnects a device of a link, its event streams end; with `new_link` the link gets another token too, the other devices stay connected; 404 for no such device |
-| DELETE | `/api/access/{id}/devices` | `?new_link=true` | 204: the same for every device of the link but the caller's own; 404 for no such link |
+| DELETE | `/api/access/{id}/devices/{device}` | | 204: disconnects a device, its event streams end; the code waiting and an old link (`token_until`) end too; 404 for no such device |
+| DELETE | `/api/access/{id}/devices` | | 204: the same for every device of the person but the caller's own; 404 for no such person |
+| DELETE | `/api/access/{id}/old-link` | | 204: ends an old link: browsers holding its secret and not listed are disconnected |
 | POST | `/api/access/settings` | `{"musicians_can_write": false}` | the access status |
 | POST | `/api/access/password` | `{"current": "...", "password": "..."}` | sets, changes or (empty `password`) removes the engineer password; `current` is needed when one is set; ends every other session; setting the first one signs the caller in; answers the access status (400 under 8 characters, 403 wrong `current`, 409 with `-guest engineer`) |
 
-`Grant`: `{"id", "name", "role", "bus"?, "session"?, "token", "created", "seen"?, "devices"?: [Device]}`;
-its link is one of `urls` + `/a/` + `token`. `Device`: `{"id", "name", "created",
-"seen"}`, a browser that opened the link; `seen` (also of a session) is its
-last use, written once an hour at most. A script may send the link's own
-token as the cookie, without being a device. Sessions (`"session": true`,
-browsers signed in with the password) come without their token and are
-ended with `DELETE /api/access/{id}` like links; `current` is the access of
+`Grant`: `{"id", "name", "role", "bus"?, "session"?, "created", "seen"?,
+"token_until"?, "invite"?: Invite, "devices"?: [Device]}`, a person or a
+session. `Invite`: `{"token", "expires", "left"}` (`left`: seconds), a code
+waiting for a device; its link is one of `urls` + `/a/` + `token`. `Device`:
+`{"id", "name", "created", "seen"}`, a browser connected with a code; `seen`
+(also of a session) is its last use, written once an hour at most.
+`token_until`: phones holding the link of an older tabula are let in until
+then, `seen` being the last use by one not listed. A script connects with
+`POST /a/{token}` and keeps the cookie. Sessions (`"session": true`,
+browsers signed in with the password) are
+ended with `DELETE /api/access/{id}`; `current` is the access of
 the caller. `urls` lists where other devices reach
 this `tabula` (one per address of the machine when it listens on all of
 them); `reachable` is false when it listens on the machine only.
 
 `Online`: `{"grants": {id: {"streams", "addr"?, "seen"}}, "devices": {id: the
-same}, "guests": [address]}` — for each access, and each device of a link, used since `tabula` started, how many event
+same}, "guests": [address]}` — for each access, and each device of a person, used since `tabula` started, how many event
 streams are open with it now (0: offline), the IP address of the last one
 and when it last opened or closed one; `guests` are the addresses of the
 devices with a stream open without an access (not this machine). On Linux

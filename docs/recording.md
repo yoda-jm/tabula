@@ -635,7 +635,7 @@ Import the files as new tracks at the session start; the markers are in
 and time), `type` (`change` or `marker`), `address`, `text` (the value as
 the console writes it), `value` (raw), `origin` (`console`, `console, read back`
 for a change lost on the network and found again, `local`, or `web <name>`
-for an access link), `label` (markers).
+for a person of the Access page), `label` (markers).
 
 ### YouTube chapters
 

@@ -53,7 +53,7 @@ func TestUndoAndStripCopy(t *testing.T) {
 
 	// changed since by someone else (a musician's own mix): not undone,
 	// their change stays, and the step before it is still there
-	g, _ := api.acc.add("Zoe", RoleMusician, 3)
+	g, _ := addConnected(api, "Zoe", RoleMusician, 3)
 	post(t, ts.URL+"/api/set", `{"addr":"/ch/04/mix/fader","text":"-30"}`)
 	post(t, ts.URL+"/api/set", `{"addr":"/ch/01/mix/03/level","text":"-20"}`)
 	req, _ := http.NewRequest("POST", ts.URL+"/api/set", strings.NewReader(`{"addr":"/ch/01/mix/03/level","text":"-5"}`))

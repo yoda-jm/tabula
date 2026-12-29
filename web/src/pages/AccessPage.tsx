@@ -1,21 +1,20 @@
-// Access links: the engineer gives each musician a link to their own in-ear
-// mix, and viewers or another engineer device a link of their role. A link
-// opened on a phone (or its QR code scanned) signs that phone in. The
-// engineer password, when set, signs browsers in as the engineer (this
-// machine included); they are listed as signed-in devices. Each access says
-// whether a page is open with it now, or when it was last seen.
-// The devices that opened a link are listed under it, to disconnect one, or
-// all those of a person.
+// Access: the engineer adds each musician with their own in-ear mix, and
+// viewers or other engineers with their role. A QR code shown for a person
+// connects one device of theirs, then is used up: the next device needs
+// another one. The devices are listed under their person, to disconnect one,
+// or all of them. The engineer password, when set, signs browsers in as the
+// engineer (this machine included); they are listed as signed-in devices.
+// Each says whether a page is open with it now, or when it was last seen.
 //
 // #/access/tablet, the page the demo launchers open, starts with a card to
-// connect a tablet: an engineer link named Tablet (made the first time), its
-// QR code and the address it opens.
+// connect a tablet: a code for the engineer named Tablet (added the first
+// time) and the address it opens.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { ConfirmDialog } from "../components/shell";
 import { ROLE_LABELS, linkBase } from "../lib/access";
-import type { AccessStatus, Device, Grant, Online, Presence, Role } from "../lib/api";
+import type { AccessStatus, Device, Grant, Invite, Online, Presence, Role } from "../lib/api";
 import { accessApi, api } from "../lib/api";
 import { usePersistent } from "../lib/route";
 import { ALL_STRIPS } from "../lib/strips";
@@ -25,20 +24,20 @@ import { store } from "../store/store";
 
 const BUSES = ALL_STRIPS.filter((s) => s.kind === "bus");
 
-/** TABLET is the name of the engineer link the tablet card makes and shows. */
+/** TABLET is the name of the engineer the tablet card adds and connects tablets to. */
 export const TABLET = "Tablet";
 
-/** tabletLink is the engineer link the tablet card shows: the last one named Tablet. */
-export function tabletLink(grants: Grant[]): Grant | undefined {
-  return grants.filter((g) => !g.session && g.role === "engineer" && g.name === TABLET && g.token).at(-1);
+/** tabletGrant is the engineer of the tablet card: the last one named Tablet. */
+export function tabletGrant(grants: Grant[]): Grant | undefined {
+  return grants.filter((g) => !g.session && g.role === "engineer" && g.name === TABLET).at(-1);
 }
 
 export function AccessPage({ tablet = false }: { tablet?: boolean }) {
   const [st, setSt] = useState<AccessStatus | null>(null);
   const [error, setError] = useState("");
-  const [ip, setIp] = useState(""); // the address links use when not the machine's name
+  const [ip, setIp] = useState(""); // the address codes use when not the machine's name
   const [byName, setByName] = usePersistent("tabula.access.byName", true);
-  const [shown, setShown] = useState<string | null>(null); // grant whose QR code is open
+  const [shown, setShown] = useState<Shown | null>(null); // the code on screen
   const [removing, setRemoving] = useState<Grant | null>(null);
   const [ending, setEnding] = useState<Ending | null>(null); // devices to disconnect
   const live = useOnline();
@@ -53,7 +52,7 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
       (e: Error) => setError(e.message),
     );
   }, []);
-  // a device that opens a link, or leaves, changes the list
+  // a device that connects, or leaves, changes the list
   const known = live ? [...Object.keys(live.grants), ...Object.keys(live.devices)].sort().join() : "";
   useEffect(refresh, [refresh, known]);
   useEffect(() => {
@@ -61,17 +60,26 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
   }, [st, ip]);
 
   const base = (st && linkBase(st, byName, ip)) || (typeof window === "undefined" ? "" : window.location.origin);
-  const link = (g: Grant) => `${base}/a/${g.token}`;
-  const links = st?.grants.filter((g) => !g.session) ?? [];
+  const people = st?.grants.filter((g) => !g.session) ?? [];
   const sessions = st?.grants.filter((g) => g.session) ?? [];
-  const linksOnline = links.filter((g) => (online?.grants[g.id]?.streams ?? 0) > 0).length;
+  const peopleOnline = people.filter((g) => (online?.grants[g.id]?.streams ?? 0) > 0).length;
   const setWrite = (on: boolean) =>
     accessApi.settings(on).then(setSt, (e: Error) => store.toast(e.message, "error"));
   const remove = (g: Grant) =>
     accessApi.remove(g.id).then(refresh, (e: Error) => store.toast(e.message, "error"));
 
-  const disconnect = ({ grant, device }: Ending, newLink: boolean) =>
-    accessApi.disconnect(grant.id, device?.id, newLink).then(refresh, (e: Error) => {
+  const show = (g: Grant, v: Invite) =>
+    setShown({ grant: g.id, token: v.token, before: g.devices?.map((d) => d.id) ?? [] });
+  const showCode = (g: Grant) =>
+    accessApi.invite(g.id).then(
+      (v) => {
+        show(g, v);
+        refresh();
+      },
+      (e: Error) => store.toast(e.message, "error"),
+    );
+  const disconnect = ({ grant, device }: Ending) =>
+    accessApi.disconnect(grant.id, device?.id).then(refresh, (e: Error) => {
       store.toast(e.message, "error");
       refresh(); // it may have left by itself meanwhile
     });
@@ -83,7 +91,7 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
         {st?.password
           ? "Every browser, this machine included, signs in with the engineer password to have full control. "
           : "This machine has full control. "}
-        Other devices need a link: musicians get their own in-ear mix only, viewers see everything and change nothing.
+        Other devices connect with a QR code made here for their person: musicians get their own in-ear mix only, viewers see everything and change nothing.
       </p>
       {error && <p className="banner error">{error}</p>}
       {st && !st.reachable && (
@@ -103,27 +111,27 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
             Musicians can change their mix (even when writes are not armed here)
           </label>
           <p className="muted">
-            Devices without a link: {ROLE_LABELS[st.guest].toLowerCase()} (set with <code>-guest</code>).
-            {online && online.guests.length > 0 && <> Open now without a link: {online.guests.join(", ")}.</>}
+            Devices not connected here: {ROLE_LABELS[st.guest].toLowerCase()} (set with <code>-guest</code>).
+            {online && online.guests.length > 0 && <> Open now without being connected: {online.guests.join(", ")}.</>}
           </p>
           {st.name_url && (
             <label className="check">
-              <input type="checkbox" checked={byName} onChange={(e) => setByName(e.target.checked)} /> Links use the laptop's
+              <input type="checkbox" checked={byName} onChange={(e) => setByName(e.target.checked)} /> QR codes use the laptop's
               name, <code>{new URL(st.name_url).host}</code>, instead of its IP address
             </label>
           )}
           {st.reachable && (
             <p className="muted">
               {!st.name_url
-                ? "The laptop's name does not answer on the network (no avahi or Bonjour running on it): links use its IP address, and a venue that gives the laptop another one means scanning the links again."
+                ? "The laptop's name does not answer on the network (no avahi or Bonjour running on it): QR codes use its IP address, and a venue that gives the laptop another one means connecting the phones again."
                 : byName
-                  ? "Links made with the name keep working when a venue gives the laptop another IP address. A phone that cannot open it (some older Android phones, a Wi-Fi that blocks such names) needs a link with the IP address: untick to show those."
-                  : "Links use the IP address: a venue that gives the laptop another one means scanning them again."}
+                  ? "Phones connected with the name stay connected when a venue gives the laptop another IP address. A phone that cannot open it (some older Android phones, a Wi-Fi that blocks such names) needs a code with the IP address: untick to show those."
+                  : "QR codes use the IP address: a venue that gives the laptop another one means connecting the phones again."}
             </p>
           )}
           {(!st.name_url || !byName) && st.urls.length > 1 && (
             <label className="form-field">
-              <span className="field-label">Links use</span>
+              <span className="field-label">QR codes use</span>
               <select className="select" value={ip} onChange={(e) => setIp(e.target.value)}>
                 {st.urls.map((u) => (
                   <option key={u} value={u}>
@@ -139,16 +147,21 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
       {st && (st.password || sessions.length > 0) && (
         <Sessions sessions={sessions} current={st.current} online={online} onChange={refresh} />
       )}
-      <NewAccess onAdded={refresh} />
+      <NewAccess
+        onAdded={(g) => {
+          if (g.invite) show(g, g.invite);
+          refresh();
+        }}
+      />
       {st && (
         <section className="card section">
           <header className="section-head">
             <h3>People and their devices</h3>
-            {links.length > 0 && <span className="muted">{linksOnline} online</span>}
+            {people.length > 0 && <span className="muted">{peopleOnline} online</span>}
           </header>
-          {links.length === 0 && <p className="muted">No access link yet.</p>}
+          {people.length === 0 && <p className="muted">Nobody yet.</p>}
           <ul className="grants">
-            {links.map((g) => (
+            {people.map((g) => (
               <li key={g.id} className="grant">
                 <div className="grant-head">
                   <strong>{g.name}</strong>
@@ -158,19 +171,21 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
                   </span>
                   <OnlineTag p={online?.grants[g.id]} />
                 </div>
-                <div className="grant-link">
-                  <code className="mono">{link(g)}</code>
-                </div>
                 <div className="grant-actions">
-                  <button type="button" className="btn" onClick={() => setShown(shown === g.id ? null : g.id)}>
-                    {shown === g.id ? "Hide QR code" : "QR code"}
+                  <button type="button" className="btn" onClick={() => (isWaiting(g, shown) ? setShown(null) : void showCode(g))}>
+                    {isWaiting(g, shown) ? "Hide the code" : "Connect a device"}
                   </button>
-                  <CopyButton text={link(g)} />
                   <button type="button" className="btn danger-text" onClick={() => setRemoving(g)}>
                     Delete
                   </button>
                 </div>
-                {shown === g.id && <QrCode text={link(g)} />}
+                {shown?.grant === g.id &&
+                  (g.invite?.token === shown.token ? (
+                    <Code invite={g.invite} base={base} onExpired={refresh} />
+                  ) : (
+                    <CodeDone grant={g} before={shown.before} />
+                  ))}
+                {g.token_until && <OldLink grant={g} onEnd={() => accessApi.endOldLink(g.id).then(refresh, (e: Error) => store.toast(e.message, "error"))} />}
                 <Devices grant={g} current={st.current_device} online={online} onEnd={(device) => setEnding({ grant: g, device })} />
               </li>
             ))}
@@ -187,15 +202,15 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
           }}
           onCancel={() => setRemoving(null)}
         >
-          Pages opened with this link stop at once. A new link can be made later.
+          All their devices are disconnected at once.
         </ConfirmDialog>
       )}
       {ending && (
         <DisconnectDialog
           ending={ending}
           current={st?.current_device}
-          onConfirm={(newLink) => {
-            void disconnect(ending, newLink);
+          onConfirm={() => {
+            void disconnect(ending);
             setEnding(null);
           }}
           onCancel={() => setEnding(null)}
@@ -205,13 +220,89 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
   );
 }
 
-/** Ending is what the engineer asked to disconnect: one device of a link, or all of them. */
+/** Ending is what the engineer asked to disconnect: one device of a person, or all of them. */
 interface Ending {
   grant: Grant;
   device?: Device;
 }
 
-/** Devices lists the devices that opened a link. */
+/** Shown is the code on screen, and the devices its person had before it. */
+interface Shown {
+  grant: string;
+  token: string;
+  before: string[];
+}
+
+const isWaiting = (g: Grant, shown: Shown | null) => shown?.grant === g.id && g.invite?.token === shown.token;
+
+/** useLeft counts down the minutes a code has left, and calls onExpired once at the end. */
+function useLeft(invite: Invite | undefined, onExpired: () => void): number {
+  const seconds = invite?.left ?? 0;
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    if (!invite) return;
+    const end = performance.now() + seconds * 1000;
+    setLeft(seconds);
+    const timer = setInterval(() => {
+      const s = (end - performance.now()) / 1000;
+      setLeft(Math.max(s, 0));
+      if (s > -1) return; // past the end for the server too
+      clearInterval(timer);
+      onExpired();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [invite, seconds, onExpired]);
+  return Math.ceil(left / 60);
+}
+
+/** CodeDone says what became of the code that was on screen: who used it up, or nobody in time. */
+export function CodeDone({ grant, before }: { grant: Grant; before: string[] }) {
+  const d = grant.devices?.filter((x) => !before.includes(x.id)).at(-1);
+  if (!d) return <p className="muted code">The code does not work any more. Connect a device shows a new one.</p>;
+  const at = new Date(d.created).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return (
+    <p className="code code-used" role="status">
+      <strong>{d.name}</strong> connected at {at}. Not {grant.name}'s? Disconnect it below.
+    </p>
+  );
+}
+
+/** OldLink says that phones connected by an older tabula are still let in, without being listed. */
+export function OldLink({ grant, onEnd }: { grant: Grant; onEnd(): void }) {
+  const day = (t: string) => new Date(t).toLocaleDateString();
+  return (
+    <div className="old-link">
+      <span className="muted">
+        Phones that opened {grant.name}'s old link stay connected, and are listed once they load the page. Those not listed by{" "}
+        {day(grant.token_until!)} are disconnected.
+        {grant.seen && ` Last used without being listed: ${day(grant.seen)}.`}
+      </span>
+      <button type="button" className="btn" onClick={onEnd}>
+        End the old link now
+      </button>
+    </div>
+  );
+}
+
+/** Code shows a code that connects one device, as a QR code and as a link. */
+export function Code({ invite, base, onExpired }: { invite: Invite; base: string; onExpired(): void }) {
+  const url = `${base}/a/${invite.token}`;
+  const left = useLeft(invite, onExpired);
+  return (
+    <div className="code">
+      <QrCode text={url} />
+      <p className="muted">
+        Connects one device, then is used up. {left} min left.
+      </p>
+      <div className="grant-link">
+        <code className="mono">{url}</code>
+      </div>
+      <CopyButton text={url} />
+    </div>
+  );
+}
+
+/** Devices lists the devices of a person. */
 export function Devices(props: { grant: Grant; current?: string; online?: Online; onEnd(device?: Device): void }) {
   const { grant, current, online, onEnd } = props;
   const devices = grant.devices ?? [];
@@ -243,46 +334,42 @@ export function Devices(props: { grant: Grant; current?: string; online?: Online
   );
 }
 
-/** DisconnectDialog asks before disconnecting, and whether the link stays good for coming back. */
-export function DisconnectDialog(props: { ending: Ending; current?: string; onConfirm(newLink: boolean): void; onCancel(): void }) {
-  const { ending, current, onConfirm, onCancel } = props;
-  const { grant, device } = ending;
-  const [newLink, setNewLink] = useState(true);
-  const mine = grant.devices?.some((d) => d.id === current);
+/** DisconnectDialog asks before disconnecting. */
+export function DisconnectDialog(props: { ending: Ending; current?: string; onConfirm(): void; onCancel(): void }) {
+  const { grant, device } = props.ending;
+  const mine = grant.devices?.some((d) => d.id === props.current);
   return (
     <ConfirmDialog
       title={device ? `Disconnect ${device.name} (${grant.name})?` : `Disconnect ${mine ? "the other" : "all"} devices of ${grant.name}?`}
       confirm="Disconnect"
-      onConfirm={() => onConfirm(newLink)}
-      onCancel={onCancel}
+      onConfirm={props.onConfirm}
+      onCancel={props.onCancel}
     >
-      <p>{device ? "Its open pages stop at once." : "Their open pages stop at once."}</p>
-      <label className="check">
-        <input type="checkbox" checked={newLink} onChange={(e) => setNewLink(e.target.checked)} /> Also replace the link of {grant.name}
-      </label>
-      <p className="muted">
-        {newLink
-          ? "The old link and its QR code stop working: show the new one to connect a device again. Devices still connected stay so."
-          : "The link stays the same: whoever has it can connect again."}
-      </p>
+      {device ? "Its open pages stop at once. It" : "Their open pages stop at once. They"} can only come back with a new QR code.
     </ConfirmDialog>
   );
 }
 
 /**
- * TabletCard connects a tablet in one scan: the engineer link named Tablet,
- * made once (it is kept in the access file, so the launcher shows the same
- * one every time), as a QR code with the IP address (a .local name fails on
- * some tablets), and the address to type when the camera cannot scan it.
+ * TabletCard connects a tablet in one scan: a code for the engineer named
+ * Tablet (added once, kept in the access file), with the IP address (a
+ * .local name fails on some tablets), and the address to type when the
+ * camera cannot scan it. With a tablet connected already, it says so and
+ * makes another code when asked.
  */
 function TabletCard({ st, ip, onAdded }: { st: AccessStatus; ip: string; onAdded(): void }) {
-  const g = tabletLink(st.grants);
+  const g = tabletGrant(st.grants);
   const making = useRef(false);
+  const failed = (e: Error) => store.toast(e.message, "error");
+  const connected = g?.devices?.length ?? 0;
+  const id = g?.id;
+  const needed = st.reachable && !g?.invite && connected === 0;
   useEffect(() => {
-    if (g || !st.reachable || making.current) return;
+    if (!needed || making.current) return;
     making.current = true;
-    accessApi.add(TABLET, "engineer").then(onAdded, (e: Error) => store.toast(e.message, "error"));
-  }, [g, st.reachable, onAdded]);
+    (id ? accessApi.invite(id) : accessApi.add(TABLET, "engineer")).then(onAdded, failed).finally(() => (making.current = false));
+  }, [needed, id, onAdded]);
+  const left = useLeft(g?.invite, onAdded); // a new one is made then
   const base = linkBase(st, false, ip);
   return (
     <section className="card section tablet-card">
@@ -293,18 +380,28 @@ function TabletCard({ st, ip, onAdded }: { st: AccessStatus; ip: string; onAdded
         <p className="muted">Start tabula with -http :8033 first (see above).</p>
       ) : !base ? (
         <p className="warn-box">This computer is on no network: join the Wi-Fi the tablet uses, then reload this page.</p>
-      ) : !g ? (
-        <p className="muted">Making the tablet's link…</p>
+      ) : g && !g.invite && connected > 0 ? (
+        <>
+          <p>
+            {connected === 1 ? "A tablet is connected" : `${connected} tablets are connected`}, and stays so: open <code>{base}</code> on it.
+          </p>
+          <button type="button" className="btn" onClick={() => accessApi.invite(g.id).then(onAdded, failed)}>
+            Connect another tablet
+          </button>
+        </>
+      ) : !g?.invite ? (
+        <p className="muted">Making the code…</p>
       ) : (
         <>
           <ol className="tablet-steps">
             <li>Put the tablet (or a phone) on the same Wi-Fi as this computer.</li>
-            <li>Scan this code with its camera, and open the link: it gets full control, and remembers it.</li>
+            <li>Scan this code with its camera, open the link and tap Connect: it gets full control, and remembers it.</li>
           </ol>
-          <QrCode text={`${base}/a/${g.token}`} />
+          <QrCode text={`${base}/a/${g.invite.token}`} />
+          <p className="muted">Connects one device. {left} min left, then another code comes.</p>
           <p className="muted">No camera? Type this address in the tablet's browser:</p>
           <p className="tablet-url">
-            <code className="mono">{`${base}/a/${g.token}`}</code>
+            <code className="mono">{`${base}/a/${g.invite.token}`}</code>
           </p>
           <p className="muted">
             This computer's address: <code>{base}</code>
@@ -546,7 +643,7 @@ function BusName({ n }: { n: number }) {
   return <>{`, bus ${n}${name ? " (" + name + ")" : ""}`}</>;
 }
 
-function NewAccess({ onAdded }: { onAdded(): void }) {
+function NewAccess({ onAdded }: { onAdded(g: Grant): void }) {
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("musician");
   const [bus, setBus] = useState(1);
@@ -554,9 +651,9 @@ function NewAccess({ onAdded }: { onAdded(): void }) {
   const add = async () => {
     setBusy(true);
     try {
-      await accessApi.add(name, role, role === "musician" ? bus : undefined);
+      const g = await accessApi.add(name, role, role === "musician" ? bus : undefined);
       setName("");
-      onAdded();
+      onAdded(g);
     } catch (e) {
       store.toast((e as Error).message, "error");
     } finally {
@@ -566,7 +663,7 @@ function NewAccess({ onAdded }: { onAdded(): void }) {
   return (
     <section className="card section">
       <header className="section-head">
-        <h3>New link</h3>
+        <h3>Add a person</h3>
       </header>
       <form
         className="new-access"
@@ -600,7 +697,7 @@ function NewAccess({ onAdded }: { onAdded(): void }) {
           </label>
         )}
         <button type="submit" className="btn" disabled={busy || !name.trim()}>
-          Create
+          Add
         </button>
       </form>
     </section>

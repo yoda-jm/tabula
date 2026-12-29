@@ -1,5 +1,5 @@
 // The page of a browser without access: with an engineer password set, the
-// engineer signs in here (this machine included); others need an access link.
+// engineer signs in here (this machine included); others need a code.
 
 import { useState } from "react";
 import { api } from "../lib/api";
@@ -25,7 +25,7 @@ function NoLink() {
   return (
     <>
       <h2>No access</h2>
-      <p>This device cannot see the console. Ask the engineer for an access link: a QR code to scan, or a link to open here.</p>
+      <p>This device cannot see the console. Ask the engineer for a QR code to scan with it, or a link to open here. Each one connects one device.</p>
     </>
   );
 }
@@ -82,7 +82,7 @@ function SignIn() {
           {error}
         </p>
       )}
-      <p className="muted">Musicians and viewers: ask the engineer for an access link (a QR code to scan).</p>
+      <p className="muted">Musicians and viewers: ask the engineer for a QR code to scan.</p>
     </>
   );
 }

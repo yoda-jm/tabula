@@ -57,6 +57,14 @@ func (s *Server) hostAllowed(hostHeader string) bool {
 	return false
 }
 
+// loggedPath is a path as the log keeps it: not a code still good to use.
+func loggedPath(path string) string {
+	if strings.HasPrefix(path, "/a/") {
+		return "/a/…"
+	}
+	return path
+}
+
 // protect refuses requests for unknown host names and cross-site requests
 // that change something (net/http's CrossOriginProtection: Sec-Fetch-Site,
 // else Origin against Host; requests without them, from curl or scripts,
@@ -64,7 +72,7 @@ func (s *Server) hostAllowed(hostHeader string) bool {
 func (s *Server) protect(next http.Handler) http.Handler {
 	cop := http.NewCrossOriginProtection()
 	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.log.Warn("cross-site request refused", "method", r.Method, "path", r.URL.Path, "origin", r.Header.Get("Origin"))
+		s.log.Warn("cross-site request refused", "method", r.Method, "path", loggedPath(r.URL.Path), "origin", r.Header.Get("Origin"))
 		httpError(w, http.StatusForbidden, errors.New("refused: this request comes from a page of another site"))
 	}))
 	inner := cop.Handler(next)

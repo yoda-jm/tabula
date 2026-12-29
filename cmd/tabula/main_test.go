@@ -114,7 +114,7 @@ func TestFlags(t *testing.T) {
 		{[]string{"-h"}, 0, "-audio-device"},
 		{[]string{"-nope"}, 2, "flag provided but not defined: -nope"},
 		{[]string{"connect"}, 2, `unexpected argument "connect"`},
-		{[]string{"-guest", "musician"}, 2, "a musician needs an access link"},
+		{[]string{"-guest", "musician"}, 2, "a musician is added on the Access page"},
 		{[]string{"-guest", "nobody"}, 2, "-guest"},
 		{[]string{"-audio-bits", "13"}, 2, "13 bits: expected 16, 24 or 32"},
 		{[]string{"-http", "127.0.0.1:99999"}, 1, "listen"},

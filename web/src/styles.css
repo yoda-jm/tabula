@@ -2151,7 +2151,7 @@ button.iem-pan:disabled {
   margin: 10vh auto 0;
 }
 
-/* ---------- access links ---------- */
+/* ---------- access ---------- */
 
 .access {
   max-width: 900px;
@@ -2229,6 +2229,7 @@ button.iem-pan:disabled {
 }
 .grant-actions {
   display: flex;
+  margin-top: 8px;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -2250,6 +2251,25 @@ button.iem-pan:disabled {
   margin-left: auto;
 }
 .devices-none {
+  margin: 8px 0 0;
+}
+.code {
+  margin-top: 10px;
+}
+.code-used {
+  color: var(--ok);
+}
+.old-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.old-link > span {
+  flex: 1 1 260px;
+}
+.code > p {
   margin: 8px 0 0;
 }
 .qr {

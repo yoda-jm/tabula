@@ -56,7 +56,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 /**
- * linkBase is where the access links point: the machine's .local name when
+ * linkBase is where the QR codes point: the machine's .local name when
  * the network answers for it and the engineer keeps it (byName), else the
  * IP address chosen (the first one by default).
  */

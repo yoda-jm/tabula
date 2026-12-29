@@ -84,6 +84,16 @@ func local(h http.Handler, method, url, body string) *httptest.ResponseRecorder 
 	return w
 }
 
+// addConnected adds a person with a device connected, whose cookie is Token.
+func addConnected(api *Server, name string, role Role, bus int) (Grant, error) {
+	g, err := api.acc.add(name, role, bus)
+	if err != nil {
+		return g, err
+	}
+	g.Token, _, err = api.acc.addDevice(g.ID, "test", time.Now())
+	return g, err
+}
+
 func TestAccess(t *testing.T) {
 	emuSrv, emuAddr := startEmu(t)
 	api := New(quiet)
@@ -119,19 +129,20 @@ func TestAccess(t *testing.T) {
 	}
 	api.SetGuestRole(RoleNone)
 
-	// The engineer gives Theo the mix of bus 3; the link opens the mix page.
+	// The engineer gives Theo the mix of bus 3; the code opens the mix page.
 	w := local(h, "POST", "/api/access", `{"name":"Theo","role":"musician","bus":3}`)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("add access: %d %s", w.Code, w.Body)
 	}
 	var g Grant
 	json.Unmarshal(w.Body.Bytes(), &g)
-	w = remote(h, "GET", "/a/"+g.Token, "", "")
-	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/#/mix" || cookieOf(w) == "" || cookieOf(w) == g.Token {
-		t.Errorf("login: %d %v", w.Code, w.Header())
+	w = remote(h, "POST", "/a/"+g.Invite.Token, "", "")
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/#/mix" || cookieOf(w) == "" {
+		t.Errorf("connect: %d %v", w.Code, w.Header())
 	}
+	g.Token = cookieOf(w)
 	if w := remote(h, "GET", "/a/nope", "", ""); w.Code != http.StatusForbidden {
-		t.Errorf("bad link: %d", w.Code)
+		t.Errorf("bad code: %d", w.Code)
 	}
 
 	// Theo changes their own mix, writes not armed; nothing else.
@@ -167,7 +178,7 @@ func TestAccess(t *testing.T) {
 	// The accesses survive a restart; deleting one ends it.
 	api2 := New(quiet)
 	api2.SetAccessFile(api.acc.path)
-	if _, ok := api2.acc.byToken(g.Token); !ok {
+	if _, _, ok := api2.acc.byCookie(g.Token); !ok {
 		t.Errorf("access not kept")
 	}
 	if w := local(h, "DELETE", "/api/access/"+g.ID, ""); w.Code != http.StatusNoContent {
@@ -181,7 +192,7 @@ func TestAccess(t *testing.T) {
 func TestDeletedAccessEndsStream(t *testing.T) {
 	api := New(quiet)
 	h := api.Handler(http.NotFoundHandler())
-	g, _ := api.acc.add("Viewer", RoleViewer, 0)
+	g, _ := addConnected(api, "Viewer", RoleViewer, 0)
 	ts := httptest.NewServer(h)
 	defer ts.Close()
 	req, _ := http.NewRequest("GET", ts.URL+"/api/events", nil)
@@ -215,7 +226,7 @@ func TestDeletedAccessEndsStream(t *testing.T) {
 // open and close.
 func TestOnline(t *testing.T) {
 	api := New(quiet)
-	g, _ := api.acc.add("Theo", RoleMusician, 1)
+	g, _ := addConnected(api, "Theo", RoleMusician, 1)
 	ts := httptest.NewServer(api.Handler(http.NotFoundHandler()))
 	defer ts.Close()
 
