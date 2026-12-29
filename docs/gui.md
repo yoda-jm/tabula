@@ -450,7 +450,8 @@ M32-Edit, saved by the console on a USB stick, or a backup of the console.
   parameter it holds changes at once, as M32-Edit's PC → Mixer does, and the
   console's scene safes do not apply. A bar follows it (about 2,100 lines,
   a few seconds over Wi-Fi); lines the console does not know (a file from
-  another model or firmware) are skipped and listed. It needs armed writes.
+  another model or firmware) and lines that are not scene settings (the
+  console's preferences) are skipped and listed. It needs armed writes.
   Disarming while a file loads does not stop it halfway (half a scene is
   worse than either the old one or the new one): the button says
   *Disarms after the load*, the file is sent to its end, then writes

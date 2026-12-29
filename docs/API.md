@@ -163,7 +163,7 @@ write them. Engineer only.
 | PUT | `/api/scenefiles/{file}` | the file's text | 204: kept in the folder (`?replace=1` to replace one of the same name, else 409); 400 for a name that is not `something.scn` or a text without parameter lines; 413 above 2 MB |
 | DELETE | `/api/scenefiles/{file}` | | 204; 404 |
 | POST | `/api/scenefiles` | `{"name", "note"?, "file"?, "replace"?}` | `{"file"}`: the console's current settings written as a scene file, named `<name>.scn` unless `file` says; 409 when the name is taken (without `replace`) or when not connected |
-| POST | `/api/scenefiles/{file}/load` | | `SceneProgress`, once sent: the file sent to the console, line by line with the `/` command (each echoed before the next goes, as the editors' PC → Mixer). Every parameter it holds changes at once, without the console's scene safes. Lines this console's schema does not know are skipped and listed. 403 unless writes are armed; 409 when not connected, while a replay runs or another file loads; 404 |
+| POST | `/api/scenefiles/{file}/load` | | `SceneProgress`, once sent: the file sent to the console, line by line with the `/` command (each echoed before the next goes, as the editors' PC → Mixer). Every parameter it holds changes at once, without the console's scene safes. Lines this console's schema does not know, and lines that are not scene settings (preferences, commands), are skipped and listed. 403 unless writes are armed; 409 when not connected, while a replay runs or another file loads; 404 |
 
 `SceneProgress`: `{"file", "sent", "total", "done", "skipped"?: [line],
 "error"?, "disarm_after"?, "backup"?}` (`backup`: the file the console's
@@ -483,7 +483,9 @@ its recording stops (below);
 a virtual soundcheck plays the tracks (default: the device recorded from),
 `play_command` a player replacing the recorder's (reading raw `s32le` on
 its standard input); a new `play_command` is refused (403) unless chosen on
-the machine running tabula, as a custom recorder.
+the machine running tabula, as a custom recorder. From another device,
+`device` and `play_to` are the current ones or one of
+`GET /api/audio/devices` (403 otherwise).
 
 `AudioView`: `{"config", "command"? (what the configuration runs), "error"?
 (what is wrong with it), "templates": {recorder: command}, "byte_rate",

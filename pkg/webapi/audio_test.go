@@ -351,6 +351,9 @@ func TestAudioFailure(t *testing.T) {
 // tabula: only that machine chooses a custom recorder command.
 func TestCustomRecorderIsLocalOnly(t *testing.T) {
 	api := New(quiet)
+	api.audio.devices = func(context.Context) []audio.Device {
+		return []audio.Device{{Recorder: "arecord", ID: "hw:0", Name: "DN32-USB", Channels: 32}}
+	}
 	h := api.Handler(http.NotFoundHandler())
 	g, _ := api.acc.add("FOH tablet", RoleEngineer, 0)
 	custom := `{"enabled":true,"recorder":"custom","command":"sh -c 'touch /tmp/owned'","tracks":"1-2","channels":2}`
@@ -385,6 +388,26 @@ func TestCustomRecorderIsLocalOnly(t *testing.T) {
 	}
 	if w := remote(h, "POST", "/api/audio/config", play, g.Token); w.Code != http.StatusOK {
 		t.Errorf("remote engineer, same play command: %d %s", w.Code, w.Body)
+	}
+
+	// nor a device that is not in the list, to record from or to play to:
+	// the recorder may read more than a name in it
+	for _, body := range []string{
+		`{"enabled":true,"recorder":"arecord","device":"plug:other","tracks":"1-16"}`,
+		`{"enabled":true,"recorder":"arecord","device":"hw:0","tracks":"1-16","play_to":"plug:other"}`,
+	} {
+		for _, url := range []string{"/api/audio/config", "/api/audio/test"} {
+			if w := remote(h, "POST", url, body, g.Token); w.Code != http.StatusForbidden {
+				t.Errorf("remote engineer, %s %s: %d %s", url, body, w.Code, w.Body)
+			}
+		}
+	}
+	other = `{"enabled":true,"recorder":"arecord","device":"plug:other","tracks":"1-16","channels":32,"play_command":"sh -c 'touch /tmp/owned'"}`
+	if w := local(h, "POST", "/api/audio/config", other); w.Code != http.StatusOK {
+		t.Errorf("local, a device typed: %d %s", w.Code, w.Body)
+	}
+	if w := remote(h, "POST", "/api/audio/config", strings.Replace(other, `"1-16"`, `"1-8"`, 1), g.Token); w.Code != http.StatusOK {
+		t.Errorf("remote engineer, same device: %d %s", w.Code, w.Body)
 	}
 
 	// With a password, the engineer signs in on this machine to choose one;
