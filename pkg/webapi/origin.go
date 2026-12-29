@@ -80,6 +80,10 @@ func (s *Server) protect(next http.Handler) http.Handler {
 			}
 			return
 		}
+		// no page of another site shows tabula in a frame, to have its
+		// buttons clicked unseen
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 		inner.ServeHTTP(w, r)
 	})
 }

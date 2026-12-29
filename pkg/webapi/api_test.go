@@ -211,7 +211,15 @@ func TestRecordAndReplay(t *testing.T) {
 	}
 
 	// Replay needs armed writes, then brings the console back to the recording.
-	body := `{"session":"` + list[0].Name + `","from":0,"speed":20}`
+	for _, bad := range []string{`"from":0,"speed":20`, `"from":0,"speed":-1`, `"from":0,"speed":0.001`, `"from":-5,"speed":1`, `"from":1e9,"speed":1`} {
+		if code := post(t, ts.URL+"/api/replay/start", `{"session":"`+list[0].Name+`",`+bad+`}`); code != http.StatusBadRequest {
+			t.Errorf("replay %s: %d", bad, code)
+		}
+	}
+	if code := post(t, ts.URL+"/api/record/start", `{"note":"`+strings.Repeat("n", maxNoteChars+1)+`"}`); code != http.StatusBadRequest {
+		t.Errorf("a note too long: %d", code)
+	}
+	body := `{"session":"` + list[0].Name + `","from":0,"speed":16}`
 	if code := post(t, ts.URL+"/api/replay/start", body); code != http.StatusForbidden {
 		t.Errorf("unarmed replay: %d", code)
 	}

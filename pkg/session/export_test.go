@@ -89,6 +89,12 @@ func TestExports(t *testing.T) {
 		t.Errorf("csv marker: %v", rows[3])
 	}
 
+	for in, want := range map[string]string{"=1+1": "'=1+1", "+x": "'+x", "-x": "'-x", "@x": "'@x", "Song 2": "Song 2", "": ""} {
+		if got := csvText(in); got != want {
+			t.Errorf("csvText(%q) = %q, want %q", in, got, want)
+		}
+	}
+
 	if err := s.Export(&b, "pdf"); err == nil {
 		t.Error("unknown export")
 	}

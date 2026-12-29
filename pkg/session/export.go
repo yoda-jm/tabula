@@ -229,6 +229,15 @@ func AutoMarker(label string) bool {
 	return strings.HasPrefix(label, "audio lost") || strings.HasPrefix(label, "audio back")
 }
 
+// csvText keeps a spreadsheet from reading free text (a marker, a name) as
+// a formula: one starting with =, +, - or @ gets an apostrophe first.
+func csvText(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
+}
+
 // writeCSV writes every change and marker: session time, time in the audio
 // files, wall clock time, and what happened.
 func (s *Session) writeCSV(w io.Writer) error {
@@ -246,8 +255,11 @@ func (s *Session) writeCSV(w io.Writer) error {
 		}
 		if e.Value != nil {
 			value = fmt.Sprint(e.Value)
+			if _, text := e.Value.(string); text {
+				value = csvText(value)
+			}
 		}
-		cw.Write([]string{strconv.FormatFloat(e.T, 'f', 3, 64), at, clock, kind, e.Addr, strings.TrimSpace(e.Text), value, e.Origin, e.Marker})
+		cw.Write([]string{strconv.FormatFloat(e.T, 'f', 3, 64), at, clock, kind, e.Addr, strings.TrimSpace(e.Text), value, csvText(e.Origin), csvText(e.Marker)})
 	}
 	cw.Flush()
 	return cw.Error()
