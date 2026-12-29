@@ -127,7 +127,7 @@ func TestAccess(t *testing.T) {
 	var g Grant
 	json.Unmarshal(w.Body.Bytes(), &g)
 	w = remote(h, "GET", "/a/"+g.Token, "", "")
-	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/#/mix" || !strings.Contains(w.Header().Get("Set-Cookie"), g.Token) {
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/#/mix" || cookieOf(w) == "" || cookieOf(w) == g.Token {
 		t.Errorf("login: %d %v", w.Code, w.Header())
 	}
 	if w := remote(h, "GET", "/a/nope", "", ""); w.Code != http.StatusForbidden {

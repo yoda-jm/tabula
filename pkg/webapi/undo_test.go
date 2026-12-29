@@ -1,6 +1,7 @@
 package webapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -50,6 +51,33 @@ func TestUndoAndStripCopy(t *testing.T) {
 		t.Errorf("after two: %q (want %q), %+v", got, fader, u)
 	}
 
+	// changed since by someone else (a musician's own mix): not undone,
+	// their change stays, and the step before it is still there
+	g, _ := api.acc.add("Zoe", RoleMusician, 3)
+	post(t, ts.URL+"/api/set", `{"addr":"/ch/04/mix/fader","text":"-30"}`)
+	post(t, ts.URL+"/api/set", `{"addr":"/ch/01/mix/03/level","text":"-20"}`)
+	req, _ := http.NewRequest("POST", ts.URL+"/api/set", strings.NewReader(`{"addr":"/ch/01/mix/03/level","text":"-5"}`))
+	req.AddCookie(&http.Cookie{Name: accessCookie, Value: g.Token})
+	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("musician: %v %v", resp, err)
+	}
+	resp, err := http.Post(ts.URL+"/api/undo", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refused map[string]string
+	json.NewDecoder(resp.Body).Decode(&refused)
+	resp.Body.Close()
+	getJSON(t, ts.URL+"/api/undo", &u)
+	if resp.StatusCode != http.StatusConflict || !strings.HasSuffix(refused["error"], "has changed since (now -5.0)") ||
+		!strings.Contains(line("/ch/01/mix/03"), " -5.0 ") || u.Count != 1 || !strings.HasPrefix(u.What, "/ch/04/mix/fader (was ") {
+		t.Errorf("undo of a parameter changed since: %d %v, %q, %+v", resp.StatusCode, refused, line("/ch/01/mix/03"), u)
+	}
+	undo(http.StatusOK)
+	if u.Count != 0 {
+		t.Errorf("after the step before: %+v", u)
+	}
+
 	// a channel's EQ to two others, then undone
 	eqs := []string{"/eq", "/eq/1", "/eq/2", "/eq/3", "/eq/4"}
 	before := map[string]string{}
@@ -59,7 +87,7 @@ func TestUndoAndStripCopy(t *testing.T) {
 		}
 	}
 	post(t, ts.URL+"/api/set", `{"addr":"/ch/01/eq/2/g","text":"4.5"}`) // so that the copy changes something
-	resp, err := http.Post(ts.URL+"/api/strips/copy", "application/json",
+	resp, err = http.Post(ts.URL+"/api/strips/copy", "application/json",
 		strings.NewReader(`{"from":"/ch/01","to":["/ch/02","/ch/03"],"sections":["eq"]}`))
 	if err != nil || resp.StatusCode != http.StatusOK {
 		var e map[string]string

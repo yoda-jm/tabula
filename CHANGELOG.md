@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### tabula
+- **The Access page lists each person's devices**, and disconnects one of
+  them or all of them at once, open pages included. Every phone that opens
+  a link is now a device of its own (*Safari on iPhone*, last seen);
+  disconnecting it can replace the link too, so the old QR code does not
+  let it back in, while the person's other devices stay connected
+  (`DELETE /api/access/{id}/devices`). Phones connected before stay so.
+- **Sign out all the others** for the devices signed in with the engineer
+  password, whose last use is remembered when tabula stops.
 - **Initialize**, a new tab of the Scenes page: the console's three ways
   of starting over (the console's mix, the show's cues, scenes and
   snippets, the presets), each after a confirmation, with armed writes;
@@ -11,6 +19,9 @@
   and `/-action/initshow`.
 
 ### Fixes
+- **Undo no longer takes back someone else's change**: when a value has
+  changed since the step (on the console, by a musician, by a recall),
+  the step is not undone and says so; the steps before it stay.
 - **Fixed: a request without end could fill tabula's memory.** Any device
   on the network could send `/api/login` a body of any size (600 MB took
   tabula from 32 MB to 2.3 GB): API requests now hold 2 MiB at most.
