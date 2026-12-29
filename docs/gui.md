@@ -20,7 +20,9 @@ fader, a field, a strip copied to others; its tooltip says which (*/ch/12/mix/fa
 (was -10.0)*). A fader dragged is one change; the last 50 are kept, until
 tabula connects again. It undoes only what tabula changed: not a move on
 the console's surface, a musician's change of their mix, a recall or a
-scene file load (those have their [backups](#scene-files)).
+scene file load (those have their [backups](#scene-files)). A change whose
+value someone else has changed since is not undone, so that theirs stays:
+Undo says so and goes on to the change before it.
 
 **On a weak network.** When the page loses `tabula` (Wi-Fi gone, laptop
 asleep), a red bar says *Connection lost — reconnecting…* on every page and
