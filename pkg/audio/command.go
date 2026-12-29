@@ -135,10 +135,10 @@ func QuoteArgs(args []string) string {
 	out := make([]string, len(args))
 	for i, a := range args {
 		switch {
-		case a == "" || strings.ContainsAny(a, " \t\n\""):
-			a = "'" + a + "'"
-		case strings.Contains(a, "'"):
+		case strings.Contains(a, "'") && !strings.Contains(a, `"`):
 			a = `"` + a + `"`
+		case a == "" || strings.ContainsAny(a, " \t\n\"'"):
+			a = "'" + a + "'"
 		}
 		out[i] = a
 	}

@@ -31,6 +31,18 @@
   listed.
 - **A session whose `meta.json` names a track outside its folder** is
   refused when opened.
+- **No page of another site shows tabula in a frame** (`X-Frame-Options`,
+  `frame-ancestors`), to have its buttons clicked unseen.
+- **The CSV export** writes a marker or a name starting with `=`, `+`,
+  `-` or `@` after an apostrophe, so a spreadsheet does not read a formula.
+- **`nan` and `inf` are no longer values**: typed for a fader, they set it
+  to -oo or +10 dB.
+- **A replay onto the console** refuses a speed outside 0.25 to 16 and a
+  start outside the session (400); stopping it answers once it has
+  stopped.
+- A control character in a name is written as a space, as in scene files;
+  a recording's note holds 500 characters at most; the command shown for a
+  device with an apostrophe in its name is quoted right.
 
 ### Docs
 - **Contributing**: `CONTRIBUTING.md` (build, the checks CI runs, code

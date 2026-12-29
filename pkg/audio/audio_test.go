@@ -3,6 +3,7 @@ package audio
 import (
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -162,6 +163,26 @@ func TestFileName(t *testing.T) {
 	} {
 		if got := FileName(1, name); got != want {
 			t.Errorf("FileName(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestQuoteArgs(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"arecord", "-D", "hw:0"}, "arecord -D hw:0"},
+		{[]string{"a b", ""}, "'a b' ''"},
+		{[]string{"it's", "John's mic"}, `"it's" "John's mic"`},
+		{[]string{`say "hi"`}, `'say "hi"'`},
+	} {
+		got := QuoteArgs(c.args)
+		if got != c.want {
+			t.Errorf("%q: %s, want %s", c.args, got, c.want)
+		}
+		if back, err := splitArgs(got); err != nil || !slices.Equal(back, c.args) {
+			t.Errorf("%s: read back as %q, %v", got, back, err)
 		}
 	}
 }

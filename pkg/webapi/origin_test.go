@@ -27,6 +27,12 @@ func TestCrossSiteRequestsRefused(t *testing.T) {
 	const host = "localhost:8033"
 	pw := `{"password":"long enough"}`
 
+	// no page of another site shows tabula in a frame
+	if w := browse(h, "GET", host, "/", "", nil); w.Header().Get("X-Frame-Options") != "DENY" ||
+		!strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+		t.Errorf("frame headers: %v", w.Header())
+	}
+
 	// a page of another site, in a browser of this machine
 	for _, hdr := range []map[string]string{
 		{"Sec-Fetch-Site": "cross-site"},
