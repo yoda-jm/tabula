@@ -21,6 +21,10 @@
   and `/-action/initshow`.
 
 ### Fixes
+- **Wrong passwords from other devices no longer lock out the machine
+  running tabula**: the limit of 30 a minute for all devices together left
+  it waiting too, right password included. It keeps its own limit (5 in a
+  row).
 - **Undo no longer takes back someone else's change**: when a value has
   changed since the step (on the console, by a musician, by a recall),
   the step is not undone and says so; the steps before it stay.
