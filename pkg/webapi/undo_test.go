@@ -61,7 +61,6 @@ func TestUndoAndStripCopy(t *testing.T) {
 	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("musician: %v %v", resp, err)
 	}
-	theirs := line("/ch/01/mix/03")
 	resp, err := http.Post(ts.URL+"/api/undo", "application/json", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +70,7 @@ func TestUndoAndStripCopy(t *testing.T) {
 	resp.Body.Close()
 	getJSON(t, ts.URL+"/api/undo", &u)
 	if resp.StatusCode != http.StatusConflict || !strings.HasSuffix(refused["error"], "has changed since (now -5.0)") ||
-		line("/ch/01/mix/03") != theirs || u.Count != 1 || !strings.HasPrefix(u.What, "/ch/04/mix/fader (was ") {
+		!strings.Contains(line("/ch/01/mix/03"), " -5.0 ") || u.Count != 1 || !strings.HasPrefix(u.What, "/ch/04/mix/fader (was ") {
 		t.Errorf("undo of a parameter changed since: %d %v, %q, %+v", resp.StatusCode, refused, line("/ch/01/mix/03"), u)
 	}
 	undo(http.StatusOK)
