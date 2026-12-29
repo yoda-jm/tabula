@@ -306,3 +306,48 @@ func TestMeters(t *testing.T) {
 		t.Fatal("no DCA meters")
 	}
 }
+
+// A request body without end is cut: it must not fill the memory (anyone
+// on the network may POST /api/login).
+func TestBodyLimit(t *testing.T) {
+	api := New(quiet)
+	ts := httptest.NewServer(api.Handler(http.NotFoundHandler()))
+	defer ts.Close()
+	body := io.MultiReader(strings.NewReader(`{"password":"`), io.LimitReader(zeros{}, 64<<20), strings.NewReader(`"}`))
+	resp, err := http.Post(ts.URL+"/api/login", "application/json", body)
+	if err == nil { // the server may also close the connection before the answer is read
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("a 64 MiB body: %d, want 400", resp.StatusCode)
+		}
+	}
+	if code := post(t, ts.URL+"/api/login", `{"password":"x"}`); code != http.StatusConflict {
+		t.Errorf("an ordinary login after it (no password set): %d", code)
+	}
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = 'a'
+	}
+	return len(p), nil
+}
+
+// true or false is a switch's value, never a level's.
+func TestSetBoolean(t *testing.T) {
+	_, emuAddr := startEmu(t)
+	api := New(quiet)
+	ts := httptest.NewServer(api.Handler(http.NotFoundHandler()))
+	defer ts.Close()
+	post(t, ts.URL+"/api/connect", `{"addr":"`+emuAddr+`"}`)
+	connected(t, ts.URL)
+	post(t, ts.URL+"/api/arm", `{"armed":true}`)
+	if code := post(t, ts.URL+"/api/set", `{"addr":"/ch/01/mix/fader","value":true}`); code != http.StatusBadRequest {
+		t.Errorf("true on a fader: %d, want 400", code)
+	}
+	if code := post(t, ts.URL+"/api/set", `{"addr":"/ch/01/mix/on","value":true}`); code != http.StatusNoContent {
+		t.Errorf("true on a mute: %d", code)
+	}
+}

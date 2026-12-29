@@ -43,13 +43,17 @@ const ACTIONS: Record<string, Risk> = {
     confirm: "Initialize",
   },
   initlib: {
-    title: "Initialize the library?",
-    body: "Every scene, snippet and preset stored in the console is erased. A scene file backup does not keep them.",
-    confirm: "Erase the library",
+    title: "Erase the console's presets?",
+    body:
+      "Every channel, effect, routing and AES50 preset stored in the console is erased. The scenes and the mix stay. " +
+      "A scene file backup does not keep the presets.",
+    confirm: "Erase the presets",
   },
   initshow: {
-    title: "Initialize the show?",
-    body: "The show's cues, scenes and snippets are erased from the console. A scene file backup does not keep them.",
+    title: "Erase the show?",
+    body:
+      "The show's cues, scenes and snippets are erased from the console. The mix as it sounds now stays. " +
+      "A scene file backup does not keep them.",
     confirm: "Erase the show",
   },
   doundo: {

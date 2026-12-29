@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,5 +124,83 @@ func TestRecallReadBackCancelled(t *testing.T) {
 	defer cancel2()
 	if first.Err() == nil || second.Err() != nil {
 		t.Errorf("first %v, second %v", first.Err(), second.Err())
+	}
+}
+
+// The three Initialize commands of the console: armed writes only, a backup
+// before the mix goes, and the mirror read again afterwards.
+func TestLibraryInit(t *testing.T) {
+	old := initSettle
+	initSettle = 20 * time.Millisecond
+	defer func() { initSettle = old }()
+	_, emuAddr := startEmu(t)
+	api := New(quiet)
+	api.SetScenesDir(t.TempDir())
+	ts := httptest.NewServer(api.Handler(http.NotFoundHandler()))
+	defer ts.Close()
+	post(t, ts.URL+"/api/connect", `{"addr":"`+emuAddr+`"}`)
+	connected(t, ts.URL)
+
+	if code := post(t, ts.URL+"/api/library/init", `{"what":"console"}`); code != http.StatusForbidden {
+		t.Errorf("unarmed: %d", code)
+	}
+	post(t, ts.URL+"/api/arm", `{"armed":true}`)
+	if code := post(t, ts.URL+"/api/library/init", `{"what":"everything"}`); code != http.StatusBadRequest {
+		t.Errorf("unknown target: %d", code)
+	}
+	post(t, ts.URL+"/api/library", `{"op":"save","kind":"scene","index":2,"name":"Concert"}`)
+	post(t, ts.URL+"/api/library", `{"op":"save","kind":"libchan","index":4,"name":"Vox","target":0}`)
+	line := func(path string) string {
+		var nodes []stateNode
+		getJSON(t, ts.URL+"/api/state?prefix="+path, &nodes)
+		return nodes[0].Line
+	}
+	wait := func(what string, ok func() bool) {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); !ok(); time.Sleep(30 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+		}
+	}
+	if !strings.Contains(line("/ch/01/config"), "Hang") || !strings.Contains(line("/-libs/ch/005"), "Vox") {
+		t.Fatalf("before: %q, %q", line("/ch/01/config"), line("/-libs/ch/005"))
+	}
+
+	// two in a row: the second does not stop the first from being read back
+	post(t, ts.URL+"/api/library", `{"op":"save","kind":"snippet","index":1,"name":"Solo"}`)
+	// the presets go, the scenes and the mix stay
+	if code := post(t, ts.URL+"/api/library/init", `{"what":"library"}`); code != http.StatusNoContent {
+		t.Fatalf("library: %d", code)
+	}
+	wait("the preset is still listed", func() bool { return !strings.Contains(line("/-libs/ch/005"), "Vox") })
+	if !strings.Contains(line("/-show/showfile/scene/002"), "Concert") || !strings.Contains(line("/ch/01/config"), "Hang") {
+		t.Errorf("initializing the library touched the show or the mix")
+	}
+
+	// the show goes, the mix stays
+	if code := post(t, ts.URL+"/api/library/init", `{"what":"show"}`); code != http.StatusNoContent {
+		t.Fatalf("show: %d", code)
+	}
+	if code := post(t, ts.URL+"/api/library/init", `{"what":"library"}`); code != http.StatusNoContent {
+		t.Fatalf("library, right after the show: %d", code)
+	}
+	wait("the scene is still listed", func() bool { return !strings.Contains(line("/-show/showfile/scene/002"), "Concert") })
+	wait("the snippet is still listed", func() bool { return !strings.Contains(line("/-show/showfile/snippet/001"), "Solo") })
+	if !strings.Contains(line("/ch/01/config"), "Hang") {
+		t.Errorf("initializing the show touched the mix")
+	}
+
+	// the mix goes, after a backup
+	if code := post(t, ts.URL+"/api/library/init", `{"what":"console"}`); code != http.StatusNoContent {
+		t.Fatalf("console: %d", code)
+	}
+	wait("the mix is still there", func() bool { return !strings.Contains(line("/ch/01/config"), "Hang") })
+	var files struct {
+		Files []struct{ File string } `json:"files"`
+	}
+	getJSON(t, ts.URL+"/api/scenefiles", &files)
+	if len(files.Files) == 0 {
+		t.Errorf("no backup before initializing the console")
 	}
 }

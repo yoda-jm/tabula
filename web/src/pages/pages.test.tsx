@@ -26,6 +26,7 @@ import { ConnectPage } from "./ConnectPage";
 import { FxPage } from "./FxPage";
 import { GUIDED_KEY, GuidedPage } from "./GuidedPage";
 import type { GuidedState } from "./GuidedPage";
+import { InitConsole } from "./InitConsole";
 import { MixerPage } from "./MixerPage";
 import { MetersPage } from "./MetersPage";
 import { MixPage, MusicianApp } from "./MixPage";
@@ -169,6 +170,8 @@ describe("pages", () => {
     expect(render(<SceneSafes slot={1} />)).toContain("Routing");
     expect(render(<SnippetFilters slot={0} />)).toContain("Vx Theo"); // strips show their names
     render(<SceneFiles />);
+    const init = render(<InitConsole />);
+    for (const what of ["Initialize the console…", "Erase the show…", "Erase the presets…"]) expect(init).toContain(what);
     render(<UsbPage />);
   });
 

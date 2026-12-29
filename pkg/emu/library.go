@@ -277,6 +277,42 @@ func (s *Server) libraryOp(m osc.Message, kind, origin string) (bool, string) {
 	return false, "unknown operation"
 }
 
+// clearLibrary empties every slot of kinds: the console's "Initialize
+// libraries" (the presets) and, with clearCues, "Initialize show data"
+// (scenes and snippets).
+func (s *Server) clearLibrary(origin string, kinds ...string) {
+	lib := s.lib
+	lib.mu.Lock()
+	defer lib.mu.Unlock()
+	for _, kind := range kinds {
+		slots := lib.items[kind]
+		for idx := range slots {
+			if slots[idx] == nil {
+				continue
+			}
+			slots[idx] = nil
+			s.listEntry(kind, idx, nil, origin)
+			s.persist(kind, idx, nil)
+		}
+	}
+}
+
+// clearCues empties the cue list of the show.
+func (s *Server) clearCues(origin string) {
+	for i := 0; i < schema.CueSlots; i++ {
+		n := s.store.Schema().Resolve(fmt.Sprintf("/-show/showfile/cue/%03d", i))
+		if n == nil {
+			continue
+		}
+		vals := make([]osc.Arg, len(n.Fields))
+		for j, f := range n.Fields {
+			vals[j] = f.Type.Default()
+		}
+		s.store.SetNode(n, vals, origin)
+	}
+	s.store.Set("/-show/prepos/current", osc.Int(-1), origin)
+}
+
 // listEntry updates the /-show or /-libs listing of a slot. A saved scene
 // keeps the safes of its slot, a snippet its filters, unless the entry
 // brings its own (read from a file, copied); a deleted one loses them.

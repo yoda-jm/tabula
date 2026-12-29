@@ -243,6 +243,17 @@ func (s *Server) action(addr string, v osc.Arg, origin string) {
 			s.resetScene(origin)
 			s.setInt("/-action/initall", 0)
 		}
+	case "initlib":
+		if n == 1 {
+			s.clearLibrary(origin, "libchan", "libfx", "librout", "libmon")
+			s.setInt("/-action/initlib", 0)
+		}
+	case "initshow":
+		if n == 1 {
+			s.clearLibrary(origin, "scene", "snippet")
+			s.clearCues(origin)
+			s.setInt("/-action/initshow", 0)
+		}
 	}
 }
 

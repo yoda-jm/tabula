@@ -2,7 +2,8 @@
 // recall (after a confirmation), save, rename, copy and delete. Every
 // command changes the console, so they all need armed writes. The Scene
 // files tab holds the .scn files of the machine running tabula
-// (SceneFiles.tsx).
+// (SceneFiles.tsx); the Initialize tab starts the console over
+// (InitConsole.tsx).
 
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -18,6 +19,7 @@ import { useCanWrite, useNodes, useValue } from "../store/hooks";
 import { lookup } from "../store/lookup";
 import { store } from "../store/store";
 import { NotConnected } from "./common";
+import { InitConsole } from "./InitConsole";
 import { SceneSafes, ShowSafes, SnippetFilters, SnippetHolds } from "./Safes";
 import { SceneFiles } from "./SceneFiles";
 
@@ -32,7 +34,7 @@ interface Ask {
 }
 
 export function ScenesPage() {
-  const [kind, setKind] = usePersistent<LibKind | "files">("tabula.library", "scene");
+  const [kind, setKind] = usePersistent<LibKind | "files" | "init">("tabula.library", "scene");
   const k = KINDS.find((i) => i.kind === kind) ?? KINDS[0];
   const [showEmpty, setShowEmpty] = usePersistent("tabula.library.empty", false);
   const paths = useMemo(() => Array.from({ length: 100 }, (_, i) => slotPath(k, i)), [k]);
@@ -87,10 +89,21 @@ export function ScenesPage() {
         >
           Scene files
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={kind === "init"}
+          className={"bank" + (kind === "init" ? " active" : "")}
+          onClick={() => setKind("init")}
+        >
+          Initialize
+        </button>
       </div>
       <NotConnected />
       {kind === "files" ? (
         <SceneFiles />
+      ) : kind === "init" ? (
+        <InitConsole />
       ) : (
         <>
           {!can && (
