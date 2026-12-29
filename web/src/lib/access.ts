@@ -64,3 +64,18 @@ export function linkBase(st: Pick<AccessStatus, "urls" | "name_url">, byName: bo
   if (byName && st.name_url) return st.name_url;
   return st.urls.includes(ip) ? ip : (st.urls[0] ?? "");
 }
+
+/** secureUrl is a page's address over HTTPS, on the port tabula serves it. */
+export function secureUrl(url: string, port: number): string {
+  const u = new URL(url);
+  return `https://${u.hostname}:${port}${u.pathname === "/" ? "" : u.pathname}${u.hash}`;
+}
+
+/**
+ * codeBase is where the code of a person with this role points: over HTTPS
+ * for an engineer, whose device may do everything, unless turned off; plain
+ * HTTP for the others, whose browser then warns about nothing.
+ */
+export function codeBase(base: string, role: Role, port: number | undefined, secure: boolean): string {
+  return role === "engineer" && port && secure && base ? secureUrl(base, port) : base;
+}

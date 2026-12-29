@@ -3,11 +3,14 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	stdlog "log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -41,6 +44,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, ready fun
 	fs.SetOutput(stderr)
 	var (
 		httpAddr = fs.String("http", "localhost:8033", "address to serve the GUI on (use :8033 to reach it from other devices)")
+		httpsF   = fs.String("https", "auto", `address to serve the GUI on over HTTPS too, for the engineer's devices: "auto" is port 8443 when -http is reached from other devices, "none" is HTTP only`)
+		certF    = fs.String("https-cert", "", "PEM file with the HTTPS certificate and its key, made at the first start (default https.pem next to the -access file)")
 		consoleA = fs.String("console", "", "console (or tabula-emu) to connect to at start, e.g. 192.168.1.62")
 		webDir   = fs.String("web-dir", "", "serve the GUI from this directory instead of the embedded build")
 		sessions = fs.String("sessions", "sessions", "directory where recorded sessions are kept")
@@ -148,6 +153,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, ready fun
 		log.Error("listen", "err", err)
 		return 1
 	}
+	secure, err := listenHTTPS(log, *httpsF, ln.Addr(), *httpAddr, cmp.Or(*certF, filepath.Join(filepath.Dir(*accessF), "https.pem")))
+	if err != nil {
+		log.Error("-https", "err", err)
+		ln.Close()
+		return 1
+	}
 	defer api.Disconnect()
 	defer api.StopRecording() // first: a recording ends cleanly, then the console is let go
 	defer api.StopCue()       // before: no monitor starting again once the recording ends
@@ -158,15 +169,32 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, ready fun
 		api.RecordAtStart() // the audio from now when it is on, the console once synced
 	}
 	api.SetListenAddr(ln.Addr().String())
-	srv := &http.Server{Handler: api.Handler(web.Handler(*webDir)), ReadHeaderTimeout: 5 * time.Second,
-		IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
+	handler := api.Handler(web.Handler(*webDir))
+	errLog := stdlog.New(webapi.QuietTLS(slog.NewLogLogger(log.Handler(), slog.LevelWarn).Writer()), "", 0)
+	newServer := func() *http.Server {
+		return &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second,
+			IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10, ErrorLog: errLog}
+	}
+	srv := newServer()
+	secureSrv := newServer() // of its own: one http.Server serving both would break HTTP/2
 	go func() {
 		<-ctx.Done()
 		shut, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
+		go secureSrv.Shutdown(shut)
 		srv.Shutdown(shut)
 	}()
 	log.Info("GUI", "url", "http://"+ln.Addr().String())
+	if secure != nil {
+		api.SetHTTPSPort(secure.ln.Addr().(*net.TCPAddr).Port)
+		secureSrv.TLSConfig = &tls.Config{Certificates: []tls.Certificate{secure.cert}, MinVersion: tls.VersionTLS12}
+		log.Info("GUI over HTTPS", "url", "https://"+secure.ln.Addr().String())
+		go func() {
+			if err := secureSrv.ServeTLS(secure.ln, "", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Error("https", "err", err)
+			}
+		}()
+	}
 	if ready != nil {
 		ready(ln.Addr())
 	}

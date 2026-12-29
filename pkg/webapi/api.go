@@ -57,6 +57,7 @@ type Server struct {
 
 	acc           access
 	listenAddr    string
+	httpsPort     int          // https.go; 0 without HTTPS
 	loginMu       sync.Mutex   // one password check at a time (password.go)
 	limiter       loginLimiter // password.go
 	digitsMu      sync.Mutex   // one try at a time (devices.go)

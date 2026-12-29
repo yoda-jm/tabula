@@ -289,9 +289,9 @@ func browserName(r *http.Request) string {
 	return browser + system
 }
 
-func setAccessCookie(w http.ResponseWriter, token string) {
-	http.SetCookie(w, &http.Cookie{Name: accessCookie, Value: token, Path: "/", MaxAge: 365 * 24 * 3600,
-		HttpOnly: true, SameSite: http.SameSiteLaxMode})
+func setAccessCookie(w http.ResponseWriter, r *http.Request, token string) {
+	http.SetCookie(w, &http.Cookie{Name: accessCookieName(r), Value: token, Path: "/", MaxAge: 365 * 24 * 3600,
+		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode})
 }
 
 // signIn makes a session for the request's device and hands it its cookie;

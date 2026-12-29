@@ -12,8 +12,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
+import { CertificateNote } from "../components/CertificateNote";
 import { ConfirmDialog } from "../components/shell";
-import { ROLE_LABELS, linkBase } from "../lib/access";
+import { ROLE_LABELS, codeBase, linkBase } from "../lib/access";
 import type { AccessStatus, Device, Grant, Invite, Online, Presence, Role } from "../lib/api";
 import { accessApi, api } from "../lib/api";
 import { usePersistent } from "../lib/route";
@@ -37,6 +38,7 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
   const [error, setError] = useState("");
   const [ip, setIp] = useState(""); // the address codes use when not the machine's name
   const [byName, setByName] = usePersistent("tabula.access.byName", true);
+  const [secure, setSecure] = usePersistent("tabula.access.https", true); // the engineers' codes
   const [shown, setShown] = useState<Shown | null>(null); // the code on screen
   const [removing, setRemoving] = useState<Grant | null>(null);
   const [ending, setEnding] = useState<Ending | null>(null); // devices to disconnect
@@ -100,7 +102,7 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
           serve the whole network.
         </p>
       )}
-      {st && tablet && <TabletCard st={st} ip={ip} onAdded={refresh} />}
+      {st && tablet && <TabletCard st={st} ip={ip} secure={secure} onAdded={refresh} />}
       {st && (
         <section className="card section">
           <header className="section-head">
@@ -128,6 +130,18 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
                   ? "Phones connected with the name stay connected when a venue gives the laptop another IP address. A phone that cannot open it (some older Android phones, a Wi-Fi that blocks such names) needs a code with the IP address: untick to show those."
                   : "QR codes use the IP address: a venue that gives the laptop another one means connecting the phones again."}
             </p>
+          )}
+          {st.reachable && st.https_port && (
+            <>
+              <label className="check">
+                <input type="checkbox" checked={secure} onChange={(e) => setSecure(e.target.checked)} /> Engineers' codes use HTTPS: what
+                their device sends cannot be read on the Wi-Fi
+              </label>
+              <p className="muted">
+                Their browser warns the first time that it does not know tabula, and again now and then (Chrome: after a week). If a device cannot get past it, untick and scan again. Musicians'
+                and viewers' codes use plain HTTP, without a warning.
+              </p>
+            </>
           )}
           {(!st.name_url || !byName) && st.urls.length > 1 && (
             <label className="form-field">
@@ -181,7 +195,7 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
                 </div>
                 {shown?.grant === g.id &&
                   (g.invite?.token === shown.token ? (
-                    <Code invite={g.invite} base={base} onExpired={refresh} />
+                    <Code invite={g.invite} base={codeBase(base, g.role, st?.https_port, secure)} onExpired={refresh} />
                   ) : (
                     <CodeDone grant={g} before={shown.before} />
                   ))}
@@ -290,6 +304,7 @@ export function Code({ invite, base, onExpired }: { invite: Invite; base: string
   const left = useLeft(invite, onExpired);
   return (
     <div className="code">
+      {base.startsWith("https:") && <CertificateNote />}
       <div className="code-ways">
         <QrCode text={url} />
         <TypeCode digits={invite.digits} base={base} />
@@ -371,7 +386,7 @@ export function DisconnectDialog(props: { ending: Ending; current?: string; onCo
  * camera cannot scan it. With a tablet connected already, it says so and
  * makes another code when asked.
  */
-function TabletCard({ st, ip, onAdded }: { st: AccessStatus; ip: string; onAdded(): void }) {
+function TabletCard({ st, ip, secure, onAdded }: { st: AccessStatus; ip: string; secure: boolean; onAdded(): void }) {
   const g = tabletGrant(st.grants);
   const making = useRef(false);
   const failed = (e: Error) => store.toast(e.message, "error");
@@ -384,7 +399,7 @@ function TabletCard({ st, ip, onAdded }: { st: AccessStatus; ip: string; onAdded
     (id ? accessApi.invite(id) : accessApi.add(TABLET, "engineer")).then(onAdded, failed).finally(() => (making.current = false));
   }, [needed, id, onAdded]);
   const left = useLeft(g?.invite, onAdded); // a new one is made then
-  const base = linkBase(st, false, ip);
+  const base = codeBase(linkBase(st, false, ip), "engineer", st.https_port, secure);
   return (
     <section className="card section tablet-card">
       <header className="section-head">
@@ -411,6 +426,7 @@ function TabletCard({ st, ip, onAdded }: { st: AccessStatus; ip: string; onAdded
             <li>Put the tablet (or a phone) on the same Wi-Fi as this computer.</li>
             <li>Scan this code with its camera, open the link and tap Connect: it gets full control, and remembers it.</li>
           </ol>
+          {base.startsWith("https:") && <CertificateNote />}
           <div className="code-ways">
             <QrCode text={`${base}/a/${g.invite.token}`} />
             <TypeCode digits={g.invite.digits} base={base} />

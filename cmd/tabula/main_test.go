@@ -3,7 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -251,5 +254,73 @@ func TestServe(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(logFile); !strings.Contains(string(b), "msg=connected") || !strings.Contains(string(b), "msg=\"tabula stopped\"") {
 		t.Errorf("log file:\n%s", b)
+	}
+}
+
+// TestHTTPS serves the GUI over HTTPS too, with a certificate kept from one
+// start to the next.
+func TestHTTPS(t *testing.T) {
+	args := dirs(t)
+	pem := filepath.Join(filepath.Dir(args[5]), "https.pem")
+
+	// on this machine only, nothing goes over the network: no HTTPS
+	url, _, stop := serve(t, args...)
+	var who struct {
+		Port int `json:"https_port"`
+	}
+	getJSON(t, url+"/api/whoami", &who)
+	if _, err := os.Stat(pem); who.Port != 0 || err == nil {
+		t.Errorf("on localhost: port %d, certificate %v", who.Port, err)
+	}
+	stop()
+
+	var before []byte
+	for range 2 {
+		url, log, stop := serve(t, append(args, "-https", "127.0.0.1:0")...)
+		getJSON(t, url+"/api/whoami", &who)
+		pool := x509.NewCertPool()
+		b, err := os.ReadFile(pem)
+		if err != nil || !pool.AppendCertsFromPEM(b) {
+			t.Fatalf("certificate: %v\n%s", err, log)
+		}
+		if before != nil && !bytes.Equal(b, before) {
+			t.Error("another certificate at the next start")
+		}
+		before = b
+		secure := fmt.Sprintf("https://127.0.0.1:%d/api/whoami", who.Port)
+		if _, err := http.Get(secure); err == nil {
+			t.Error("trusted without knowing the certificate")
+		}
+		client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}, ForceAttemptHTTP2: true}}
+		resp, err := client.Get(secure)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || resp.ProtoMajor != 2 {
+			t.Errorf("%s: %s %s", secure, resp.Proto, resp.Status)
+		}
+		client.CloseIdleConnections()
+		if code := stop(); code != 0 {
+			t.Errorf("exit %d", code)
+		}
+		if strings.Contains(log.String(), "handshake") {
+			t.Errorf("a browser's warning fills the log:\n%s", log)
+		}
+	}
+
+	// asked for, it must work; by itself (auto), its failing stops nothing
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close()
+	if code, _, stderr := runOnce(t, append(args, "-https", taken.Addr().String())...); code != 1 || !strings.Contains(stderr, "-https") {
+		t.Errorf("port taken: %d\n%s", code, stderr)
+	}
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	lan := &net.TCPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 8033}
+	if sec, err := listenHTTPS(quiet, "auto", lan, "192.0.2.1:8033", pem); sec != nil || err != nil { // not an address of this machine
+		t.Errorf("auto, failing: %v %v", sec, err)
 	}
 }

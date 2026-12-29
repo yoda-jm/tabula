@@ -27,7 +27,7 @@ export default defineConfig({
     {
       // on every address: a phone does not come from this machine's loopback
       name: "tabula",
-      command: 'd=$(mktemp -d) && exec ../bin/tabula -http :8133 -console 127.0.0.1:10123 -access "$d/access.json" -sessions "$d/sessions" -scenes "$d/scenes"',
+      command: 'd=$(mktemp -d) && exec ../bin/tabula -http :8133 -https :8543 -console 127.0.0.1:10123 -access "$d/access.json" -sessions "$d/sessions" -scenes "$d/scenes"',
       url: "http://127.0.0.1:8133/api/status",
       gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
     },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Whoami } from "./api";
-import { atLeast, busLinkAddr, linkBase, mayWrite, mixBuses, musicianBuses, musicianMay } from "./access";
+import { atLeast, busLinkAddr, codeBase, linkBase, mayWrite, mixBuses, musicianBuses, musicianMay, secureUrl } from "./access";
 
 describe("access", () => {
   it("lets a musician change the sends to their buses and their bus master only", () => {
@@ -51,5 +51,20 @@ describe("linkBase", () => {
     expect(linkBase(st, false, "http://10.0.0.5:8033")).toBe("http://10.0.0.5:8033");
     expect(linkBase({ urls: st.urls }, true, "http://10.0.0.5:8033")).toBe("http://10.0.0.5:8033");
     expect(linkBase({ urls: [] }, true, "")).toBe("");
+  });
+});
+
+describe("codeBase", () => {
+  const base = "http://actarus.local:8033";
+  it("sends the engineers' devices to HTTPS, when tabula serves it, and nobody else", () => {
+    expect(codeBase(base, "engineer", 8443, true)).toBe("https://actarus.local:8443");
+    expect(codeBase(base, "engineer", 8443, false)).toBe(base);
+    expect(codeBase(base, "engineer", undefined, true)).toBe(base);
+    expect(codeBase("", "engineer", 8443, true)).toBe("");
+    expect(codeBase(base, "musician", 8443, true)).toBe(base);
+    expect(codeBase(base, "viewer", 8443, true)).toBe(base);
+  });
+  it("keeps the page", () => {
+    expect(secureUrl("http://192.168.1.20:8033/#/mixer", 8443)).toBe("https://192.168.1.20:8443#/mixer");
   });
 });
