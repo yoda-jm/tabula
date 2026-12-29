@@ -65,9 +65,15 @@ The choice is remembered by the browser.
 
 ## HTTPS on the engineer's devices
 
-On the network, `tabula` also serves its pages over HTTPS, on port 8443.
-There is nothing to install or set up, and it needs no Internet: it makes
-its own certificate at the first start.
+Started with `-https` as well as `-http`, `tabula` also serves its pages over
+HTTPS:
+
+```sh
+tabula -http :8033 -https :8443 -console 192.168.1.62
+```
+
+There is nothing to install, and it needs no Internet: `tabula` makes its own
+certificate at the first start. Without `-https`, everything uses plain HTTP.
 
 - **An engineer's code** leads to HTTPS (`https://192.168.1.20:8443/…`), so
   what gives that tablet full control cannot be read on the Wi-Fi. **The
@@ -106,14 +112,13 @@ again.
 Two flags say where `tabula` serves its pages:
 
 ```sh
-tabula -http :8033                  # HTTP on 8033, and HTTPS on 8443
-tabula -http :8033 -https :9443     # HTTPS on another port
-tabula -http :8033 -https none      # HTTP only
+tabula -http :8033                  # HTTP only
+tabula -http :8033 -https :8443     # HTTP, and HTTPS on port 8443
+tabula -http :8033 -https auto      # the same, or HTTP only when 8443 is taken
 ```
 
-`-https auto` is the default: HTTPS on port 8443 as soon as other devices can
-reach `tabula`. When that port is taken, `tabula` says so in its log and starts
-without HTTPS; a port given by hand must be free. With
+A port given by hand must be free, or `tabula` does not start. The demo
+launchers use `-https auto`. With
 a domain name and a certificate browsers trust, put both the certificate and
 its key in one PEM file: `-https-cert my.pem -allowed-hosts tabula.example.com`.
 There is no warning then, when the devices open it by that name: the QR codes
@@ -286,9 +291,8 @@ signs out.
 
 ## Security
 
-On the local network, the engineer's devices use
-[HTTPS](#https-on-the-engineers-devices) unless told otherwise, the others
-plain HTTP. Anyone able to read the network traffic has the access of the
+On the local network, `tabula` uses plain HTTP, except for the engineer's
+devices when it is started [with HTTPS](#https-on-the-engineers-devices). Anyone able to read the network traffic has the access of the
 devices they see over plain HTTP (the password included, when signing in
 there), and a code that works once does not change that; disconnect a device
 to revoke it. Without

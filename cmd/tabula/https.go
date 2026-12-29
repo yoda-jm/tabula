@@ -18,9 +18,8 @@ type httpsServer struct {
 }
 
 // listenHTTPS listens for HTTPS as the -https flag says, nil without it.
-// http is where plain HTTP listens, httpFlag what -http asked for. When it
-// was not asked for (auto), failing is no reason not to start: a show runs
-// without it.
+// http is where plain HTTP listens, httpFlag what -http asked for. With auto,
+// failing is no reason not to start: a show runs without it.
 func listenHTTPS(log *slog.Logger, flag string, http net.Addr, httpFlag, certFile string) (*httpsServer, error) {
 	addr := flag
 	switch flag {

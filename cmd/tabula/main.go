@@ -44,7 +44,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, ready fun
 	fs.SetOutput(stderr)
 	var (
 		httpAddr = fs.String("http", "localhost:8033", "address to serve the GUI on (use :8033 to reach it from other devices)")
-		httpsF   = fs.String("https", "auto", `address to serve the GUI on over HTTPS too, for the engineer's devices: "auto" is port 8443 when -http is reached from other devices, "none" is HTTP only`)
+		httpsF   = fs.String("https", "none", `address to serve the GUI on over HTTPS too, for the engineer's devices, e.g. :8443; "auto" is port 8443 if it is free and other devices reach -http; "none": HTTP only`)
 		certF    = fs.String("https-cert", "", "PEM file with the HTTPS certificate and its key, made at the first start (default https.pem next to the -access file)")
 		consoleA = fs.String("console", "", "console (or tabula-emu) to connect to at start, e.g. 192.168.1.62")
 		webDir   = fs.String("web-dir", "", "serve the GUI from this directory instead of the embedded build")

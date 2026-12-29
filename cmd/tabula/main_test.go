@@ -263,14 +263,21 @@ func TestHTTPS(t *testing.T) {
 	args := dirs(t)
 	pem := filepath.Join(filepath.Dir(args[5]), "https.pem")
 
-	// on this machine only, nothing goes over the network: no HTTPS
-	url, _, stop := serve(t, args...)
+	// not asked for, no HTTPS, whatever -http is; nor with auto on this machine
+	// only, where nothing goes over the network
+	url, _, stop := serve(t, append(args, "-http", ":0")...)
 	var who struct {
 		Port int `json:"https_port"`
 	}
 	getJSON(t, url+"/api/whoami", &who)
 	if _, err := os.Stat(pem); who.Port != 0 || err == nil {
-		t.Errorf("on localhost: port %d, certificate %v", who.Port, err)
+		t.Errorf("without -https: port %d, certificate %v", who.Port, err)
+	}
+	stop()
+	url, _, stop = serve(t, append(args, "-https", "auto")...)
+	getJSON(t, url+"/api/whoami", &who)
+	if _, err := os.Stat(pem); who.Port != 0 || err == nil {
+		t.Errorf("auto on localhost: port %d, certificate %v", who.Port, err)
 	}
 	stop()
 
@@ -309,7 +316,7 @@ func TestHTTPS(t *testing.T) {
 		}
 	}
 
-	// asked for, it must work; by itself (auto), its failing stops nothing
+	// a port asked for must be free; with auto, its failing stops nothing
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

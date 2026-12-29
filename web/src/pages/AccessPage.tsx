@@ -131,6 +131,12 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
                   : "QR codes use the IP address: a venue that gives the laptop another one means connecting the phones again."}
             </p>
           )}
+          {st.reachable && !st.https_port && (
+            <p className="muted">
+              Engineers' devices use plain HTTP too, which can be read on the Wi-Fi. Start tabula with <code>-https :8443</code> for their
+              codes and the sign-in page to use HTTPS.
+            </p>
+          )}
           {st.reachable && st.https_port && (
             <>
               <label className="check">

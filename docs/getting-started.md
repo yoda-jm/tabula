@@ -154,7 +154,7 @@ Check, in this order:
      (*Windows Security → Firewall & network protection → Allow an app
      through firewall*).
    - *Linux*: usually nothing to do; with `ufw` on, `sudo ufw allow 8033/tcp`
-     and `sudo ufw allow 8443/tcp` (HTTPS, for the engineer's devices).
+     and `sudo ufw allow 8443/tcp` (HTTPS, when started with `-https :8443`).
 3. **The tablet is not on the same network.** A guest Wi-Fi, a mobile hotspot
    in between or Wi-Fi isolation (*AP isolation*, *client isolation*, common
    in hotels and some venues) keeps devices from seeing each other. Try from
@@ -182,8 +182,9 @@ answer `.local` names: use the IP address then.
 
 ### The browser says "Your connection is not private"
 
-That is expected on the engineer's tablet: its code leads to HTTPS, with a
-certificate tabula makes itself. In Chrome tap **Advanced**, then **Proceed**;
+That is expected on the engineer's tablet when tabula is started with
+`-https`, as the demo launchers do: its code leads to HTTPS, with a certificate
+tabula makes itself. In Chrome tap **Advanced**, then **Proceed**;
 in Safari **Show Details**, then **visit this website**. See
 [HTTPS on the engineer's devices](access.md#https-on-the-engineers-devices),
 which also says how to do without.
