@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Status, Whoami } from "../lib/api";
 import { NEW_SETTINGS } from "../lib/patchlist";
 import { MarkerButton } from "../components/Marker";
-import { UpdateBanner } from "../components/shell";
+import { UndoButtons, UpdateBanner } from "../components/shell";
 import { ALL_STRIPS } from "../lib/strips";
 import { store } from "../store/store";
 import { AccessPage, Code, CodeDone, Devices, DisconnectDialog, OldLink, TABLET, tabletGrant } from "./AccessPage";
@@ -301,6 +301,23 @@ describe("pages", () => {
     expect(tabletGrant([])).toBeUndefined();
     expect(tabletGrant([g("1", "Theo", "engineer"), g("2", TABLET, "viewer"), g("3", TABLET, "engineer", true)])).toBeUndefined();
     expect(tabletGrant([g("1", TABLET, "engineer"), g("2", "Theo", "engineer"), g("3", TABLET, "engineer")])?.id).toBe("3");
+  });
+
+  it("Undo and Redo, side by side even with nothing to redo", () => {
+    try {
+      expect(render(<UndoButtons />)).toBe(""); // not told yet
+      store.setUndo({ count: 1, what: "/ch/12/mix/fader (was -10.0)", redo_count: 0 });
+      let html = render(<UndoButtons />);
+      expect(html).toContain("Undo /ch/12/mix/fader (was -10.0)");
+      expect(html).toContain("Nothing to redo");
+      store.setUndo({ count: 0, redo_count: 2, redo: "/ch/12/mix/fader (to -3.0)" });
+      html = render(<UndoButtons />);
+      expect(html).toContain("Nothing to undo");
+      expect(html).toContain("Redo /ch/12/mix/fader (to -3.0)");
+      expect(html).toContain("Redo<!-- --> (2)");
+    } finally {
+      store.setUndo(null);
+    }
   });
 
   it("the setlist, and the marker button while recording", () => {

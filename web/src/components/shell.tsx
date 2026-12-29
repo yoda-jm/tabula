@@ -7,6 +7,7 @@ import { api, editApi } from "../lib/api";
 import { audioTrouble } from "../lib/audio";
 import { linkQuality } from "../lib/link";
 import { formatDuration } from "../lib/session";
+import { undoKey } from "../lib/undokey";
 import { useRecord, useSceneLoad, useStatus, useStream, useToasts, useUndo } from "../store/hooks";
 import { store } from "../store/store";
 
@@ -159,48 +160,61 @@ export function ArmControl() {
 }
 
 /**
- * UndoButton undoes the engineer's last change made from tabula, newest
- * first (a fader drag is one change); Ctrl+Z (⌘Z) does it outside a text
- * field. Recalls and loads are not undone here: their backups are.
+ * UndoButtons are Undo and Redo. Undo undoes the engineer's last change made
+ * from tabula, newest first (a fader drag is one change), and Redo does it
+ * again; outside a text field, Ctrl+Z and Ctrl+Shift+Z (⌘Z, ⌘⇧Z) or Ctrl+Y
+ * do it too. Recalls and loads are not undone here: their backups are.
+ * Redo stays in place when there is nothing to redo, so that Undo does not
+ * move under a finger that taps it several times.
  */
-export function UndoButton() {
+export function UndoButtons() {
   const u = useUndo();
   const s = useStatus();
   const [busy, setBusy] = useState(false);
   const armed = !!s.console?.armed;
-  const can = armed && !!u?.count && !busy;
-  const run = useRef<() => void>(() => {});
-  run.current = async () => {
-    if (!can) return;
+  const canUndo = armed && !!u?.count && !busy;
+  const canRedo = armed && !!u?.redo_count && !busy;
+  const run = useRef<(redo: boolean) => void>(() => {});
+  run.current = async (redo) => {
+    if (!(redo ? canRedo : canUndo)) return;
     setBusy(true);
-    const what = u?.what;
+    const what = redo ? u?.redo : u?.what;
     try {
-      store.setUndo(await editApi.undo());
-      store.toast(`Undone: ${what}`);
+      store.setUndo(await (redo ? editApi.redo() : editApi.undo()));
+      store.toast(`${redo ? "Redone" : "Undone"}: ${what}`);
     } catch (e) {
-      store.toast(`Undo: ${(e as Error).message}`, "error");
+      store.toast(`${redo ? "Redo" : "Undo"}: ${(e as Error).message}`, "error");
     } finally {
       setBusy(false);
     }
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      const which = undoKey(e);
+      if (!which) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return; // the field's own undo
       e.preventDefault();
-      run.current();
+      run.current(which === "redo");
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
   if (!u) return null;
-  const title = !u.count ? "Nothing to undo" : `Undo ${u.what}${armed ? "" : " (arm writes first)"} · Ctrl+Z`;
+  const arm = armed ? "" : " (arm writes first)";
+  const undoTitle = !u.count ? "Nothing to undo" : `Undo ${u.what}${arm} · Ctrl+Z`;
+  const redoTitle = !u.redo_count ? "Nothing to redo" : `Redo ${u.redo}${arm} · Ctrl+Shift+Z`;
   return (
-    <button type="button" className="btn undo" disabled={!can} onClick={() => run.current()} title={title} aria-label={title}>
-      <span aria-hidden>↶</span>
-      <span className="undo-text">Undo{u.count > 1 ? ` (${u.count})` : ""}</span>
-    </button>
+    <>
+      <button type="button" className="btn undo" disabled={!canUndo} onClick={() => run.current(false)} title={undoTitle} aria-label={undoTitle}>
+        <span aria-hidden>↶</span>
+        <span className="undo-text">Undo{u.count > 1 ? ` (${u.count})` : ""}</span>
+      </button>
+      <button type="button" className="btn undo" disabled={!canRedo} onClick={() => run.current(true)} title={redoTitle} aria-label={redoTitle}>
+        <span aria-hidden>↷</span>
+        <span className="undo-text">Redo{u.redo_count > 1 ? ` (${u.redo_count})` : ""}</span>
+      </button>
+    </>
   );
 }
 

@@ -231,7 +231,7 @@ entries `/-usb/dir/001`…`999` are lazy nodes: not read when connecting.
   browser too slow to take them) — reload `/api/state`;
 - `record`: a `Record` (recording, replay, audio);
 - `scenefile`: a `SceneProgress` while a scene file is sent to the console;
-- `undo`: an `UndoView` when what Undo would undo changed, to engineers only;
+- `undo`: an `UndoView` when what Undo would undo or Redo do again changed, to engineers only;
 - `setlist`: the `Setlist` when it changed (saved, a song marked, moved), to engineers only;
 - `meters`: `{"id": "1", "values": [...]}` for the meter groups named when
   opening the stream, e.g. `/api/events?meters=1,2,6:12` (`N` is
@@ -358,8 +358,9 @@ snapshot, a regular scene file), `start.nodes` (other nodes), `events.jsonl`
 | POST | `/api/local/close` | | `Status`: connected again to the console left, writes disarmed; 409 when none is open |
 | PUT | `/api/sessions/{name}/markers` | `{"markers": [{"label", "t", "origin"?}]}` | `{"markers": [Event]}`: the session's markers replaced (the mark editor): the changes in `events.jsonl` stay as they are, the markers follow in time order, `meta.json`, the Reaper project and the labels follow. Labels tidied, 1 to 80 characters; times within the session; 1000 markers at most (else 400); 409 while it is recorded |
 | POST | `/api/local/mark` | `{"label"?: text, "at"?: seconds}` | `{"marked": {"label", "t"}, "status": Status}`: a marker added to the session replayed, at the replay's position unless `at` (`Mark 12:34` without a label): appended to `events.jsonl` with `"origin": "review"`, counted in `meta.json`, in the Reaper project and the labels. 400 for a label over 80 characters, 409 when none is open |
-| GET | `/api/undo` | | `UndoView`: `{"count", "what"?, "at"?}`, what Undo takes back (the engineer's last change made from tabula) |
+| GET | `/api/undo` | | `UndoView`: `{"count", "what"?, "at"?, "redo_count", "redo"?}`, what Undo takes back (the engineer's last change made from tabula) and what Redo does again |
 | POST | `/api/undo` | | `UndoView` after undoing the last step: the values it overwrote are sent back to the console; 403 unless writes are armed; 409 when there is nothing to undo, or when a value of the step has changed since (the console, a musician, a recall: the step is dropped, their change stays); 502 when the console does not answer (a step not started stays) |
+| POST | `/api/redo` | | `UndoView` after doing the last undone step again: the values it wrote are sent back to the console. The same answers as `/api/undo`: 409 when there is nothing to redo (a new change made from tabula empties it), or when a value has changed since the undo |
 | POST | `/api/strips/copy` | `{"from": "/ch/01", "to": ["/ch/02"], "sections": ["eq", "dyn"]}` | `{"nodes"}`: the sections' nodes (`preamp`, `delay`, `gate`, `dyn`, `insert`, `eq`, `sends`: `mix/01`…, `main`: `mix`) sent to each target with the `/` command; one undo step. Strips of the same kind only (`ch`, `auxin`, `fxrtn`, `bus`, `mtx`); 400 otherwise or when none has the sections; 403 unless armed |
 
 **Setlist** (engineer only): the show's songs and the next one to mark,

@@ -47,10 +47,12 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
 
   const asked = useRef(0);
   const refresh = useCallback(() => {
+    // the first list takes a moment (the laptop's name is looked up): one
+    // asked before a person was added must not replace the one asked after
     const n = ++asked.current;
     accessApi.list().then(
       (s) => {
-        if (n !== asked.current) return; // a list asked before a change, answered after it
+        if (n !== asked.current) return;
         setSt(s);
         setError("");
       },
