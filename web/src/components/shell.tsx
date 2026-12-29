@@ -14,6 +14,10 @@ export function ConfirmDialog(props: {
   title: string;
   children: ReactNode;
   confirm: string;
+  /** a longer text: a wider dialog, whose body scrolls */
+  wide?: boolean;
+  /** not to be confirmed (yet) */
+  disabled?: boolean;
   onConfirm(): void;
   onCancel(): void;
 }) {
@@ -29,7 +33,7 @@ export function ConfirmDialog(props: {
   return (
     <div className="overlay" onClick={props.onCancel}>
       <div
-        className="dialog"
+        className={"dialog" + (props.wide ? " wide scrolls" : "")}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
@@ -41,7 +45,7 @@ export function ConfirmDialog(props: {
           <button ref={cancel} type="button" className="btn" onClick={props.onCancel}>
             Cancel
           </button>
-          <button type="button" className="btn danger" onClick={props.onConfirm}>
+          <button type="button" className="btn danger" disabled={props.disabled} onClick={props.onConfirm}>
             {props.confirm}
           </button>
         </div>

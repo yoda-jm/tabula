@@ -25,6 +25,11 @@
   off unless asked for: `tabula -http :8033 -https :8443`, which the
   demo launchers do. `-https-cert` uses a certificate of your
   own.
+- **What a scene file changes, before it is loaded**: **Load…** compares the
+  file with the console as it is now and tells first what can hurt or
+  silence a show (+48 V, preamps and faders going up, mutes, patch, effects
+  replaced), then every change strip by strip. Looking needs no armed
+  writes and sends nothing (`GET /api/scenefiles/{file}/changes`).
 - **Initialize**, a new tab of the Scenes page: the console's three ways
   of starting over (the console's mix, the show's cues, scenes and
   snippets, the presets), each after a confirmation, with armed writes;
