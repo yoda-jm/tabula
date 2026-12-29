@@ -18,8 +18,6 @@ import (
 
 	"github.com/yoda-jm/tabula/pkg/console"
 	"github.com/yoda-jm/tabula/pkg/scene"
-	"github.com/yoda-jm/tabula/pkg/schema"
-	"github.com/yoda-jm/tabula/pkg/state"
 )
 
 // Scene files: the .scn files kept in a folder of this machine (-scenes),
@@ -59,6 +57,7 @@ func (s *Server) sceneFileRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/scenefiles/{file}", s.getSceneFile)
 	mux.HandleFunc("PUT /api/scenefiles/{file}", s.putSceneFile)
 	mux.HandleFunc("DELETE /api/scenefiles/{file}", s.deleteSceneFile)
+	mux.HandleFunc("GET /api/scenefiles/{file}/changes", s.sceneFileChanges)
 	mux.HandleFunc("POST /api/scenefiles/{file}/load", s.loadSceneFile)
 }
 
@@ -341,6 +340,25 @@ func (s *Server) deleteSceneFile(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// readSceneLines reads the node lines of the scene file at p, or answers
+// why it cannot.
+func readSceneLines(w http.ResponseWriter, p string) ([]string, bool) {
+	data, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) {
+		httpError(w, http.StatusNotFound, fmt.Errorf("no scene file %s", filepath.Base(p)))
+		return nil, false
+	} else if err != nil {
+		httpError(w, http.StatusInternalServerError, err)
+		return nil, false
+	}
+	_, lines, err := sceneLines(data)
+	if err != nil {
+		httpError(w, http.StatusUnprocessableEntity, err)
+		return nil, false
+	}
+	return lines, true
+}
+
 // sceneProgressEvery is how many lines go between two progress events.
 const sceneProgressEvery = 50
 
@@ -354,17 +372,8 @@ func (s *Server) loadSceneFile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	data, err := os.ReadFile(p)
-	if errors.Is(err, os.ErrNotExist) {
-		httpError(w, http.StatusNotFound, fmt.Errorf("no scene file %s", filepath.Base(p)))
-		return
-	} else if err != nil {
-		httpError(w, http.StatusInternalServerError, err)
-		return
-	}
-	_, lines, err := sceneLines(data)
-	if err != nil {
-		httpError(w, http.StatusUnprocessableEntity, err)
+	lines, ok := readSceneLines(w, p)
+	if !ok {
 		return
 	}
 	s.mu.Lock()
@@ -382,25 +391,7 @@ func (s *Server) loadSceneFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// what this console knows, in the file's order (effect parameters
-	// follow the effect types set before them)
-	scratch := state.New(mirror.Schema())
-	var send, skipped []string
-	for _, line := range lines {
-		// a scene file holds scene settings: a line of anything else (the
-		// console's preferences, a command) is not sent, and no backup
-		// would put it back
-		path, _ := schema.SplitLine(strings.TrimLeft(line, " "))
-		if n := mirror.Schema().Node(path); n != nil && !n.InScene {
-			skipped = append(skipped, line)
-			continue
-		}
-		if _, err := scratch.ApplyText(line, "check"); err != nil {
-			skipped = append(skipped, line)
-			continue
-		}
-		send = append(send, line)
-	}
+	send, skipped, _ := planScene(mirror, lines)
 
 	s.scenes.mu.Lock()
 	if cur := s.scenes.progress; cur != nil && !cur.Done {

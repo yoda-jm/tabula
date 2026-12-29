@@ -15,7 +15,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Status, Whoami } from "../lib/api";
 import { NEW_SETTINGS } from "../lib/patchlist";
 import { MarkerButton } from "../components/Marker";
-import { UpdateBanner } from "../components/shell";
+import { UndoButtons, UpdateBanner } from "../components/shell";
 import { ALL_STRIPS } from "../lib/strips";
 import { store } from "../store/store";
 import { AccessPage, Code, CodeDone, Devices, DisconnectDialog, OldLink, TABLET, tabletGrant } from "./AccessPage";
@@ -36,7 +36,7 @@ import { PatchListEditor } from "./PatchListPage";
 import { PlayRoutingNote, RecordPage } from "./RecordPage";
 import { RoutingPage } from "./RoutingPage";
 import { SceneSafes, SnippetFilters } from "./Safes";
-import { SceneFiles } from "./SceneFiles";
+import { Changes, SceneFiles } from "./SceneFiles";
 import { SetlistCard } from "./Setlist";
 import { TakeHome } from "./TakeHome";
 import { ScenesPage } from "./ScenesPage";
@@ -170,6 +170,18 @@ describe("pages", () => {
     expect(render(<SceneSafes slot={1} />)).toContain("Routing");
     expect(render(<SnippetFilters slot={0} />)).toContain("Vx Theo"); // strips show their names
     render(<SceneFiles />);
+    const same = { file: "demo.scn", lines: 2117, changes: [] };
+    expect(render(<Changes changes={same} />)).toContain("Nothing changes");
+    const some = {
+      ...same,
+      changes: [
+        { addr: "/ch/12/mix/on", before: "ON", after: "OFF" },
+        { addr: "/headamp/000/phantom", before: "OFF", after: "ON" },
+      ],
+      skipped: ["/no/such/node 1"],
+    };
+    const told = render(<Changes changes={some} />).replace(/<!-- -->/g, "");
+    for (const what of ["2 settings will change", "+48 V turned on", "Ch 12 Vx Theo", "1 line will be skipped"]) expect(told).toContain(what);
     const init = render(<InitConsole />);
     for (const what of ["Initialize the console…", "Erase the show…", "Erase the presets…"]) expect(init).toContain(what);
     render(<UsbPage />);
@@ -289,6 +301,23 @@ describe("pages", () => {
     expect(tabletGrant([])).toBeUndefined();
     expect(tabletGrant([g("1", "Theo", "engineer"), g("2", TABLET, "viewer"), g("3", TABLET, "engineer", true)])).toBeUndefined();
     expect(tabletGrant([g("1", TABLET, "engineer"), g("2", "Theo", "engineer"), g("3", TABLET, "engineer")])?.id).toBe("3");
+  });
+
+  it("Undo and Redo, side by side even with nothing to redo", () => {
+    try {
+      expect(render(<UndoButtons />)).toBe(""); // not told yet
+      store.setUndo({ count: 1, what: "/ch/12/mix/fader (was -10.0)", redo_count: 0 });
+      let html = render(<UndoButtons />);
+      expect(html).toContain("Undo /ch/12/mix/fader (was -10.0)");
+      expect(html).toContain("Nothing to redo");
+      store.setUndo({ count: 0, redo_count: 2, redo: "/ch/12/mix/fader (to -3.0)" });
+      html = render(<UndoButtons />);
+      expect(html).toContain("Nothing to undo");
+      expect(html).toContain("Redo /ch/12/mix/fader (to -3.0)");
+      expect(html).toContain("Redo<!-- --> (2)");
+    } finally {
+      store.setUndo(null);
+    }
   });
 
   it("the setlist, and the marker button while recording", () => {

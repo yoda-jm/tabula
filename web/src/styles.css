@@ -147,10 +147,15 @@ h4 {
 .btn.undo {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--tap);
+  min-width: 7.2em; /* "Undo (50)": the counts change without moving the buttons under the pointer */
   gap: 6px;
 }
 @media (max-width: 640px) {
+  .btn.undo {
+    min-width: var(--tap);
+  }
   .undo-text {
     display: none; /* the arrow alone on a phone's top bar */
   }
@@ -530,6 +535,15 @@ input[type="range"] {
 }
 .dialog.wide {
   width: min(560px, 100%);
+}
+.dialog.scrolls {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+}
+.dialog.scrolls .dialog-body {
+  overflow-y: auto;
+  min-height: 0;
 }
 .toasts {
   position: fixed;
@@ -2672,6 +2686,55 @@ button.iem-pan:disabled {
   background: #1f6f3a;
   border-color: var(--ok);
   color: #eaffef;
+}
+.changes {
+  margin-bottom: 12px;
+}
+.changes summary {
+  padding: 6px 0;
+  cursor: pointer;
+}
+.changes-first {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.changes-first > div {
+  padding: 6px 10px;
+  border-left: 3px solid var(--line);
+  background: var(--panel-2);
+}
+.changes-first > .hot {
+  border-left-color: var(--accent);
+}
+.changes-first dt {
+  font-weight: 600;
+}
+.changes-first dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.changes-group {
+  padding-left: 14px;
+}
+.changes-group ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+.changes-group li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid #20242d;
+}
+.changes-group li > :last-child {
+  text-align: right;
 }
 pre.skipped {
   max-height: 12em;

@@ -82,7 +82,7 @@ type Server struct {
 	backup    usbBackupState // usbbackup.go
 	home      homeState      // takehome.go
 	cmp       compressState  // compress.go
-	finishing int            // recordings whose files are being finished (endRecording)
+	finishing map[string]int // sessions whose files are being finished (detachLocked, endRecording)
 
 	version string    // about.go
 	logFile string    // about.go
@@ -93,7 +93,7 @@ type Server struct {
 var defaultScenesDir = "scenes"
 
 func New(log *slog.Logger) *Server {
-	s := &Server{log: log, model: "M32C", schema: schema.Build("M32C"), sessionsDir: "sessions", scenesDir: defaultScenesDir, version: "dev", started: time.Now()}
+	s := &Server{log: log, model: "M32C", schema: schema.Build("M32C"), sessionsDir: "sessions", scenesDir: defaultScenesDir, finishing: map[string]int{}, version: "dev", started: time.Now()}
 	s.hub.init()
 	s.acc.init()
 	return s
@@ -127,6 +127,7 @@ func (s *Server) Handler(ui http.Handler) http.Handler {
 	mux.HandleFunc("GET /api/check", s.getCheck)
 	mux.HandleFunc("GET /api/undo", s.getUndo)
 	mux.HandleFunc("POST /api/undo", s.postUndo)
+	mux.HandleFunc("POST /api/redo", s.postRedo)
 	mux.HandleFunc("POST /api/strips/copy", s.copyStrips)
 	s.accessRoutes(mux)
 	s.libraryRoutes(mux)
@@ -193,7 +194,10 @@ func (s *Server) connectTo(addr string) error {
 				s.publishStatus()
 			}
 		})
-		unsub := mirror.Subscribe(s.publishChanges)
+		unsub := mirror.Subscribe(func(ch []state.Change) {
+			s.undo.noteReadback(mirror, ch)
+			s.publishChanges(ch)
+		})
 		s.mu.Lock()
 		if ctx.Err() != nil || s.client != c { // disconnected while syncing
 			s.mu.Unlock()

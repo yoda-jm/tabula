@@ -45,13 +45,18 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
   const live = useOnline();
   const online = live ?? st?.online;
 
+  const asked = useRef(0);
   const refresh = useCallback(() => {
+    // the first list takes a moment (the laptop's name is looked up): one
+    // asked before a person was added must not replace the one asked after
+    const n = ++asked.current;
     accessApi.list().then(
       (s) => {
+        if (n !== asked.current) return;
         setSt(s);
         setError("");
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => n === asked.current && setError(e.message),
     );
   }, []);
   // a device that connects, or leaves, changes the list
