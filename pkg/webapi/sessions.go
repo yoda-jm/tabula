@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/yoda-jm/tabula/pkg/audio"
 	"github.com/yoda-jm/tabula/pkg/console"
@@ -276,11 +278,19 @@ func (s *Server) StopRecording() error {
 	return err
 }
 
+// maxNoteChars is the longest note of a recording.
+const maxNoteChars = 500
+
 func (s *Server) recordStart(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Note string `json:"note"`
 	}
 	json.NewDecoder(r.Body).Decode(&req)
+	req.Note = strings.Join(strings.Fields(req.Note), " ")
+	if utf8.RuneCountInString(req.Note) > maxNoteChars {
+		httpError(w, http.StatusBadRequest, fmt.Errorf("a note takes %d characters at most", maxNoteChars))
+		return
+	}
 	if err := s.StartRecording(req.Note); err != nil {
 		httpError(w, http.StatusConflict, err)
 		return
@@ -475,6 +485,12 @@ func (s *Server) replayStart(w http.ResponseWriter, r *http.Request) {
 	busy, local := s.replayCancel != nil, s.local != nil
 	s.mu.Unlock()
 	switch {
+	case req.Speed != 0 && !(req.Speed >= 0.25 && req.Speed <= 16): // 0: real time
+		httpError(w, http.StatusBadRequest, errors.New("a speed goes from 0.25 to 16"))
+		return
+	case !(req.From >= 0 && req.From <= ses.Meta.Duration):
+		httpError(w, http.StatusBadRequest, fmt.Errorf("%v s is not in the session (0 to %v s)", req.From, ses.Meta.Duration))
+		return
 	case local:
 		httpError(w, http.StatusConflict, errors.New("a local replay is open: go back to the console first"))
 		return
@@ -544,5 +560,15 @@ func (s *Server) replayStop(w http.ResponseWriter, r *http.Request) {
 		s.replayCancel()
 	}
 	s.mu.Unlock()
+	// the answer says it stopped, once it has (a virtual soundcheck puts
+	// the routing back first)
+	for until := time.Now().Add(2 * time.Second); time.Now().Before(until); time.Sleep(5 * time.Millisecond) {
+		s.mu.Lock()
+		stopped := s.replayCancel == nil
+		s.mu.Unlock()
+		if stopped {
+			break
+		}
+	}
 	writeJSON(w, http.StatusOK, s.recordStatus())
 }

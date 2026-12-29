@@ -172,7 +172,14 @@ func (s Str) Coerce(a osc.Arg) (osc.Arg, error) {
 	if a.Tag != 's' {
 		return osc.Arg{}, errTag(a, s)
 	}
-	v := a.Str
+	// a control character would cut the node line in two: a space, as
+	// Quote writes it
+	v := strings.Map(func(r rune) rune {
+		if r < ' ' || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, a.Str)
 	if s.Max > 0 && len(v) > s.Max {
 		v = v[:s.Max]
 	}
@@ -352,7 +359,7 @@ func parseNumber(s string) (float64, error) {
 		return v * 1000, nil
 	}
 	v, err := strconv.ParseFloat(s, 64)
-	if err != nil {
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) { // "nan", "inf": words ParseFloat takes
 		return 0, fmt.Errorf("%q is not a number", s)
 	}
 	return v, nil

@@ -168,6 +168,10 @@ signs out.
 - A password and `-guest engineer` (everyone is the engineer) do not go
   together: `tabula` refuses to start with both, and the Access page does
   not offer the password then.
+- **Behind a reverse proxy on the same machine**, set a password: every
+  request then comes from this machine, so without one every visitor
+  would be the engineer. The wrong passwords are counted for the proxy as
+  one device: five wrong ones by anybody make everybody wait.
 
 ## Security
 
