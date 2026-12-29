@@ -233,7 +233,7 @@ export class PdfDoc {
   }
 
   /** bytes writes the document, made at date. */
-  bytes(date = new Date()): Uint8Array {
+  bytes(date = new Date()): Uint8Array<ArrayBuffer> {
     // objects: 1 catalog, 2 page tree, 3 and 4 the fonts, 5 the information,
     // then each page and its content
     const objs: string[] = [];

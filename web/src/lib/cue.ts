@@ -107,7 +107,7 @@ export function peakOf(st: AudioStatus | undefined, ch: number): number | undefi
 }
 
 /** decode turns 16-bit little-endian PCM into one Float32Array per channel (full scale ±1). */
-export function decode(bytes: Uint8Array, channels: number): Float32Array[] {
+export function decode(bytes: Uint8Array, channels: number): Float32Array<ArrayBuffer>[] {
   const frames = Math.floor(bytes.length / (2 * channels));
   const view = new DataView(bytes.buffer, bytes.byteOffset, frames * 2 * channels);
   const out = Array.from({ length: channels }, () => new Float32Array(frames));
@@ -315,7 +315,7 @@ export class CuePlayer {
     }
   }
 
-  private playBlock(v: Voice, data: Float32Array[], rate: number) {
+  private playBlock(v: Voice, data: Float32Array<ArrayBuffer>[], rate: number) {
     const frames = data[0].length;
     const dur = frames / rate;
     const { at, next } = schedule(v.next, this.ctx.currentTime, dur);
