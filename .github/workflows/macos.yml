@@ -1,0 +1,31 @@
+name: macOS
+
+# The Go tests on macOS. Apart from CI, because GitHub often has no macOS
+# machine to give and cancels them after a while: the "latest" release, which
+# waits for CI, must not wait for one. A real failure here is still a bug.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: go test
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -count=1 ./... 2>&1 | tee go-test.log
+      - name: failed tests as annotations # readable without signing in to GitHub
+        if: failure()
+        shell: bash
+        run: echo "::error::$(grep -E -A2 -e '--- FAIL|^FAIL|panic:|\.go:[0-9]+:' go-test.log | head -60 | sed 's/%/%25/g' | awk 'BEGIN { ORS = "%0A" } { print }')"
