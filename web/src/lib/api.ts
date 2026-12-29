@@ -318,12 +318,18 @@ export const api = {
   login: (password: string) => call<Whoami>("POST", "/api/login", { password }),
 };
 
-/** UndoView is what Undo would undo: the engineer's last change made from tabula (GET /api/undo, "undo" events). */
+/**
+ * UndoView is what Undo would undo, the engineer's last change made from
+ * tabula, and what Redo would do again (GET /api/undo, "undo" events).
+ */
 export interface UndoView {
   count: number;
   /** "/ch/12/mix/fader (was -10.0)", "copy of /ch/01 (eq) to /ch/02" */
   what?: string;
   at?: string;
+  redo_count: number;
+  /** "/ch/12/mix/fader (to -3.0)", "copy of /ch/01 (eq) to /ch/02" */
+  redo?: string;
 }
 
 /** The sections of a strip that can be copied to others (POST /api/strips/copy). */
@@ -332,6 +338,7 @@ export type CopySection = "preamp" | "delay" | "gate" | "dyn" | "eq" | "insert" 
 export const editApi = {
   undoStatus: () => call<UndoView>("GET", "/api/undo"),
   undo: () => call<UndoView>("POST", "/api/undo", {}),
+  redo: () => call<UndoView>("POST", "/api/redo", {}),
   copyStrip: (from: string, to: string[], sections: CopySection[]) =>
     call<{ nodes: number }>("POST", "/api/strips/copy", { from, to, sections }),
 };

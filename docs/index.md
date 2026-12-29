@@ -295,7 +295,7 @@ the PDF it makes for the venue's sound engineer
 
 It is **read-only** until writes are armed, after a confirmation: on a real
 console, nothing moves by accident; **↶ Undo** takes back the last changes
-made from tabula, and writes that can stop a show (clock, network, card,
+made from tabula (**↷ Redo** does them again), and writes that can stop a show (clock, network, card,
 initialize) ask first. On a weak Wi-Fi, tabula reads the console back
 slowly to catch the changes lost on the way, and tells how the link is
 doing. **[Every page of the GUI](gui.md)** in

@@ -6,6 +6,8 @@ package state
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -63,6 +65,19 @@ func New(s *schema.Schema) *Store {
 }
 
 func (st *Store) Schema() *schema.Schema { return st.sch }
+
+// Clone returns a store of its own holding the same values, without the
+// subscribers: to try changes on.
+func (st *Store) Clone() *Store {
+	st.mu.RLock()
+	defer st.mu.RUnlock()
+	c := &Store{sch: st.sch, vals: make(map[*schema.Node][]osc.Arg, len(st.vals)),
+		raw: maps.Clone(st.raw), subs: map[int]func([]Change){}}
+	for n, v := range st.vals {
+		c.vals[n] = slices.Clone(v)
+	}
+	return c
+}
 
 // Subscribe registers fn for every batch of changes; call the returned
 // function to unsubscribe.

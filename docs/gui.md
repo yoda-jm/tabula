@@ -24,6 +24,12 @@ scene file load (those have their [backups](#scene-files)). A change whose
 value someone else has changed since is not undone, so that theirs stays:
 Undo says so and goes on to the change before it.
 
+**Redo.** **↷ Redo**, next to it (Ctrl+Shift+Z or ⌘⇧Z, or Ctrl+Y), does the
+last undone change again; its tooltip says where it goes (*/ch/12/mix/fader
+(to -3.0)*). Undo then takes it back once more. A new change made from
+tabula leaves nothing to redo. The same rule holds: a change whose value
+someone else has changed since the Undo is not done again, and Redo says so.
+
 **On a weak network.** When the page loses `tabula` (Wi-Fi gone, laptop
 asleep), a red bar says *Connection lost — reconnecting…* on every page and
 the meters go blank rather than freeze; the page reconnects by itself and
@@ -466,7 +472,13 @@ M32-Edit, saved by the console on a USB stick, or a backup of the console.
 
 - **Open a file…** takes a scene file of the computer the browser runs on
   and keeps it in the folder (asking before replacing one of the same name).
-- **Load** sends a file to the console, after a confirmation: every
+- **Load…** first shows what the file changes on the console as it is now,
+  and sends nothing yet: the +48 V switched on or off (with the channels
+  each input feeds), the preamps and faders that go up by 6 dB or more, the
+  strips muted and unmuted, the patch, the effects replaced; then every
+  change, strip by strip, with its value before and after. Looking needs no
+  armed writes, so a file can be checked long before the show.
+- **Load**, in that window, sends the file to the console: every
   parameter it holds changes at once, as M32-Edit's PC → Mixer does, and the
   console's scene safes do not apply. A bar follows it (about 2,100 lines,
   a few seconds over Wi-Fi); lines the console does not know (a file from
@@ -491,6 +503,8 @@ M32-Edit, saved by the console on a USB stick, or a backup of the console.
   here and in the log.
 
 ![Scene files kept on the machine running tabula](img/gui-scene-files.png)
+
+![What a scene file changes, before it is loaded](img/gui-scene-changes.png)
 
 ### Initialize
 

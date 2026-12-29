@@ -3,7 +3,7 @@ import { MarkerButton } from "./components/Marker";
 import { Loaded } from "./components/Loaded";
 import { LocalBand } from "./components/LocalBand";
 import { Nav } from "./components/Nav";
-import { ArmControl, AudioBanner, ConnectionPill, RecIndicator, StreamBanner, Toasts, UndoButton, UpdateBanner } from "./components/shell";
+import { ArmControl, AudioBanner, ConnectionPill, RecIndicator, StreamBanner, Toasts, UndoButtons, UpdateBanner } from "./components/shell";
 import type { Role } from "./lib/api";
 import { api } from "./lib/api";
 import { navPages } from "./lib/nav";
@@ -84,7 +84,7 @@ export function ConsoleApp({ role }: { role: Role }) {
           <span className="topbar-gap" />
           <RecIndicator onClick={() => engineer && go({ page: "record" })} />
           {engineer && <MarkerButton />}
-          {engineer && <UndoButton />}
+          {engineer && <UndoButtons />}
           {engineer ? <ArmControl /> : <span className="pill readonly">read-only</span>}
           {who?.session && <SignOut />}
         </header>
