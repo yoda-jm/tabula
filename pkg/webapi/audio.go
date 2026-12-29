@@ -482,8 +482,9 @@ func (s *Server) getAudio(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.audioView())
 }
 
-// checkCustom refuses a new custom recorder command, or a new command to
-// play the tracks (PlayCommand), unless the engineer is on the machine
+// checkCustom refuses a new custom recorder command, a new command to
+// play the tracks (PlayCommand), or a device that is not in the list,
+// unless the engineer is on the machine
 // running tabula itself (signed in there when a password is set): an
 // engineer link or session from another device must not be a way to run
 // programs on that machine. Keeping the current command is fine.
@@ -500,6 +501,25 @@ func (s *Server) checkCustom(r *http.Request, cfg audio.Config) error {
 	}
 	if cfg.PlayCommand != "" && !same(cur.PlayCommand, cfg.PlayCommand) {
 		return errors.New("a command to play the tracks can only be chosen on the machine running tabula")
+	}
+	// A device is handed to the recorder or the player as it is, and some
+	// read more than a name in it: from another device, only one of the
+	// list (or the current one) is taken.
+	var listed []audio.Device
+	known := func(dev, cur string) bool {
+		if dev == "" || same(dev, cur) {
+			return true
+		}
+		if listed == nil {
+			listed = append([]audio.Device{}, s.listDevices(r.Context(), false)...)
+		}
+		return slices.ContainsFunc(listed, func(d audio.Device) bool { return d.ID == dev })
+	}
+	if !known(cfg.Device, cur.Device) {
+		return fmt.Errorf("the device %q is not in the list: one that is not can only be chosen on the machine running tabula", cfg.Device)
+	}
+	if !known(cfg.PlayTo, cur.PlayTo) {
+		return fmt.Errorf("the device %q is not in the list: one that is not can only be chosen on the machine running tabula", cfg.PlayTo)
 	}
 	return nil
 }

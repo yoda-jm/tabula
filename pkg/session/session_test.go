@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -251,6 +252,24 @@ func TestOpenDamagedEvents(t *testing.T) {
 	}
 	if m := s.Markers(); len(m) != 2 || m[1].Marker != "Song 2" {
 		t.Fatalf("markers %+v", m)
+	}
+}
+
+// A session may come from someone else: a track outside its folder is
+// refused, so nothing reads, compresses or removes a file elsewhere.
+func TestOpenTrackOutside(t *testing.T) {
+	for file, ok := range map[string]bool{
+		"audio/01 Hang.wav": true, "": true,
+		"../other/01.wav": false, "audio/../../01.wav": false, "/tmp/01.wav": false,
+	} {
+		dir := t.TempDir()
+		meta, _ := json.Marshal(Meta{Format: 1, Audio: &audio.Info{Rate: 48000, Bits: 24, Channels: 2,
+			Tracks: []audio.Track{{Channel: 1, File: file}}}})
+		os.WriteFile(filepath.Join(dir, "meta.json"), meta, 0o644)
+		os.WriteFile(filepath.Join(dir, "events.jsonl"), []byte(`{"t":1,"marker":"Song 1"}`+"\n"), 0o644)
+		if _, err := Open(dir); (err == nil) != ok {
+			t.Errorf("track file %q: %v", file, err)
+		}
 	}
 }
 

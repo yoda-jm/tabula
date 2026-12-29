@@ -542,6 +542,24 @@ type Session struct {
 	Damaged []int
 }
 
+// checkTracks refuses a track whose file is not inside the session's
+// folder: the files are read, compressed and removed by these names, and a
+// session may come from someone else.
+func (m *Meta) checkTracks() error {
+	if m.Audio == nil {
+		return nil
+	}
+	for _, t := range m.Audio.Tracks {
+		if t.File == "" {
+			continue
+		}
+		if !filepath.IsLocal(filepath.FromSlash(t.File)) {
+			return fmt.Errorf("track %d: the file %q is not in the session's folder", t.Channel, t.File)
+		}
+	}
+	return nil
+}
+
 // Open loads a session directory.
 func Open(dir string) (*Session, error) {
 	s := &Session{Dir: dir}
@@ -550,6 +568,9 @@ func Open(dir string) (*Session, error) {
 		return nil, err
 	}
 	if err := json.Unmarshal(data, &s.Meta); err != nil {
+		return nil, fmt.Errorf("meta.json: %w", err)
+	}
+	if err := s.Meta.checkTracks(); err != nil {
 		return nil, fmt.Errorf("meta.json: %w", err)
 	}
 	for _, name := range []string{"start.scn", "start.nodes"} {

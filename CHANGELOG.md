@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Fixes
+- **An audio device chosen from another device** (an engineer link or
+  session) must be one of the list, to record from or to play to; a
+  device typed by hand is chosen on the machine running tabula, like a
+  custom command.
+- **Loading a scene file** sends its scene settings only: a line of
+  anything else (the console's preferences, a command) is skipped and
+  listed.
+- **A session whose `meta.json` names a track outside its folder** is
+  refused when opened.
+
 ### Docs
 - **Contributing**: `CONTRIBUTING.md` (build, the checks CI runs, code
   style, docs with each change), issue forms (bug, remote app or console
