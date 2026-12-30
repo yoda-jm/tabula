@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### tabula
+- **The menu is grouped by moment of the show**: the nine pages used while
+  it runs stay in the bar, one tap away (on a phone too, in two rows, with
+  nothing to scroll); the others are under **More**.
+- **A much lighter page for phones**: a musician's phone downloads about
+  90 KB instead of 660 KB, the engineer's about 150 KB. The pages for before
+  the show follow in the background, so they open even if the Wi-Fi is lost
+  or tabula is updated afterwards.
 - **A QR code connects one device, then is used up**. On the Access page,
   **Connect a device** shows a code that works once, within 15 minutes, and
   the page says at once which device took it. Every phone is listed under

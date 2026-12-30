@@ -39,11 +39,14 @@ test("a musician connects a phone and changes their mix", async ({ browser }) =>
   // opening the link uses nothing up; the button connects
   const context = await browser.newContext(phone);
   const page = await context.newPage();
+  const files: string[] = [];
+  page.on("request", (r) => files.push(new URL(r.url()).pathname));
   await page.goto(link);
   await expect(page.getByRole("heading", { name: "Theo" })).toBeVisible();
   await page.getByRole("button", { name: "Connect" }).tap();
   await expect(page.getByRole("heading", { name: "Theo IEM" })).toBeVisible();
   await expect(page.getByRole("navigation")).toHaveCount(0); // their mix only
+  expect(files.filter((f) => f.endsWith(".js"))).toHaveLength(1); // nor the console's pages to download
   await expect(desk.getByText(/connected at/)).toBeVisible();
 
   // the mix is theirs: the engineer sees it change, from the console

@@ -37,7 +37,7 @@ export interface Route {
   tablet?: boolean;
 }
 
-const PAGES: Page[] = ["mixer", "channel", "meters", "monitor", "routing", "patchlist", "fx", "scenes", "usb", "browser", "check", "record", "cue", "guided", "connect", "mix", "access"];
+export const PAGES: Page[] = ["mixer", "channel", "meters", "monitor", "routing", "patchlist", "fx", "scenes", "usb", "browser", "check", "record", "cue", "guided", "connect", "mix", "access"];
 
 export function parseRoute(hash: string): Route | null {
   const h = hash.replace(/^#\/?/, "");

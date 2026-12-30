@@ -57,6 +57,24 @@ Meters and Browser pages read-only; musicians only get their in-ear mix.
 Monitor, Routing, Patch list, FX, Scenes, USB, In-ears, Check, Record, CUE,
 Access and Connect are engineer pages. See [access](access.md).
 
+## The menu
+
+The pages used while a show runs are in the bar, one tap away: Mixer,
+Channel, Meters, Monitor, In-ears, FX, Scenes, Record and CUE (two rows on
+a phone, nothing to scroll). The others are under **More**, by moment:
+Connect, Access, Routing, Patch list, Soundcheck and Check before the show;
+USB and Browser after it, or when needed. On one of those pages, its name
+takes the place of *More*. Viewers have their four pages in the bar.
+
+![The More menu, on a phone](img/gui-menu-phone.png)
+
+**What a device downloads.** A musician's phone gets their mix only, not the
+console's pages. The engineer's page comes with the pages of the show; Routing,
+Patch list, Access, Soundcheck and Browser follow in the background within
+seconds. From then on every page opens without the network, also after
+tabula was updated or while the Wi-Fi is down. If one is opened before it
+came, the page says so and keeps trying.
+
 ## Mixer
 
 Banks of strips, as on the console: inputs 1-16 and 17-32, aux inputs and
