@@ -107,10 +107,16 @@
   device with an apostrophe in its name is quoted right.
 
 ### Development
+- **The *latest* release is always the last commit of main**: when several
+  changes were merged in a row, the build of an older one could end last
+  and replace the newest.
 - **More checks on GitHub**: `staticcheck`, a linter for the GUI
   (`npm run lint`), a musician's phone tested in a real browser against the
   emulator (`npm run e2e`), known vulnerabilities (`govulncheck`,
   `npm audit`) and, every week, fuzz tests of what reads files and packets.
+- **React 19, Vite 8, vitest 5** for the GUI. The oldest browsers it is
+  built for stay the same, and are now written in `web/vite.config.ts`:
+  Safari 14, Chrome 87, Firefox 78.
 
 ### Docs
 - **Contributing**: `CONTRIBUTING.md` (build, the checks CI runs, code
