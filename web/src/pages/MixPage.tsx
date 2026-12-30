@@ -430,7 +430,7 @@ function MuteButton({ addr, also = [], label }: { addr: string; also?: string[];
  * and a window on the ones in view. Dragging along it slides the desk, so the
  * faders are never touched by a swipe meant to scroll.
  */
-function Overview({ sources, bus, scroller }: { sources: MixSource[]; bus: number; scroller: RefObject<HTMLDivElement> }) {
+function Overview({ sources, bus, scroller }: { sources: MixSource[]; bus: number; scroller: RefObject<HTMLDivElement | null> }) {
   const bar = useRef<HTMLDivElement>(null);
   const dragging = useRef<number | null>(null);
   const [view, setView] = useState({ left: 0, width: 1 });

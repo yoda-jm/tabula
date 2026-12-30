@@ -507,7 +507,7 @@ const OUTPUT_COLS: Column[] = [
 ];
 
 /** patchlistPdf draws the patch list: the listed inputs, then the listed outputs. */
-export function patchlistPdf(s: PatchSettings, inputs: InputRow[], outputs: OutputRow[], boxes: Boxes, meta: PatchMeta, now = new Date()): Uint8Array {
+export function patchlistPdf(s: PatchSettings, inputs: InputRow[], outputs: OutputRow[], boxes: Boxes, meta: PatchMeta, now = new Date()): Uint8Array<ArrayBuffer> {
   const title = s.title.trim() || "Patch list";
   const sheet = new Sheet(s.paper, s.title.trim() ? `${title} · patch list` : title, s.watermark);
   const p = sheet.page;
