@@ -33,10 +33,7 @@ func TestSlowAudioStart(t *testing.T) {
 	started := make(chan int, 1)
 	go func() { started <- post(t, ts.URL+"/api/record/start", ``) }()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
-		api.mu.Lock()
-		starting := api.recStarting != nil
-		api.mu.Unlock()
-		if starting {
+		if api.act.isRecording() {
 			break
 		}
 		if time.Now().After(deadline) {

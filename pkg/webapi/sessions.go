@@ -84,14 +84,8 @@ func (s *Server) StartRecording(note string) (err error) {
 			go s.resumeMonitor()
 		}
 	}()
-	s.mu.Lock()
-	busy, local := s.rec != nil || s.recStarting != nil, s.local != nil || s.localOpening
-	s.mu.Unlock()
-	if busy { // at once, rather than after the start being made
-		return errors.New("already recording")
-	}
-	if local {
-		return errors.New("a local replay is open: go back to the console to record")
+	if err := s.act.canRecord(); err != nil { // at once, rather than after a start being made
+		return err
 	}
 	s.compressInterrupt() // the disk is the recording's
 	if err := s.waitAudioFree(); err != nil {
@@ -105,23 +99,15 @@ func (s *Server) StartRecording(note string) (err error) {
 		s.mu.Unlock()
 		s.yieldMonitor() // listening without recording: the recording takes the card (cue.go)
 		s.mu.Lock()
+		console = s.mirror != nil && !s.connecting // it may have gone meanwhile
 	}
-	switch {
-	case !console && !s.audio.cfg.Enabled:
+	if !console && !s.audio.cfg.Enabled {
 		s.mu.Unlock()
 		return errors.New("not connected (or still syncing), and the audio tracks are off: nothing to record")
-	case s.rec != nil || s.recStarting != nil:
+	}
+	if err := s.act.startRecording(); err != nil {
 		s.mu.Unlock()
-		return errors.New("already recording")
-	case s.local != nil || s.localOpening: // opened since the first check
-		s.mu.Unlock()
-		return errors.New("a local replay is open: go back to the console to record")
-	case s.endingLocked(): // started and stopped by another since waitAudioFree
-		s.mu.Unlock()
-		return errEnding
-	case s.audio.testing: // started again since waitAudioFree
-		s.mu.Unlock()
-		return errors.New("the audio input is being tested: try again in a few seconds")
+		return err
 	}
 	// without the console (not connected, or the Wi-Fi down), the audio
 	// alone: the console joins the session once synced (joinConsole)
@@ -156,15 +142,17 @@ func (s *Server) StartRecording(note string) (err error) {
 	s.recStarting = nil
 	switch {
 	case err != nil:
+		s.act.recordingFailed()
 		s.mu.Unlock()
 		return err
 	case mirror != nil && s.mirror != mirror: // disconnected meanwhile
-		s.finishing[filepath.Base(rec.Dir())]++
+		s.act.recordingStopped(filepath.Base(rec.Dir()))
 		s.mu.Unlock()
 		s.endRecording(rec, c)
 		return errors.New("disconnected while the recording started")
 	}
 	s.rec, s.recordErr = rec, ""
+	s.act.recordingRuns(filepath.Base(rec.Dir()))
 	s.log.Info("recording", "session", rec.Dir())
 	s.useCaptureLocked(c, failed)
 	s.startUSBBackupLocked(rec)
@@ -444,11 +432,7 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusNotFound, err)
 		return
 	}
-	s.mu.Lock()
-	busy := s.writingLocked(name) || s.replayCancel != nil && s.replayOf == name ||
-		s.local != nil && s.local.name == name
-	s.mu.Unlock()
-	if busy {
+	if s.act.writes(name) || s.act.reads(name) {
 		httpError(w, http.StatusConflict, errors.New("this session is being recorded or replayed"))
 		return
 	}
@@ -507,6 +491,7 @@ func (s *Server) replayStart(w http.ResponseWriter, r *http.Request) {
 		cancel()
 		s.mu.Lock()
 		s.replayCancel, s.replayOf = nil, ""
+		s.act.endReplay()
 		s.mu.Unlock()
 		s.publishRecord()
 		httpError(w, code, err)
@@ -550,6 +535,7 @@ func (s *Server) replayStart(w http.ResponseWriter, r *http.Request) {
 		}
 		s.mu.Lock()
 		s.replayCancel, s.replayOf = nil, ""
+		s.act.endReplay()
 		if err != nil && !errors.Is(err, context.Canceled) {
 			s.recordErr = err.Error()
 		}
@@ -566,14 +552,13 @@ func (s *Server) takeReplay(name string, from float64, cancel context.CancelFunc
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
-	case s.local != nil || s.localOpening:
-		return nil, http.StatusConflict, errors.New("a local replay is open: go back to the console first")
 	case s.client == nil:
 		return nil, http.StatusConflict, errors.New("not connected")
 	case !s.client.Status().Armed:
 		return nil, http.StatusForbidden, errors.New("writes are not armed: a replay writes to the console")
-	case s.replayCancel != nil:
-		return nil, http.StatusConflict, errors.New("already replaying")
+	}
+	if err := s.act.startReplay(name); err != nil {
+		return nil, http.StatusConflict, err
 	}
 	s.replayCancel, s.replayOf, s.replayAt, s.recordErr = cancel, name, from, ""
 	return s.client, 0, nil

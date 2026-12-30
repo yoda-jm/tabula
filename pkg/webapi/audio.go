@@ -33,7 +33,6 @@ type audioState struct {
 	last    *audio.Status  // the capture of the last recording, once over
 	saved   string         // capture state last written to meta.json
 	savedAt time.Time
-	testing bool
 	source  func() (io.ReadCloser, error) // tests: replaces the recorder
 	// ending is closed once the last recording stopped has its files
 	// finished: until then its capture may hold the card, so a recording
@@ -141,7 +140,7 @@ func (s *Server) listDevices(ctx context.Context, probe bool) []audio.Device {
 	}
 	s.mu.Lock()
 	list := s.audio.devices
-	busy := s.audio.testing || s.audio.cap != nil && s.audio.cap.Status().State != audio.Failed || running(s.cue.mon)
+	busy := s.act.inputTested() || s.audio.cap != nil && s.audio.cap.Status().State != audio.Failed || running(s.cue.mon)
 	s.mu.Unlock()
 	if list != nil {
 		return list(ctx)
@@ -186,7 +185,7 @@ func (s *Server) waitAudioStart() {
 func (s *Server) restartAudio(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	rec, old, st := s.rec, s.audio.cap, s.audioStatusLocked()
-	enabled, testing := s.audio.cfg.Enabled, s.audio.testing
+	enabled, testing := s.audio.cfg.Enabled, s.act.inputTested()
 	s.mu.Unlock()
 	switch {
 	case rec == nil:
@@ -270,7 +269,7 @@ func (s *Server) tickAudio(rec *session.Recorder) {
 
 // detachLocked takes the recording off the server, to be ended with
 // endRecording. From now until its files are finished the session still
-// counts as being recorded (writingLocked) and its capture as holding the
+// counts as being recorded (activity.writes) and its capture as holding the
 // card (audioState.ending). It returns the end of the recording before it,
 // to wait for, nil if none; done is closed once this one is finished.
 func (s *Server) detachLocked() (rec *session.Recorder, c *audio.Capture, prev, done chan struct{}) {
@@ -279,36 +278,16 @@ func (s *Server) detachLocked() (rec *session.Recorder, c *audio.Capture, prev, 
 	s.stopUSBBackupLocked()
 	done = make(chan struct{})
 	s.audio.ending = done
-	s.finishing[filepath.Base(rec.Dir())]++
+	s.act.recordingStopped(filepath.Base(rec.Dir()))
 	return rec, c, prev, done
 }
 
-// writingLocked tells whether a session is being recorded, or its files
-// finished after it: they are not to be touched.
-func (s *Server) writingLocked(name string) bool {
-	return s.rec != nil && filepath.Base(s.rec.Dir()) == name || s.finishing[name] > 0
-}
-
-// endingLocked tells whether the last recording is still being finished.
-func (s *Server) endingLocked() bool {
-	return s.audio.ending != nil && doneOpen(s.audio.ending)
-}
-
-var errEnding = errors.New("the last recording is still being finished: try again in a few seconds")
-
-// endRecording stops a recording detached from the server (its session is
-// counted in s.finishing: compressing waits meanwhile), and its audio
+// endRecording stops a recording detached from the server (it still
+// counts as being finished: compressing waits meanwhile), and its audio
 // capture first, so that meta.json ends with the final audio section. With
 // audio, the Reaper project and the label track are written in the session.
 func (s *Server) endRecording(rec *session.Recorder, c *audio.Capture) (*audio.Status, error) {
-	defer func() {
-		s.mu.Lock()
-		name := filepath.Base(rec.Dir())
-		if s.finishing[name]--; s.finishing[name] <= 0 {
-			delete(s.finishing, name)
-		}
-		s.mu.Unlock()
-	}()
+	defer s.act.recordingFinished(filepath.Base(rec.Dir()))
 	var last *audio.Status
 	if c != nil {
 		st := c.Stop()
@@ -369,7 +348,7 @@ func (s *Server) waitAudioFree() error {
 	deadline := time.Now().Add(audioFreeWait)
 	for {
 		s.mu.Lock()
-		ending, testing := s.audio.ending, s.audio.testing
+		ending := s.audio.ending
 		s.mu.Unlock()
 		if ending != nil && doneOpen(ending) {
 			select {
@@ -378,11 +357,11 @@ func (s *Server) waitAudioFree() error {
 				return errEnding
 			}
 		}
-		if !testing {
+		if !s.act.inputTested() {
 			return nil
 		}
 		if time.Now().After(deadline) {
-			return errors.New("the audio input is being tested: try again in a few seconds")
+			return errInputTested
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -444,7 +423,7 @@ type audioView struct {
 
 func (s *Server) audioView() audioView {
 	s.mu.Lock()
-	cfg, dir, st, testing := s.audio.cfg.Normalized(), s.sessionsDir, s.audioStatusLocked(), s.audio.testing
+	cfg, dir, st, testing := s.audio.cfg.Normalized(), s.sessionsDir, s.audioStatusLocked(), s.act.inputTested()
 	mirror := s.mirror
 	s.mu.Unlock()
 	v := audioView{Config: cfg, Templates: map[string]string{}, ByteRate: cfg.ByteRate(), Free: -1, Remaining: -1,
@@ -609,30 +588,25 @@ func (s *Server) audioTest(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	cfg := s.audio.cfg
 	// a capture that failed holds no device: test the fix before restarting it
-	busy := s.audio.cap != nil && s.audio.cap.Status().State != audio.Failed || s.audio.testing
-	listened, finishing := running(s.cue.mon), s.endingLocked()
+	busy := s.audio.cap != nil && s.audio.cap.Status().State != audio.Failed
+	listened := running(s.cue.mon)
 	source, mirror := s.audio.source, s.mirror
-	if !busy && !listened && !finishing {
-		s.audio.testing = true
+	var err error
+	switch {
+	case busy:
+		err = errInputInUse
+	case listened:
+		err = errors.New("the card is listened to without recording (CUE): stop it to test the input")
+	default:
+		err = s.act.startTest()
 	}
 	s.mu.Unlock()
 	s.audio.probeMu.Unlock()
-	switch {
-	case busy:
-		httpError(w, http.StatusConflict, errors.New("the audio input is in use (recording or testing)"))
-		return
-	case finishing:
-		httpError(w, http.StatusConflict, errEnding)
-		return
-	case listened:
-		httpError(w, http.StatusConflict, errors.New("the card is listened to without recording (CUE): stop it to test the input"))
+	if err != nil {
+		httpError(w, http.StatusConflict, err)
 		return
 	}
-	defer func() {
-		s.mu.Lock()
-		s.audio.testing = false
-		s.mu.Unlock()
-	}()
+	defer s.act.endTest()
 	if body, _ := io.ReadAll(r.Body); len(body) > 0 {
 		if err := json.Unmarshal(body, &cfg); err != nil {
 			httpError(w, http.StatusBadRequest, err)

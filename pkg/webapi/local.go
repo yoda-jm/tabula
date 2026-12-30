@@ -133,35 +133,18 @@ func (s *Server) OpenLocal(name string, from float64) (int, error) {
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
-	s.mu.Lock()
-	switch {
-	case s.local != nil || s.localOpening:
-		err = errors.New("a local replay is open: close it first")
-	case s.rec != nil || s.recStarting != nil:
-		err = errors.New("a recording is running: stop it before a local replay")
-	case s.finishing[name] > 0:
-		err = errEnding
-	case s.replayCancel != nil:
-		err = errors.New("a replay to the console is running: stop it first")
-	case s.audio.testing:
-		err = errors.New("the audio input is being tested")
-	}
-	back, model := s.addr, s.model
-	if err == nil {
-		s.localOpening = true // reserved while the session console is built
-	}
-	s.mu.Unlock()
-	if err != nil {
+	if err := s.act.startLocal(name); err != nil { // reserved while the session console is built
 		return http.StatusConflict, err
 	}
 	opened := false
 	defer func() {
 		if !opened {
-			s.mu.Lock()
-			s.localOpening = false
-			s.mu.Unlock()
+			s.act.endLocal()
 		}
 	}()
+	s.mu.Lock()
+	back, model := s.addr, s.model
+	s.mu.Unlock()
 
 	st := state.New(schema.Build(model))
 	from = min(max(from, 0), ses.Meta.Duration)
@@ -208,7 +191,7 @@ func (s *Server) OpenLocal(name string, from float64) (int, error) {
 	}
 
 	s.mu.Lock()
-	s.local, s.localOpening, opened = l, false, true
+	s.local, opened = l, true
 	s.mu.Unlock()
 	s.log.Info("local replay", "session", name, "from", from, "console", l.addr, "back", back)
 	s.connectTo(l.addr)
@@ -221,6 +204,9 @@ func (s *Server) CloseLocal(reconnect bool) {
 	s.mu.Lock()
 	l := s.local
 	s.local = nil
+	if l != nil {
+		s.act.endLocal()
+	}
 	s.mu.Unlock()
 	if l == nil {
 		return
@@ -689,10 +675,7 @@ func (s *Server) putMarkers(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, errors.New(`expects {"markers": [{"label", "t"}]}`))
 		return
 	}
-	s.mu.Lock()
-	recording := s.writingLocked(name)
-	s.mu.Unlock()
-	if recording {
+	if s.act.writes(name) {
 		httpError(w, http.StatusConflict, errors.New("this session is being recorded: its markers are edited once it stops"))
 		return
 	}

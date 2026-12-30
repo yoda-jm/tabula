@@ -93,9 +93,7 @@ func (s *Server) homeRoutes(mux *http.ServeMux) {
 // finished): its
 // files are not complete.
 func (s *Server) recordingSession(name string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.writingLocked(name)
+	return s.act.writes(name)
 }
 
 var (

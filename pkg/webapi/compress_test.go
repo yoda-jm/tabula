@@ -47,9 +47,9 @@ func TestCompressSession(t *testing.T) {
 	}
 
 	// a recording starting: it waits
-	api.mu.Lock()
-	api.recStarting = make(chan struct{})
-	api.mu.Unlock()
+	if err := api.act.startRecording(); err != nil {
+		t.Fatal(err)
+	}
 	if code := post(t, ts.URL+"/api/sessions/show/compress", ``); code != http.StatusAccepted {
 		t.Fatalf("compress: %d", code)
 	}
@@ -57,9 +57,7 @@ func TestCompressSession(t *testing.T) {
 	if _, err := os.Stat(wav); err != nil {
 		t.Fatal("the WAV went while waiting")
 	}
-	api.mu.Lock()
-	api.recStarting = nil
-	api.mu.Unlock()
+	api.act.recordingFailed()
 	waitFor("done", func(v compressView) bool { return len(v.Queue) == 0 && v.Session == "" })
 	if v := view(); v.Error != "" || v.Saved <= 0 {
 		t.Errorf("after: %+v", v)
