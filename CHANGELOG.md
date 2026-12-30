@@ -120,6 +120,14 @@
   built for stay the same, and are now written in `web/vite.config.ts`:
   Safari 14, Chrome 87, Firefox 78.
 
+### Licence
+- **A link to the source code** in the GUI, for everyone who uses it: under
+  *This tabula* on the Connect page, in a musician's Options, at the bottom
+  of a viewer's pages.
+- **`THIRD-PARTY-NOTICES.txt`**, also in the release archives: the licences
+  of React, `qrcode-generator`, Vite and Go, and the credit to Patrick-Gilles
+  Maillot.
+
 ### Docs
 - **Contributing**: `CONTRIBUTING.md` (build, the checks CI runs, code
   style, docs with each change), issue forms (bug, remote app or console

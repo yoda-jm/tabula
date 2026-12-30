@@ -322,4 +322,5 @@ Remote Protocol* and his tools: <https://sites.google.com/site/patrickmaillot/x3
 Source code: <https://github.com/yoda-jm/tabula>, and how to
 [contribute](https://github.com/yoda-jm/tabula/blob/main/CONTRIBUTING.md).
 
-Licence: [GNU AGPL, version 3 or later](https://github.com/yoda-jm/tabula/blob/main/LICENSE)
+Licence: [GNU AGPL, version 3 or later](https://github.com/yoda-jm/tabula/blob/main/LICENSE);
+[third-party licences](https://github.com/yoda-jm/tabula/blob/main/THIRD-PARTY-NOTICES.txt)

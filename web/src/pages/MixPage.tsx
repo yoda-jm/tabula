@@ -11,6 +11,7 @@ import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from "react";
 import { Fader } from "../components/Fader";
 import { StripMeter } from "../components/Meter";
 import { Scribble } from "../components/Scribble";
+import { SourceLink } from "../components/SourceLink";
 import { StreamBanner, Toasts, UpdateBanner } from "../components/shell";
 import { busLinkAddr, mixBuses } from "../lib/access";
 import { api } from "../lib/api";
@@ -177,6 +178,9 @@ function BusMix({ bus, awake }: { bus: number; awake: Awake }) {
           {who?.role === "musician" && <Leave name={who.name} />}
           <p className="muted">
             Drag a fader anywhere along it: it never jumps to your finger. Slide through the sources with the bar at the bottom. ★ keeps a source on the left.
+          </p>
+          <p className="muted">
+            <SourceLink />
           </p>
         </div>
       )}

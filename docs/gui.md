@@ -896,6 +896,11 @@ where it keeps its files: its log, the sessions, the scene files and the
 accesses. The version is also in the tooltip of the **tabula** logo, on
 every page.
 
+A link leads to the **source code**: here, in a musician's **Options**, and
+at the bottom of a viewer's pages. If you let others use a tabula you
+modified, the AGPL asks you to offer them its source: change the address in
+`web/src/components/SourceLink.tsx`.
+
 **Updated while a page is open.** A page left open on a phone while tabula
 was updated (or restarted with another version) still runs the old GUI: a
 bar asks to reload it, on the in-ear page too.
