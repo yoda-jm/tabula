@@ -18,11 +18,15 @@ import (
 	"github.com/yoda-jm/tabula/pkg/console"
 	"github.com/yoda-jm/tabula/pkg/osc"
 	"github.com/yoda-jm/tabula/pkg/schema"
-	"github.com/yoda-jm/tabula/pkg/session"
 	"github.com/yoda-jm/tabula/pkg/state"
 )
 
 // Server holds at most one console connection, shared by every browser.
+//
+// Its parts have locks of their own, taken in this order when two are:
+// local.switchMu (going from one console to another), audio.probeMu (the
+// card being opened), mu (the console connected, and the rest here), then
+// those of record, local, cue and audio, then act's, which calls nothing.
 type Server struct {
 	log    *slog.Logger
 	model  schema.Model
@@ -35,9 +39,9 @@ type Server struct {
 	connecting bool
 	lastErr    string
 	cancelSub  func()
-	addr       string      // the console asked for, to go back to after a local replay
-	local      *localState // the local replay open (local.go)
-	act        activity    // what is running, and keeps something else from starting (activity.go)
+	addr       string    // the console asked for, to go back to after a local replay
+	local      localSlot // the local replay open (local.go)
+	act        activity  // what is running, and keeps something else from starting (activity.go)
 
 	hub hub
 
@@ -45,12 +49,7 @@ type Server struct {
 	schemaJSON []byte
 
 	sessionsDir  string
-	rec          *session.Recorder
-	recStarting  chan struct{} // a recording being started, closed once it is (sessions.go)
-	recordErr    string
-	replayCancel context.CancelFunc
-	replayOf     string
-	replayAt     float64
+	record       recordState // the recording and the replay to the console (recordstate.go)
 	recordOnSync bool
 
 	acc           access
@@ -77,7 +76,6 @@ type Server struct {
 	patchlist patchlistState // patchlist.go
 	check     checkState     // check.go
 	usb       usbState       // usb.go
-	backup    usbBackupState // usbbackup.go
 	home      homeState      // takehome.go
 	cmp       compressState  // compress.go
 
@@ -147,16 +145,18 @@ func (s *Server) Handler(ui http.Handler) http.Handler {
 // or its Wi-Fi still connects (and records with -record). Connecting again
 // replaces a connection being made (an address mistyped).
 func (s *Server) Connect(addr string) error {
-	s.CloseLocal(false) // another console asked for: the local replay ends
-	s.mu.Lock()
-	s.addr = addr
-	s.mu.Unlock()
-	return s.connectTo(addr)
+	s.leaveConsole(func(*localState) { // the local replay ends too
+		s.mu.Lock()
+		s.addr = addr
+		s.mu.Unlock()
+		s.connectTo(addr)
+	})
+	return nil
 }
 
 // connectTo connects to the console at addr: a console, or the session
 // console of a local replay (writes armed there: nothing real moves).
-func (s *Server) connectTo(addr string) error {
+func (s *Server) connectTo(addr string) {
 	s.mu.Lock()
 	s.closeLocked()
 	s.connecting, s.lastErr = true, ""
@@ -178,7 +178,7 @@ func (s *Server) connectTo(addr string) error {
 			return
 		}
 		s.client, s.mirror, s.lastErr = c, mirror, ""
-		if s.local != nil && s.local.addr == addr {
+		if l := s.local.now(); l != nil && l.addr == addr {
 			c.Arm(true)
 		}
 		s.mu.Unlock()
@@ -206,7 +206,7 @@ func (s *Server) connectTo(addr string) error {
 		s.publishStatus()
 		s.hub.publish("resync", json.RawMessage(`{}`))
 		s.mu.Lock()
-		auto, rec := s.recordOnSync, s.rec
+		auto, rec := s.recordOnSync, s.record.current()
 		s.mu.Unlock()
 		switch {
 		case rec != nil: // started without the console (the audio alone)
@@ -231,7 +231,6 @@ func (s *Server) connectTo(addr string) error {
 		})
 		c.Run(ctx)
 	}()
-	return nil
 }
 
 // dial asks the console at addr until it answers (every second, then up to
@@ -278,9 +277,7 @@ func (s *Server) mirrorNow() *state.Store {
 
 func (s *Server) closeLocked() {
 	s.endRecordingLocked()
-	if s.replayCancel != nil {
-		s.replayCancel()
-	}
+	s.record.stopReplay()
 	if s.cancel != nil {
 		s.cancel()
 		s.cancel = nil
@@ -307,18 +304,17 @@ type statusView struct {
 }
 
 func (s *Server) status() statusView {
+	var local *localView
+	if l := s.local.now(); l != nil {
+		local = l.view()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := statusView{Connecting: s.connecting, Error: s.lastErr, Version: s.version}
+	v := statusView{Local: local, Connecting: s.connecting, Error: s.lastErr, Version: s.version}
 	if s.client != nil {
 		st := s.client.Status()
 		v.Console = &st
 		v.Connected = st.Connected && !s.connecting
-	}
-	if l := s.local; l != nil {
-		s.mu.Unlock() // the local replay's lock is taken before the server's
-		v.Local = l.view()
-		s.mu.Lock()
 	}
 	return v
 }
@@ -357,11 +353,12 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) disconnect(w http.ResponseWriter, r *http.Request) {
-	s.CloseLocal(false)
-	s.mu.Lock()
-	s.addr = ""
-	s.closeLocked()
-	s.mu.Unlock()
+	s.leaveConsole(func(*localState) {
+		s.mu.Lock()
+		s.addr = ""
+		s.closeLocked()
+		s.mu.Unlock()
+	})
 	s.publishStatus()
 	writeJSON(w, http.StatusOK, s.status())
 }

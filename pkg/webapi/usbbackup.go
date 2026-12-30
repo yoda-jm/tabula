@@ -57,7 +57,7 @@ func (s *Server) startUSBBackupLocked(rec *session.Recorder) {
 	if !s.audio.config().USBBackup || s.client == nil {
 		return
 	}
-	s.backup = usbBackupState{rec: rec, view: usbBackupView{Starting: true}}
+	s.record.backupStarts(rec)
 	go s.startUSBBackup(rec, s.client)
 }
 
@@ -66,17 +66,12 @@ func (s *Server) startUSBBackup(rec *session.Recorder, c *console.Client) {
 	if err != nil {
 		b.Error = err.Error()
 	}
-	s.mu.Lock()
-	if s.backup.rec != rec { // the recording ended meanwhile
-		s.mu.Unlock()
+	if !s.record.backupStarted(rec, b, sent) { // the recording ended meanwhile
 		if sent {
 			stopTape(c)
 		}
 		return
 	}
-	s.backup.view = usbBackupView{File: b.File, Already: b.Already, Error: b.Error}
-	s.backup.sent = sent
-	s.mu.Unlock()
 	switch {
 	case err != nil:
 		s.log.Warn("usb backup: not recorded on the console's stick", "err", err)
@@ -133,8 +128,7 @@ func runUSBBackup(c *console.Client) (b session.USBBackup, sent bool, err error)
 // stopUSBBackupLocked stops the backup when the recording ends, unless the
 // console's player was used since (Stop would interrupt it).
 func (s *Server) stopUSBBackupLocked() {
-	sent, file := s.backup.sent, s.backup.view.File
-	s.backup.rec, s.backup.sent, s.backup.view.Starting = nil, false, false
+	sent, file := s.record.backupEnds()
 	if !sent || s.client == nil || s.mirror == nil {
 		return
 	}
@@ -176,8 +170,8 @@ func (s *Server) setUSBBackup(w http.ResponseWriter, r *http.Request) {
 	cfg, file := s.audio.setConfig(func(c *audio.Config) { c.USBBackup = req.On })
 	s.mu.Lock()
 	// started now, or again after it failed (a stick put in since)
-	if b := s.backup; req.On && s.rec != nil && (b.rec != s.rec || b.view.Error != "" && !b.sent) {
-		s.startUSBBackupLocked(s.rec)
+	if rec := s.record.withoutBackup(); req.On && rec != nil {
+		s.startUSBBackupLocked(rec)
 	}
 	s.mu.Unlock()
 	if file != "" {

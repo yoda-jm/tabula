@@ -67,6 +67,55 @@ type localState struct {
 	err     string
 }
 
+// localSlot holds the local replay open.
+type localSlot struct {
+	// switchMu is held while tabula goes from one console to another (a
+	// session console is one): two at once would leave tabula connected to
+	// the one and showing the other. It is taken before every other lock.
+	switchMu sync.Mutex
+
+	mu sync.Mutex
+	l  *localState
+	// left counts the times tabula was asked to go elsewhere: a local
+	// replay being opened meanwhile gives up
+	left int
+}
+
+// now is the local replay open, nil if none.
+func (o *localSlot) now() *localState {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.l
+}
+
+func (o *localSlot) leaves() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.left
+}
+
+// put opens l, unless tabula was asked to go elsewhere since leaves
+// returned left.
+func (o *localSlot) put(l *localState, left int) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.left != left {
+		return false
+	}
+	o.l = l
+	return true
+}
+
+// take closes the slot: the local replay is the caller's to end.
+func (o *localSlot) take() *localState {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	l := o.l
+	o.l = nil
+	o.left++
+	return l
+}
+
 // localView is the local replay in the status.
 type localView struct {
 	Session  string           `json:"session"`
@@ -142,6 +191,7 @@ func (s *Server) OpenLocal(name string, from float64) (int, error) {
 			s.act.endLocal()
 		}
 	}()
+	left := s.local.leaves()
 	s.mu.Lock()
 	back, model := s.addr, s.model
 	s.mu.Unlock()
@@ -190,27 +240,22 @@ func (s *Server) OpenLocal(name string, from float64) (int, error) {
 		l.listen, l.lmode = []audio.MixTrack{{Channel: left, Gain: 1, Pan: -1}, {Channel: right, Gain: 1, Pan: 1}}, "stereo"
 	}
 
-	s.mu.Lock()
-	s.local, opened = l, true
-	s.mu.Unlock()
+	s.local.switchMu.Lock()
+	defer s.local.switchMu.Unlock()
+	if !s.local.put(l, left) {
+		l.end()
+		l.stop()
+		return http.StatusConflict, errors.New("another console was chosen meanwhile")
+	}
+	opened = true
 	s.log.Info("local replay", "session", name, "from", from, "console", l.addr, "back", back)
 	s.connectTo(l.addr)
 	return http.StatusOK, nil
 }
 
-// CloseLocal ends the local replay and connects to the console it left
-// (when reconnect, and there was one); writes come back disarmed.
-func (s *Server) CloseLocal(reconnect bool) {
-	s.mu.Lock()
-	l := s.local
-	s.local = nil
-	if l != nil {
-		s.act.endLocal()
-	}
-	s.mu.Unlock()
-	if l == nil {
-		return
-	}
+// end stops what the local replay plays; its session console goes on until
+// stop.
+func (l *localState) end() {
 	l.mu.Lock()
 	l.gen++
 	if l.cancel != nil {
@@ -225,25 +270,42 @@ func (s *Server) CloseLocal(reconnect bool) {
 	if l.levels != nil {
 		l.levels.Close()
 	}
-	s.log.Info("local replay closed", "session", l.name, "back", l.back)
-	switch {
-	case !reconnect:
-	case l.back != "":
-		s.Connect(l.back)
-	default:
-		s.mu.Lock()
-		s.closeLocked()
-		s.mu.Unlock()
+}
+
+// leaveConsole ends the local replay, if one is open, and has next connect
+// elsewhere, or not at all (it gets the local replay ended, nil if none).
+// The local replay counts as open until then: a recording started meanwhile
+// would record the session console.
+func (s *Server) leaveConsole(next func(*localState)) {
+	s.local.switchMu.Lock()
+	defer s.local.switchMu.Unlock()
+	l := s.local.take()
+	if l == nil {
+		next(nil)
+		return
 	}
+	l.end()
+	s.log.Info("local replay closed", "session", l.name, "back", l.back)
+	next(l)
+	s.act.endLocal()
 	l.stop()
 	s.publishStatus()
 }
 
-// localNow returns the local replay, nil if none.
-func (s *Server) localNow() *localState {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.local
+// CloseLocal ends the local replay and connects to the console it left
+// (when reconnect, and there was one); writes come back disarmed.
+func (s *Server) CloseLocal(reconnect bool) {
+	s.leaveConsole(func(l *localState) {
+		switch {
+		case l == nil || !reconnect:
+		case l.back != "":
+			s.connectTo(l.back)
+		default:
+			s.mu.Lock()
+			s.closeLocked()
+			s.mu.Unlock()
+		}
+	})
 }
 
 // play replays from the current position at the current speed, and starts
@@ -485,7 +547,7 @@ func (s *Server) localTransport(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, errors.New("a speed goes from 0.25 to 16"))
 		return
 	}
-	l := s.localNow()
+	l := s.local.now()
 	if l == nil {
 		httpError(w, http.StatusConflict, errors.New("no local replay is open"))
 		return
@@ -526,7 +588,7 @@ func (s *Server) localListen(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, errors.New(`expects {"preset": "stereo" | "off"} or {"tracks": [...]}`))
 		return
 	}
-	l := s.localNow()
+	l := s.local.now()
 	if l == nil {
 		httpError(w, http.StatusConflict, errors.New("no local replay is open"))
 		return
@@ -578,7 +640,7 @@ func (s *Server) localListen(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) localClose(w http.ResponseWriter, r *http.Request) {
-	if s.localNow() == nil {
+	if s.local.now() == nil {
 		httpError(w, http.StatusConflict, errors.New("no local replay is open"))
 		return
 	}
@@ -604,7 +666,7 @@ func (s *Server) localMark(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, fmt.Errorf("a marker takes %d characters at most", maxSongChars))
 		return
 	}
-	l := s.localNow()
+	l := s.local.now()
 	if l == nil {
 		httpError(w, http.StatusConflict, errors.New("no local replay is open"))
 		return
@@ -720,7 +782,7 @@ func (s *Server) putMarkers(w http.ResponseWriter, r *http.Request) {
 			s.log.Warn("markers: exports", "session", name, "err", err)
 		}
 	}
-	if l := s.localNow(); l != nil && l.name == name { // the band shows them
+	if l := s.local.now(); l != nil && l.name == name { // the band shows them
 		l.mu.Lock()
 		l.marks = l.marks[:0:0]
 		for _, m := range ses.Markers() {

@@ -84,16 +84,12 @@ func recordShow(t *testing.T, api *Server, sessions string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	api.mu.Lock()
-	api.rec = rec
+	api.record.runs(rec)
 	api.act.startRecording()
 	api.act.recordingRuns(filepath.Base(rec.Dir()))
-	api.mu.Unlock()
 	t.Cleanup(func() {
-		api.mu.Lock()
-		api.rec = nil
+		api.record.take()
 		api.act.recordingFailed()
-		api.mu.Unlock()
 		rec.Stop()
 	})
 }

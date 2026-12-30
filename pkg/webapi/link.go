@@ -36,9 +36,7 @@ func (s *Server) reportLink(ctx context.Context, c *console.Client) {
 
 // markLink writes the console's loss and return into the session being recorded.
 func (s *Server) markLink(c *console.Client) {
-	s.mu.Lock()
-	rec := s.rec
-	s.mu.Unlock()
+	rec := s.record.current()
 	if rec == nil {
 		return
 	}

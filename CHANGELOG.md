@@ -63,6 +63,8 @@
     the others are refused;
   - a replay to the console waits for the scene file being loaded to be
     over: it is refused until then, as the load is during a replay;
+  - a console chosen while a local replay is being opened is the one
+    connected to: the local replay gives up;
   - of two CUE choices for this machine's output, the last one plays: the
     first no longer plays on with nothing to stop it.
 - **Listening without recording starts again** after a recording ended by

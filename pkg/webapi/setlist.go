@@ -103,9 +103,7 @@ func (s *Server) saveSetlistLocked(v setlistView) error {
 // sessionSetlistLocked writes the songs into the session being recorded,
 // which keeps the setlist it was recorded with.
 func (s *Server) sessionSetlistLocked() {
-	s.mu.Lock()
-	rec := s.rec
-	s.mu.Unlock()
+	rec := s.record.current()
 	if rec == nil || len(s.setlist.data.Songs) == 0 {
 		return
 	}
