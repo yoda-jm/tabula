@@ -10,6 +10,10 @@
   bottom of the screen, and the bar that slides through the sources stops
   before it. On a phone that bar shows the colours alone, not two letters of
   each name.
+- **A phone on its side** shows the mixer and the in-ear mix without
+  scrolling down, even in the little height an app's own browser leaves: the
+  menu is on one row, the buttons of a strip sit beside its fader, and *My
+  volume* and its mute stay in view.
 - **A much lighter page for phones**: a musician's phone downloads about
   90 KB instead of 660 KB, the engineer's about 150 KB. The pages for before
   the show follow in the background, so they open even if the Wi-Fi is lost

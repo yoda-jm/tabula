@@ -65,6 +65,12 @@ export function Nav({ role, page, strip }: { role: Role; page: Page; strip: Stri
             <span aria-hidden>▾</span>
           </button>
           <div className="nav-menu" id="nav-menu" hidden={!open}>
+            <section className="nav-show" aria-label="During the show">
+              <h2>During the show</h2>
+              {bar.map((n) => (
+                <MenuLink key={n.page} item={n} active={page === n.page} onOpen={() => setOpen(false)} />
+              ))}
+            </section>
             {more.map((g) => (
               <section key={g.title} aria-label={g.title}>
                 <h2>{g.title}</h2>

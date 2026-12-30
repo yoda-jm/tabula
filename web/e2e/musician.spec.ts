@@ -71,6 +71,17 @@ test("a musician connects a phone and changes their mix", async ({ browser }) =>
   await expect(mute).toHaveAttribute("aria-pressed", "true");
   await expect(desk.getByRole("button", { name: "Mute Vx Paul", exact: true })).toHaveAttribute("aria-pressed", "true");
 
+  // on its side, in the little height an app's own browser leaves: nothing to
+  // scroll down to, their volume and its mute in view
+  await page.setViewportSize({ width: 740, height: 250 });
+  await expect.poll(() => page.locator(".main").evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0);
+  for (const own of [fader(page, "My volume"), page.getByRole("button", { name: "Mute my mix" }), page.getByRole("button", { name: "Options" })]) {
+    await expect(own).toBeInViewport({ ratio: 1 });
+  }
+  expect((await fader(page, "My volume").boundingBox())!.height).toBeGreaterThan(120);
+  expect((await fader(page, SEND).boundingBox())!.height).toBeGreaterThan(120);
+  await page.setViewportSize(phone.viewport);
+
   // nobody else's mix, whatever the page would ask
   const status = (path: string, data: object) => page.request.post(new URL(path, link).href, { data }).then((r) => r.status());
   expect(await status("/api/set", { addr: "/ch/12/mix/01/level", value: 0.5 })).toBe(204);

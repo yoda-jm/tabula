@@ -100,6 +100,11 @@ On a phone, the banks scroll sideways:
 
 ![The mixer on a phone](img/mixer-phone.png)
 
+On a phone on its side, the mixer fits the height without scrolling down:
+SOLO and MUTE sit beside each fader, and all the pages are under **More**, the
+name of the current one next to it. On a screen lower than 340 pixels, the
+pans are only on the Channel page.
+
 **Your own layers.** **+ Layer** makes a bank of the strips you choose,
 whatever their kind (the singers' channels and their in-ear buses, the
 drums…), named as you like; it shows after the console's banks, its strips

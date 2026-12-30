@@ -143,6 +143,8 @@ The page is a small desk filling the phone's screen:
   source in its colour (and its name on a wide screen), with a frame around
   those in view: drag along it to slide through the sources. Swiping over the
   names and buttons scrolls too, but a swipe over a fader moves the fader.
+- On a phone on its side, everything fits the height: **MUTE** sits beside
+  each fader, and the mix's name and **Options** beside the bar.
 - Two linked channels (a stereo keyboard, two guitar mics) are one column:
   the console keeps the sends of a linked pair in step.
 - **★** keeps a source on the left (their own voice, the bass…), remembered

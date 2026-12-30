@@ -17,7 +17,7 @@ export function Scribble(props: {
   const color = useValue(props.colorAddr);
   const c = colourOf(color === undefined ? 0 : Number(color.value));
   const text = name ? prettyText(name.text) : "";
-  const cls = `scribble c-${c.name}${c.inverted ? " inv" : ""}${props.selected ? " selected" : ""}${props.large ? " large" : ""}`;
+  const cls = `scribble c-${c.name}${c.inverted ? " inv" : ""}${props.selected ? " selected" : ""}${props.large ? " large" : ""}${text ? "" : " unnamed"}`;
   const body = (
     <>
       <span className="scribble-label">{props.strip.label}</span>

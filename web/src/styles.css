@@ -2180,12 +2180,6 @@ button.iem-pan:disabled {
   width: calc(var(--iem-w) + 12px);
   border-color: var(--accent);
 }
-@media (max-height: 420px) {
-  /* a phone on its side: the page scrolls, and their mute stays in view, level with the sources' */
-  .iem-app .iem-master {
-    margin-bottom: 52px; /* the overview and its gap */
-  }
-}
 .iem-master-head {
   min-height: 46px;
   display: flex;
@@ -4880,5 +4874,347 @@ h2 .guided-crew {
   .nav-more-text {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+
+/*
+ * A phone on its side (an app's own browser can leave 250 px): the desks, the
+ * mixer (.desk .mixer) and the in-ear mix (.desk .iem), fit the height, and
+ * the page does not scroll down. The header takes one row, with the pages of
+ * the show in the menu, and the buttons of a strip sit beside its fader.
+ */
+.nav-show {
+  display: none;
+}
+@media (max-height: 420px) {
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .header > * {
+    flex: 1 0 100%; /* the banners */
+  }
+  .header .topbar {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 4px 8px;
+    padding: 3px 8px;
+  }
+  .header .brand,
+  .header .topbar-gap,
+  .header .undo-text {
+    display: none;
+  }
+  .header .pill:not(.readonly) {
+    flex: 1 1 60px;
+    max-width: max-content;
+    margin-right: auto;
+  }
+  .header .topbar .btn,
+  .header .btn.undo,
+  .header .pill,
+  .header .arm {
+    min-height: 34px;
+  }
+  .header .btn.undo {
+    min-width: 40px;
+  }
+  .header .nav {
+    flex: none;
+    max-width: 100%;
+    padding: 0 4px;
+  }
+  .header .nav-item {
+    min-height: 38px;
+    padding: 9px 10px 5px;
+  }
+  .nav.grouped > .nav-item:not(.active),
+  .header .nav-sub {
+    display: none; /* in the menu */
+  }
+  .nav-show {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .nav-show h2 {
+    grid-column: 1 / 4;
+  }
+  .header .nav-menu {
+    right: 4px;
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+  }
+
+  .desk {
+    --strip-w: 108px;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .desk .main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px max(8px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+  }
+  .iem-app.desk .main {
+    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+  }
+  .desk .main > .source {
+    display: none; /* on the other pages, and with the phone upright */
+  }
+  .desk .page {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+  }
+  .desk .banner {
+    margin: 0 0 4px;
+    padding: 4px 10px;
+  }
+
+  /* the mixer */
+  .desk .mixer-head {
+    flex-wrap: nowrap;
+    margin-bottom: 4px;
+  }
+  .desk .mixer-head .banks {
+    flex: 1 1 0;
+    padding-bottom: 0;
+    scrollbar-width: none;
+  }
+  .desk .mixer-tools {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding-bottom: 0;
+  }
+  .desk .tools-label {
+    display: none;
+  }
+  .desk .bank,
+  .desk .mixer-tools .btn,
+  .desk .layer-bar .btn {
+    min-height: 32px;
+    padding: 3px 8px;
+    white-space: nowrap;
+  }
+  .desk .btn.mute-group {
+    min-width: 30px;
+  }
+  .desk .layer-bar {
+    margin: 0 0 4px;
+    padding: 0;
+  }
+  .desk .strips {
+    flex: 1;
+    min-height: 125px;
+    padding-bottom: 0;
+  }
+  .desk .strip {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 3px;
+    padding: 3px;
+  }
+  .desk .strip > .scribble,
+  .desk .strip > .pan,
+  .desk .strip > .pan-slot {
+    grid-column: 1 / 3;
+  }
+  .desk .strip > .pan-slot {
+    height: 34px;
+  }
+  .desk .strip-fader {
+    grid-area: 3 / 1;
+    height: auto;
+    min-height: 0;
+  }
+  .desk .strip-fader .meter-slot {
+    padding: 15px 0; /* half the cap: level with the fader's travel */
+  }
+  .desk .strip-fader .fader {
+    --cap-h: 30px;
+  }
+  .desk .strip-fader .db {
+    position: absolute;
+    right: 3px;
+    width: 44px;
+    margin-top: 2px;
+    font-size: 0.75rem;
+  }
+  .desk .strip-buttons {
+    grid-area: 3 / 2;
+    align-self: end;
+  }
+  .desk .strip-buttons .btn {
+    min-width: 0;
+    min-height: 32px;
+    padding: 2px 0;
+    font-size: 0.7rem;
+    letter-spacing: 0;
+  }
+  .desk .strip .scribble,
+  .desk .iem-head .scribble,
+  .desk .iem-master-head {
+    min-height: 26px;
+    padding: 2px;
+  }
+  .desk .scribble-name {
+    display: block;
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+  .desk .scribble:not(.unnamed) .scribble-label,
+  .desk .scribble.unnamed .scribble-name {
+    display: none;
+  }
+  .desk .fader-mark:nth-child(8),
+  .desk .fader-mark:nth-child(10) {
+    display: none; /* -40 and -60: no room */
+  }
+
+  /* the in-ear mix: its name and Options beside the overview, my volume the whole height */
+  .desk .iem {
+    flex: 1;
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) 34px;
+    gap: 0 8px;
+    height: auto;
+    min-height: 180px;
+  }
+  .desk .iem-bar,
+  .desk .iem-desk,
+  .desk .iem-sources {
+    display: contents;
+  }
+  .desk .iem > .banner {
+    grid-area: 1 / 1 / 2 / 4;
+  }
+  .desk .iem-strips {
+    grid-area: 2 / 1 / 3 / 4;
+    margin-bottom: 4px;
+  }
+  .desk .iem-master {
+    grid-area: 1 / 4 / 4 / 5;
+  }
+  .desk .iem-bar h2 {
+    grid-area: 3 / 1;
+    align-self: center;
+    max-width: 7rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 1rem;
+  }
+  .desk .iem-bar .muted,
+  .desk .iem-bar .topbar-gap {
+    display: none;
+  }
+  .desk .iem-overview {
+    grid-area: 3 / 2;
+    height: auto;
+  }
+  .desk .iem-bar .btn {
+    grid-area: 3 / 3;
+  }
+  /* over the sources, not above them */
+  .desk .iem-options {
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    right: 98px;
+    bottom: 38px;
+    max-height: calc(100% - 38px);
+    overflow-y: auto;
+  }
+  .desk .iem-strip {
+    gap: 3px;
+    padding: 3px;
+  }
+  .desk .iem-strip:not(.iem-master) {
+    width: var(--strip-w);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .desk .iem-head {
+    grid-column: 1 / 3;
+  }
+  .desk .iem-strip:not(.iem-master) .iem-fader {
+    grid-area: 2 / 1 / 5 / 2;
+  }
+  .desk .iem-strip:not(.iem-master) .iem-pan {
+    grid-area: 2 / 2;
+    height: 34px;
+    min-width: 0;
+  }
+  .desk .iem-strip:not(.iem-master) .db {
+    grid-area: 3 / 2;
+    align-self: end;
+  }
+  .desk .iem-strip:not(.iem-master) .mute {
+    grid-area: 4 / 2;
+  }
+  .desk .iem-fader,
+  .desk .iem-fader .fader {
+    --cap-h: 34px;
+    min-height: 0;
+  }
+  .desk .iem .btn.mute {
+    min-width: 0;
+    min-height: 38px;
+    padding: 2px 0;
+    font-size: 0.75rem;
+  }
+  /* the engineer picks the bus where a musician reads its name */
+  .desk .mix {
+    position: relative;
+  }
+  .desk .mix.picked .mix-picker {
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    bottom: 0;
+    width: 7rem;
+    margin: 0;
+  }
+  .desk .mix.picked .mix-picker > span {
+    position: absolute; /* for screen readers */
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .desk .mix.picked .mix-picker .select {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    min-height: 0;
+    padding: 2px 6px;
+  }
+  .desk .mix.picked .iem-bar h2 {
+    width: 7rem;
+    visibility: hidden;
+  }
+}
+@media (max-height: 420px) and (max-width: 780px) {
+  .header .arm-action {
+    display: none; /* the state alone, still the button */
+  }
+}
+@media (max-height: 339px) {
+  .desk .strip > .pan,
+  .desk .strip > .pan-slot {
+    display: none; /* on the Channel page */
   }
 }
