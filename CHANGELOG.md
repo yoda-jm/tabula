@@ -43,6 +43,9 @@
   a value one position away from what tabula sent.
 
 ### Fixes
+- **Fixed: empty pages in browsers from before Safari 15.4 or Chrome 92**:
+  the Access page opened for a tablet, the Access page once a device had
+  used its code, and the guided soundcheck.
 - **Two actions at the same moment**, from two devices for instance:
   - a recording started while the last one is being stopped waits for the
     card, instead of opening it a second time (it could be recorded
