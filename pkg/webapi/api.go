@@ -18,7 +18,6 @@ import (
 	"github.com/yoda-jm/tabula/pkg/console"
 	"github.com/yoda-jm/tabula/pkg/osc"
 	"github.com/yoda-jm/tabula/pkg/schema"
-	"github.com/yoda-jm/tabula/pkg/session"
 	"github.com/yoda-jm/tabula/pkg/state"
 )
 
@@ -45,12 +44,7 @@ type Server struct {
 	schemaJSON []byte
 
 	sessionsDir  string
-	rec          *session.Recorder
-	recStarting  chan struct{} // a recording being started, closed once it is (sessions.go)
-	recordErr    string
-	replayCancel context.CancelFunc
-	replayOf     string
-	replayAt     float64
+	record       recordState // the recording and the replay to the console (recordstate.go)
 	recordOnSync bool
 
 	acc           access
@@ -77,7 +71,6 @@ type Server struct {
 	patchlist patchlistState // patchlist.go
 	check     checkState     // check.go
 	usb       usbState       // usb.go
-	backup    usbBackupState // usbbackup.go
 	home      homeState      // takehome.go
 	cmp       compressState  // compress.go
 
@@ -206,7 +199,7 @@ func (s *Server) connectTo(addr string) error {
 		s.publishStatus()
 		s.hub.publish("resync", json.RawMessage(`{}`))
 		s.mu.Lock()
-		auto, rec := s.recordOnSync, s.rec
+		auto, rec := s.recordOnSync, s.record.current()
 		s.mu.Unlock()
 		switch {
 		case rec != nil: // started without the console (the audio alone)
@@ -278,9 +271,7 @@ func (s *Server) mirrorNow() *state.Store {
 
 func (s *Server) closeLocked() {
 	s.endRecordingLocked()
-	if s.replayCancel != nil {
-		s.replayCancel()
-	}
+	s.record.stopReplay()
 	if s.cancel != nil {
 		s.cancel()
 		s.cancel = nil

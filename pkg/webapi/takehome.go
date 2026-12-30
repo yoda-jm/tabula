@@ -292,11 +292,8 @@ func (s *Server) copySession(w http.ResponseWriter, r *http.Request) {
 	for _, f := range files {
 		total += f.Size
 	}
-	s.mu.Lock()
-	recording := s.rec != nil
-	s.mu.Unlock()
 	v := &copyView{Session: ses.Name(), Disk: disk.Path, Folder: dest, FLAC: req.FLAC, Total: total, Of: len(files),
-		State: copyRunning, Recording: recording, Started: time.Now()}
+		State: copyRunning, Recording: s.record.current() != nil, Started: time.Now()}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.home.mu.Lock()
 	if c := s.home.copy; c != nil && c.State == copyRunning {

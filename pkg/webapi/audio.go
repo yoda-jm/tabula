@@ -198,15 +198,17 @@ func (s *Server) tickAudio(rec *session.Recorder) {
 	}
 }
 
-// detachLocked takes the recording off the server, to be ended with
-// endRecording. From now until its files are finished the session still
+// detachLocked takes the recording that runs off the server, to be ended
+// with endRecording; nil when none runs. From now until its files are finished the session still
 // counts as being recorded (activity.writes) and its capture as holding the
 // card (audioState.ending). It returns the end of the recording before it,
 // to wait for, nil if none; done is closed once this one is finished.
 func (s *Server) detachLocked() (rec *session.Recorder, c *audio.Capture, prev, done chan struct{}) {
 	done = make(chan struct{})
-	rec = s.rec
-	s.rec = nil
+	rec = s.record.take()
+	if rec == nil {
+		return nil, nil, nil, nil
+	}
 	c, prev = s.audio.detach(done)
 	s.stopUSBBackupLocked()
 	s.act.recordingStopped(filepath.Base(rec.Dir()))
@@ -246,7 +248,7 @@ func (s *Server) endRecording(rec *session.Recorder, c *audio.Capture) (*audio.S
 // background, as that takes seconds and every request needs s.mu; see
 // audioState.ending.
 func (s *Server) endRecordingLocked() {
-	if s.rec == nil || !s.rec.Attached() { // the audio alone goes on: a console joins it once synced
+	if rec := s.record.current(); rec == nil || !rec.Attached() { // the audio alone goes on: a console joins it once synced
 		return
 	}
 	rec, c, prev, done := s.detachLocked() // before the console link closes: the USB backup is stopped through it

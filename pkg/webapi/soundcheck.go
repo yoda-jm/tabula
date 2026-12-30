@@ -29,9 +29,7 @@ const routswitch = "/config/routing/routswitch"
 // routingSwitch is what a soundcheck's replay neither restores nor replays.
 func routingSwitch(path string) bool { return path == "/config/routing" || path == routswitch }
 
-// soundcheckState is the soundcheck running with a replay (under Server.mu).
 type soundcheckState struct {
-	on   bool                           // the tracks play with the replay
 	sink func() (io.WriteCloser, error) // tests, before tabula serves: replaces the player program
 }
 
@@ -110,9 +108,7 @@ func (sc *soundcheck) start() error {
 	}
 	sc.pb = pb
 	started := time.Now()
-	sc.s.mu.Lock()
-	sc.s.sc.on = true
-	sc.s.mu.Unlock()
+	sc.s.record.setReplayAudio(true)
 	sc.s.log.Info("virtual soundcheck: playing", "session", sc.ses.Name(), "from", sc.from, "player", pb.Command())
 	go func() { // the progress goes on between the changes; a player that fails ends the replay
 		t := time.NewTicker(500 * time.Millisecond)
@@ -125,9 +121,7 @@ func (sc *soundcheck) start() error {
 				}
 				return
 			case <-t.C:
-				sc.s.mu.Lock()
-				sc.s.replayAt = max(sc.s.replayAt, sc.from+time.Since(started).Seconds())
-				sc.s.mu.Unlock()
+				sc.s.record.replayReaches(sc.from+time.Since(started).Seconds(), false)
 				sc.s.publishRecord()
 			}
 		}
@@ -151,9 +145,7 @@ func (sc *soundcheck) finish(ctx context.Context, err error) error {
 			err = fmt.Errorf("virtual soundcheck: %w", perr)
 		}
 	}
-	sc.s.mu.Lock()
-	sc.s.sc.on = false
-	sc.s.mu.Unlock()
+	sc.s.record.setReplayAudio(false)
 	if sc.routed >= 0 { // put back even if writes were disarmed meanwhile: the stage must be heard again
 		if rerr := sc.c.SetAs(routswitch, osc.Int(sc.routed), console.OriginLocal, true); rerr != nil {
 			sc.s.log.Error("virtual soundcheck: the inputs stay on the card", "err", rerr)
