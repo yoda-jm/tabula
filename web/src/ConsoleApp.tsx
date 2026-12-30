@@ -3,6 +3,7 @@ import { MarkerButton } from "./components/Marker";
 import { Loaded } from "./components/Loaded";
 import { LocalBand } from "./components/LocalBand";
 import { Nav } from "./components/Nav";
+import { SourceLink } from "./components/SourceLink";
 import { ArmControl, AudioBanner, ConnectionPill, RecIndicator, StreamBanner, Toasts, UndoButtons, UpdateBanner } from "./components/shell";
 import type { Role } from "./lib/api";
 import { api } from "./lib/api";
@@ -133,6 +134,11 @@ export function ConsoleApp({ role }: { role: Role }) {
           <ConnectPage />
         ) : (
           <MixerPage selected={strip.path} onSelect={select} />
+        )}
+        {!engineer && (
+          <p className="muted">
+            <SourceLink />
+          </p>
         )}
       </main>
       <Toasts />

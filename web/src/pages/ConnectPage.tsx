@@ -3,6 +3,7 @@
 // can replace it at any time. Both end a running recording: asked first.
 
 import { useEffect, useState } from "react";
+import { SourceLink } from "../components/SourceLink";
 import { ConfirmDialog } from "../components/shell";
 import type { About, Discovered } from "../lib/api";
 import { api } from "../lib/api";
@@ -219,6 +220,10 @@ function AboutCard() {
         <dt>GUI</dt>
         <dd>
           <code>{about.listen}</code>
+        </dd>
+        <dt>Licence</dt>
+        <dd>
+          <SourceLink />
         </dd>
       </dl>
     </section>

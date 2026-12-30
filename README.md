@@ -163,4 +163,10 @@ Reports from a real console or a remote app are as welcome as code: see
 
 tabula is free software under the [GNU AGPL, version 3 or later](LICENSE).
 The ffmpeg in the macOS and Windows archives has its own licence, the LGPL
-(`FFMPEG-NOTICE.txt`, next to it).
+(`FFMPEG-NOTICE.txt`, next to it). The licences of what tabula contains
+(React, `qrcode-generator`, Vite, Go) are in
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+The protocol work relies on Patrick-Gilles Maillot's *Unofficial X32/M32 OSC
+Remote Protocol* and his [X32 tools](https://github.com/pmaillot/X32-Behringer)
+(GNU GPL, version 3 or later): thank you.
