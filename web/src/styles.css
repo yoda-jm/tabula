@@ -2228,11 +2228,17 @@ button.iem-pan:disabled {
   overflow: hidden;
 }
 .iem-cell span {
+  display: none; /* a phone has room for two letters of a name: the colours alone */
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: clip;
   padding: 0 1px 2px;
+}
+@media (min-width: 1200px) {
+  .iem-cell span {
+    display: block;
+  }
 }
 .iem-cell.c-OFF {
   --sc: #2b2f39;

@@ -55,6 +55,7 @@ test("a musician connects a phone and changes their mix", async ({ browser }) =>
   const master = (await page.locator(".iem-master").boundingBox())!;
   expect(bar.x + bar.width).toBeLessThan(master.x);
   expect(master.y + master.height).toBeCloseTo(bar.y + bar.height, 0);
+  await expect(page.locator(".iem-cell span").first()).toBeHidden(); // colours alone: no room for the names
 
   // the mix is theirs: the engineer sees it change, from the console
   const before = await fader(page, SEND).getAttribute("aria-valuetext");
@@ -63,6 +64,7 @@ test("a musician connects a phone and changes their mix", async ({ browser }) =>
   const after = (await fader(page, SEND).getAttribute("aria-valuetext"))!;
   await desk.goto(`${ENGINEER}/#/mix/1`);
   await expect(fader(desk, SEND)).toHaveAttribute("aria-valuetext", after);
+  await expect(desk.locator(".iem-cell span").first()).toBeVisible(); // the names, on a wide screen
 
   const mute = page.getByRole("button", { name: "Mute Vx Paul", exact: true });
   await mute.tap();
