@@ -2,6 +2,8 @@ package webapi
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -66,12 +68,14 @@ func TestCaptureOfItsRecording(t *testing.T) {
 
 // TestCardTogether: recordings, the monitor, tests of the input and pages
 // reading, all at once: no deadlock, no race (-race), and the card is free
-// at the end.
+// at the end. The calls go straight to the handler: through the network they
+// would use up the ports of a Mac.
 func TestCardTogether(t *testing.T) {
 	old := testFor
 	testFor = 20 * time.Millisecond
 	t.Cleanup(func() { testFor = old })
 	api, ts := cueServer(t)
+	h := api.Handler(http.NotFoundHandler())
 	stop := time.Now().Add(1500 * time.Millisecond)
 	var wg sync.WaitGroup
 	loop := func(calls ...func()) {
@@ -81,10 +85,19 @@ func TestCardTogether(t *testing.T) {
 			}
 		})
 	}
-	call := func(path, body string) func() {
-		return func() { request(t, http.MethodPost, ts.URL+path, body) }
+	send := func(method, path, body string) func() {
+		return func() {
+			req := httptest.NewRequest(method, "http://127.0.0.1:8033"+path, strings.NewReader(body))
+			req.RemoteAddr = "127.0.0.1:50000"
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, req)
+			if w.Code == http.StatusForbidden || w.Code == http.StatusNotFound {
+				t.Errorf("%s %s: %d", method, path, w.Code)
+			}
+		}
 	}
-	get := func(path string) func() { return func() { request(t, http.MethodGet, ts.URL+path, ``) } }
+	call := func(path, body string) func() { return send(http.MethodPost, path, body) }
+	get := func(path string) func() { return send(http.MethodGet, path, ``) }
 	loop(call("/api/record/start", ``), call("/api/record/stop", ``))
 	loop(call("/api/record/stop", ``), call("/api/record/start", ``))
 	loop(call("/api/cue/monitor", `{"on":true}`), call("/api/cue/monitor", `{"on":false}`))
