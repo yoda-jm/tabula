@@ -36,7 +36,7 @@ import { PatchListEditor } from "./PatchListPage";
 import { PlayRoutingNote, RecordPage } from "./RecordPage";
 import { RoutingPage } from "./RoutingPage";
 import { SceneSafes, SnippetFilters } from "./Safes";
-import { SceneFiles } from "./SceneFiles";
+import { Changes, SceneFiles } from "./SceneFiles";
 import { SetlistCard } from "./Setlist";
 import { TakeHome } from "./TakeHome";
 import { ScenesPage } from "./ScenesPage";
@@ -170,6 +170,18 @@ describe("pages", () => {
     expect(render(<SceneSafes slot={1} />)).toContain("Routing");
     expect(render(<SnippetFilters slot={0} />)).toContain("Vx Theo"); // strips show their names
     render(<SceneFiles />);
+    const same = { file: "demo.scn", lines: 2117, changes: [] };
+    expect(render(<Changes changes={same} />)).toContain("Nothing changes");
+    const some = {
+      ...same,
+      changes: [
+        { addr: "/ch/12/mix/on", before: "ON", after: "OFF" },
+        { addr: "/headamp/000/phantom", before: "OFF", after: "ON" },
+      ],
+      skipped: ["/no/such/node 1"],
+    };
+    const told = render(<Changes changes={some} />).replace(/<!-- -->/g, "");
+    for (const what of ["2 settings will change", "+48 V turned on", "Ch 12 Vx Theo", "1 line will be skipped"]) expect(told).toContain(what);
     const init = render(<InitConsole />);
     for (const what of ["Initialize the console…", "Erase the show…", "Erase the presets…"]) expect(init).toContain(what);
     render(<UsbPage />);
