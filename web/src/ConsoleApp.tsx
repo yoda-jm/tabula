@@ -75,7 +75,7 @@ export function ConsoleApp({ role }: { role: Role }) {
   const strip = stripByPath(selected) ?? stripByPath("/ch/01")!;
 
   return (
-    <div className="app">
+    <div className={"app" + (page === "mixer" || page === "mix" ? " desk" : "")}>
       <div className="header">
         <header className="topbar">
           <a className="brand" href="#/mixer" aria-label="tabula: mixer" title={status.version ? `tabula ${status.version}` : undefined}>
@@ -136,7 +136,7 @@ export function ConsoleApp({ role }: { role: Role }) {
           <MixerPage selected={strip.path} onSelect={select} />
         )}
         {!engineer && (
-          <p className="muted">
+          <p className="muted source">
             <SourceLink />
           </p>
         )}

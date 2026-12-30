@@ -35,7 +35,7 @@ const CONFIG_NODES = SOURCES.map((s) => s.path + "/config");
 export function MusicianApp() {
   const who = useAccess();
   return (
-    <div className="app iem-app">
+    <div className="app iem-app desk">
       <StreamBanner />
       <UpdateBanner />
       <main className="main">
@@ -79,7 +79,7 @@ export function MixPage({ bus }: { bus?: number }) {
   const active = useWakeLock(awake);
   if (!schema) return <p className="banner">Loading…</p>;
   return (
-    <div className="page mix">
+    <div className={"page mix" + (engineer && n ? " picked" : "")}>
       {engineer && <BusPicker bus={n} />}
       <NotConnected />
       {n ? (

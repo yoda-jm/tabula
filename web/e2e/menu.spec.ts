@@ -27,6 +27,24 @@ test("the pages of the show are one tap away on a phone", async ({ page }) => {
   await expect(page.getByRole("link", { name: /^Routing/ })).toBeHidden(); // the menu closed
 });
 
+// A phone on its side, in the little height an app's own browser leaves.
+test("the mixer fits a phone on its side", async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 250 });
+  await open(page);
+  const over = () => page.locator("html, .main").evaluateAll((all) => Math.max(...all.map((e) => e.scrollHeight - e.clientHeight)));
+  await expect(page.getByRole("slider", { name: "Ch 01 fader" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: /^Mute Ch 01/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: /^Solo Ch 01/ })).toBeInViewport({ ratio: 1 });
+  expect((await page.getByRole("slider", { name: "Ch 01 fader" }).boundingBox())!.height).toBeGreaterThan(100);
+  expect(await over()).toBe(0);
+  // the pages of the show are in the menu
+  await pick(page, /^In-ears/);
+  await page.getByRole("combobox", { name: "In-ear mix" }).selectOption({ label: "Bus 1 — Theo IEM" });
+  await expect(page.getByRole("slider", { name: "My volume" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Mute my mix" })).toBeInViewport({ ratio: 1 });
+  expect(await over()).toBe(0);
+});
+
 // Wi-Fi lost, or tabula updated (the files of the old version gone): a page
 // left open for a while has them all already.
 test("a page open for a moment needs no file any more", async ({ page }) => {
