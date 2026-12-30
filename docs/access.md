@@ -137,12 +137,12 @@ The page is a small desk filling the phone's screen:
 - The faders move by dragging anywhere along them, never jumping to the
   finger, so a tap on stage does not blast the mix; a longer travel means
   finer steps.
-- **My volume**, always on the right, is the fader and mute of their bus,
-  with its meter.
-- The bar at the bottom shows every source in its colour, with a frame
-  around those in view: drag along it to slide through the sources. Swiping
-  over the names and buttons scrolls too, but a swipe over a fader moves the
-  fader.
+- **My volume**, always on the right and down to the bottom of the screen, is the
+  fader and mute of their bus, with its meter.
+- The bar under the sources, which stops before **My volume**, shows every
+  source in its colour (and its name on a wide screen), with a frame around
+  those in view: drag along it to slide through the sources. Swiping over the
+  names and buttons scrolls too, but a swipe over a fader moves the fader.
 - Two linked channels (a stereo keyboard, two guitar mics) are one column:
   the console keeps the sends of a linked pair in step.
 - **★** keeps a source on the left (their own voice, the bass…), remembered
