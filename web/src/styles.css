@@ -1929,7 +1929,7 @@ div.scribble {
   accent-color: var(--accent);
 }
 
-/* the desk: as tall as the screen allows, the bar at the bottom */
+/* the desk, as tall as the screen allows: the sources over their bar, and my volume beside both */
 .iem {
   --iem-w: 78px;
   display: flex;
@@ -2000,11 +2000,18 @@ div.scribble {
   flex: 1;
   min-height: 0;
   display: flex;
+  gap: 10px;
+}
+.iem-sources {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
 }
 .iem-strips {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
   display: flex;
   gap: 4px;
   overflow-x: auto;
@@ -2172,6 +2179,12 @@ button.iem-pan:disabled {
 .iem-master {
   width: calc(var(--iem-w) + 12px);
   border-color: var(--accent);
+}
+@media (max-height: 420px) {
+  /* a phone on its side: the page scrolls, and their mute stays in view, level with the sources' */
+  .iem-app .iem-master {
+    margin-bottom: 52px; /* the overview and its gap */
+  }
 }
 .iem-master-head {
   min-height: 46px;

@@ -6,6 +6,9 @@
 - **The menu is grouped by moment of the show**: the nine pages used while
   it runs stay in the bar, one tap away (on a phone too, in two rows, with
   nothing to scroll); the others are under **More**.
+- **My volume stands apart on the musician's page**: it goes down to the
+  bottom of the screen, and the bar that slides through the sources stops
+  before it.
 - **A much lighter page for phones**: a musician's phone downloads about
   90 KB instead of 660 KB, the engineer's about 150 KB. The pages for before
   the show follow in the background, so they open even if the Wi-Fi is lost

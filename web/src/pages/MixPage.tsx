@@ -1,9 +1,9 @@
 // A musician's in-ear mix, made for a phone on stage: a small desk of tall
 // faders, one per source sending to their bus (channels, aux inputs, FX
 // returns; a linked pair is one), with its name, colour and meter, their own
-// bus volume fixed on the right, and an overview at the bottom to slide
-// through the sources without touching a fader. A musician's QR code
-// opens this page only; the engineer sees any bus's mix as the musician does
+// bus volume fixed on the right, as tall as the desk, and an overview under
+// the sources to slide through them without touching a fader. A musician's QR
+// code opens this page only; the engineer sees any bus's mix as the musician does
 // (#/mix/3).
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -176,21 +176,23 @@ function BusMix({ bus, awake }: { bus: number; awake: Awake }) {
           <WakeLockToggle {...awake} />
           {who?.role === "musician" && <Leave name={who.name} />}
           <p className="muted">
-            Drag a fader anywhere along it: it never jumps to your finger. Slide through the sources with the bar at the bottom. ★ keeps a source on the left.
+            Drag a fader anywhere along it: it never jumps to your finger. Slide through the sources with the bar under them. ★ keeps a source on the left.
           </p>
         </div>
       )}
       {status.connected && !can && <ReadOnlyNote role={who?.role} canWrite={who?.musicians_can_write} />}
       <div className="iem-desk">
-        <div className="iem-strips" ref={strips}>
-          {sources.map((s) => (
-            <SourceStrip key={s.strip.path} source={s} bus={target} stereo={stereo} pinned={pins.includes(s.strip.path)} onPin={() => togglePin(s.strip.path)} />
-          ))}
-          {!sources.length && <p className="muted iem-empty">No named source sends to this mix: Options → Show unnamed sources.</p>}
+        <div className="iem-sources">
+          <div className="iem-strips" ref={strips}>
+            {sources.map((s) => (
+              <SourceStrip key={s.strip.path} source={s} bus={target} stereo={stereo} pinned={pins.includes(s.strip.path)} onPin={() => togglePin(s.strip.path)} />
+            ))}
+            {!sources.length && <p className="muted iem-empty">No named source sends to this mix: Options → Show unnamed sources.</p>}
+          </div>
+          <Overview sources={sources} bus={target} scroller={strips} />
         </div>
         <MasterStrip buses={buses} />
       </div>
-      <Overview sources={sources} bus={target} scroller={strips} />
     </div>
   );
 }
@@ -426,7 +428,7 @@ function MuteButton({ addr, also = [], label }: { addr: string; also?: string[];
 }
 
 /**
- * Overview is the bar under the desk: every source as a block of its colour,
+ * Overview is the bar under the sources: every source as a block of its colour,
  * and a window on the ones in view. Dragging along it slides the desk, so the
  * faders are never touched by a swipe meant to scroll.
  */

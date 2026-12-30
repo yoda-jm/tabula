@@ -49,6 +49,13 @@ test("a musician connects a phone and changes their mix", async ({ browser }) =>
   expect(files.filter((f) => f.endsWith(".js"))).toHaveLength(1); // nor the console's pages to download
   await expect(desk.getByText(/connected at/)).toBeVisible();
 
+  // two zones: the bar that slides through the sources stops before their own
+  // volume, which goes down as far as the bar
+  const bar = (await page.locator(".iem-overview").boundingBox())!;
+  const master = (await page.locator(".iem-master").boundingBox())!;
+  expect(bar.x + bar.width).toBeLessThan(master.x);
+  expect(master.y + master.height).toBeCloseTo(bar.y + bar.height, 0);
+
   // the mix is theirs: the engineer sees it change, from the console
   const before = await fader(page, SEND).getAttribute("aria-valuetext");
   await drag(page, SEND, 80);
