@@ -129,8 +129,9 @@ func (s *Server) runCheck(r *http.Request, hours float64) checkView {
 	power, sleep, devices := s.host()
 	st := s.status()
 	s.mu.Lock()
-	mirror, cfg, dir := s.mirror, s.audio.cfg.Normalized(), s.sessionsDir
+	mirror, dir := s.mirror, s.sessionsDir
 	s.mu.Unlock()
+	cfg := s.audio.config()
 	if !st.Connected {
 		mirror = nil
 	}

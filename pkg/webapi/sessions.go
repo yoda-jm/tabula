@@ -55,9 +55,10 @@ func (s *Server) SetSessionsDir(dir string) {
 func (s *Server) recordStatus() recordView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	cfg := s.audio.config()
 	v := recordView{Replaying: s.replayCancel != nil, ReplayOf: s.replayOf, ReplayAt: s.replayAt, ReplayAudio: s.sc.on,
-		Error: s.recordErr, Audio: publicAudio(s.audioStatusLocked()), USB: s.backup.view}
-	v.USB.On, v.AudioOn = s.audio.cfg.USBBackup, s.audio.cfg.Enabled
+		Error: s.recordErr, Audio: publicAudio(s.audio.status()), USB: s.backup.view}
+	v.USB.On, v.AudioOn = cfg.USBBackup, cfg.Enabled
 	if s.rec != nil {
 		m := s.rec.Meta()
 		v.Recording, v.Name, v.Meta, v.NoConsole = true, filepath.Base(s.rec.Dir()), &m, !s.rec.Attached()
@@ -93,15 +94,16 @@ func (s *Server) StartRecording(note string) (err error) {
 	}
 	s.audio.probeMu.Lock() // see audioState.probeMu
 	defer s.audio.probeMu.Unlock()
+	audioOn := s.audio.config().Enabled
 	s.mu.Lock()
 	console := s.mirror != nil && !s.connecting
-	if console || s.audio.cfg.Enabled {
+	if console || audioOn {
 		s.mu.Unlock()
 		s.yieldMonitor() // listening without recording: the recording takes the card (cue.go)
 		s.mu.Lock()
 		console = s.mirror != nil && !s.connecting // it may have gone meanwhile
 	}
-	if !console && !s.audio.cfg.Enabled {
+	if !console && !audioOn {
 		s.mu.Unlock()
 		return errors.New("not connected (or still syncing), and the audio tracks are off: nothing to record")
 	}
@@ -116,7 +118,7 @@ func (s *Server) StartRecording(note string) (err error) {
 	if console {
 		mirror, consoleName = s.mirror, consoleNameOf(s.client.Status())
 	}
-	dir, cfg, source := s.sessionsDir, s.audio.cfg.Normalized(), s.audio.source
+	dir, cfg := s.sessionsDir, s.audio.config()
 	starting := make(chan struct{})
 	s.recStarting = starting
 	s.mu.Unlock()
@@ -135,7 +137,7 @@ func (s *Server) StartRecording(note string) (err error) {
 	var c *audio.Capture
 	var failed *audio.Status
 	if err == nil && cfg.Enabled {
-		c, failed = s.startCapture(cfg, rec, mirror, source)
+		c, failed = s.startCapture(cfg, rec, mirror)
 	}
 
 	s.mu.Lock()
@@ -154,7 +156,7 @@ func (s *Server) StartRecording(note string) (err error) {
 	s.rec, s.recordErr = rec, ""
 	s.act.recordingRuns(filepath.Base(rec.Dir()))
 	s.log.Info("recording", "session", rec.Dir())
-	s.useCaptureLocked(c, failed)
+	s.audio.attach(rec, c, failed)
 	s.startUSBBackupLocked(rec)
 	s.mu.Unlock()
 	s.noteCapture(rec, cfg, c, failed)
@@ -202,10 +204,7 @@ func (s *Server) joinConsole(rec *session.Recorder) {
 // at the start), else as soon as the console is synced (-record).
 func (s *Server) RecordAtStart() {
 	s.RecordOnSync(true)
-	s.mu.Lock()
-	audioOn := s.audio.cfg.Enabled
-	s.mu.Unlock()
-	if !audioOn {
+	if !s.audio.config().Enabled {
 		return
 	}
 	go func() {
@@ -249,9 +248,8 @@ func (s *Server) StopRecording() error {
 		s.mu.Lock()
 	}
 	if s.rec == nil {
-		ending := s.audio.ending
 		s.mu.Unlock()
-		if ending != nil {
+		if ending := s.audio.lastEnding(); ending != nil {
 			<-ending
 		}
 		return nil
@@ -263,11 +261,7 @@ func (s *Server) StopRecording() error {
 	}
 	s.log.Info("recording stopped", "session", rec.Dir())
 	last, err := s.endRecording(rec, c)
-	if last != nil {
-		s.mu.Lock()
-		s.audio.last = last
-		s.mu.Unlock()
-	}
+	s.audio.setLast(last)
 	close(done)
 	s.resumeMonitor()
 	return err

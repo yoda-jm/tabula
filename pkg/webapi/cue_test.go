@@ -144,7 +144,7 @@ func TestCueMonitor(t *testing.T) {
 	if v.Source != "" || v.Monitor {
 		t.Errorf("monitor off: %+v", v)
 	}
-	if api.cue.mon != nil {
+	if api.cue.monitor() != nil {
 		t.Error("the monitor is kept")
 	}
 }

@@ -37,20 +37,59 @@ import (
 // (audio.Tap); one that does not keep up loses audio, the recording never
 // waits for it.
 
+// cueState has a lock of its own, as audioState does: it may be taken with
+// Server.mu held, and nothing of the Server but activity is called with it.
 type cueState struct {
+	sink func() (io.WriteCloser, error) // tests, before tabula serves: replaces the laptop's player
+	// laptopMu is held while the laptop's player is started, replaced or
+	// stopped, taken before mu: two choices at once would each start
+	// one, and the first would play on with nothing to stop it.
+	laptopMu sync.Mutex
+
+	mu  sync.Mutex
 	mon *audio.Capture // the monitor: the card captured, nothing written
 	// resume: the monitor gave the card to a recording, it starts again
 	// once the recording is over
 	resume bool
 	closed bool // tabula is ending: no monitor any more
 	laptop *cueLaptop
-	// laptopMu is held while the laptop's player is started, replaced or
-	// stopped, taken before Server.mu: two choices at once would each start
-	// one, and the first would play on with nothing to stop it.
-	laptopMu sync.Mutex
 	// streams is how many browsers listen now
 	streams int
-	sink    func() (io.WriteCloser, error) // tests: replaces the laptop's player
+}
+
+// monitor is the capture that writes nothing, nil when it was not started.
+func (q *cueState) monitor() *audio.Capture {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.mon
+}
+
+// yield takes the monitor off, for a recording to have its card: it is the
+// caller's to stop, and starts again after the recording.
+func (q *cueState) yield() *audio.Capture {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	m := q.mon
+	if !running(m) {
+		return nil
+	}
+	q.mon, q.resume = nil, true
+	return m
+}
+
+// off takes the monitor off for good: it is the caller's to stop.
+func (q *cueState) off() *audio.Capture {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	m := q.mon
+	q.mon, q.resume = nil, false
+	return m
+}
+
+func (q *cueState) listener(n int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.streams += n
 }
 
 // cueLaptop plays channels on this machine's output.
@@ -117,14 +156,14 @@ func running(c *audio.Capture) bool {
 	}
 }
 
-// cueSourceLocked is the capture CUE listens to: the recording's while it
+// cueSource is the capture CUE listens to: the recording's while it
 // runs, else the monitor's; nil when the card is not captured.
-func (s *Server) cueSourceLocked() (*audio.Capture, string) {
-	if c := s.audio.cap; running(c) && c.Status().State != audio.Failed {
+func (s *Server) cueSource() (*audio.Capture, string) {
+	if _, c := s.audio.current(); running(c) && c.Status().State != audio.Failed {
 		return c, cueRecording
 	}
-	if running(s.cue.mon) {
-		return s.cue.mon, cueMonitor
+	if m := s.cue.monitor(); running(m) {
+		return m, cueMonitor
 	}
 	return nil, ""
 }
@@ -157,9 +196,9 @@ type cueView struct {
 }
 
 func (s *Server) cueView() cueView {
-	s.mu.Lock()
-	cfg, mirror := s.audio.cfg.Normalized(), s.mirror
-	c, src := s.cueSourceLocked()
+	cfg, mirror := s.audio.config(), s.mirrorNow()
+	c, src := s.cueSource()
+	s.cue.mu.Lock()
 	v := cueView{Source: src, Monitor: running(s.cue.mon) || s.cue.resume, Enabled: cfg.Enabled,
 		Channels: cfg.Channels, Rate: cfg.Rate, Listeners: s.cue.streams}
 	if m := s.cue.mon; m != nil && !running(m) {
@@ -170,7 +209,7 @@ func (s *Server) cueView() cueView {
 		v.Laptop = cueLaptopView{Channels: l.chans, Playing: l.playing, Error: l.err}
 		l.mu.Unlock()
 	}
-	s.mu.Unlock()
+	s.cue.mu.Unlock()
 	v.Laptop.Device = listenDevice(cfg.Recorder)
 	if c != nil {
 		st := c.Status()
@@ -216,7 +255,7 @@ func (s *Server) cueMonitor(w http.ResponseWriter, r *http.Request) {
 func (s *Server) startMonitor() (int, error) {
 	s.audio.probeMu.Lock() // a recording starting holds it: one opens the card at a time
 	defer s.audio.probeMu.Unlock()
-	s.mu.Lock()
+	s.cue.mu.Lock()
 	busy := ""
 	switch {
 	case s.cue.closed:
@@ -224,26 +263,26 @@ func (s *Server) startMonitor() (int, error) {
 	case s.act.isRecording():
 		// CUE listens to the recording's capture: the monitor waits for it
 		s.cue.resume = true
-		s.mu.Unlock()
+		s.cue.mu.Unlock()
 		return 0, nil
 	case s.act.inputTested():
 		busy = "the audio input is being tested: try again in a few seconds"
 	case running(s.cue.mon):
-		s.mu.Unlock()
+		s.cue.mu.Unlock()
 		return 0, nil
 	case s.act.isFinishing():
 		busy = errEnding.Error()
 	}
-	cfg, source, mirror := s.audio.cfg.Normalized(), s.audio.source, s.mirror
-	s.mu.Unlock()
+	s.cue.mu.Unlock()
 	if busy != "" {
 		return http.StatusConflict, errors.New(busy)
 	}
+	cfg := s.audio.config()
 	if err := cfg.Validate(); err != nil {
 		return http.StatusBadRequest, fmt.Errorf("the audio settings: %w", err)
 	}
-	opt := audio.Options{Log: s.log, Source: source, Monitor: true}
-	if mirror != nil {
+	opt := audio.Options{Log: s.log, Source: s.audio.source, Monitor: true}
+	if mirror := s.mirrorNow(); mirror != nil {
 		opt.Names = audio.TrackNames(mirror)
 	}
 	c, err := audio.Start(cfg, "", opt)
@@ -254,28 +293,24 @@ func (s *Server) startMonitor() (int, error) {
 		}
 		return http.StatusConflict, errors.New(msg)
 	}
-	s.mu.Lock()
+	s.cue.mu.Lock()
 	if s.cue.closed || s.act.isRecording() {
 		if !s.cue.closed {
 			s.cue.resume = true // a recording started meanwhile: after it
 		}
-		s.mu.Unlock()
+		s.cue.mu.Unlock()
 		c.Stop()
 		return 0, nil
 	}
 	s.cue.mon, s.cue.resume = c, false
-	s.mu.Unlock()
+	s.cue.mu.Unlock()
 	s.log.Info("CUE: the card is captured without recording", "device", cfg.Device)
 	return 0, nil
 }
 
 // stopMonitor stops listening without recording.
 func (s *Server) stopMonitor() {
-	s.mu.Lock()
-	m := s.cue.mon
-	s.cue.mon, s.cue.resume = nil, false
-	s.mu.Unlock()
-	if running(m) {
+	if m := s.cue.off(); running(m) {
 		m.Stop()
 		s.log.Info("CUE: the card is no longer captured")
 	}
@@ -285,13 +320,7 @@ func (s *Server) stopMonitor() {
 // and starts again once the recording is over (resumeMonitor). Called
 // with s.audio.probeMu held.
 func (s *Server) yieldMonitor() {
-	s.mu.Lock()
-	m := s.cue.mon
-	if running(m) {
-		s.cue.mon, s.cue.resume = nil, true
-	}
-	s.mu.Unlock()
-	if running(m) {
+	if m := s.cue.yield(); m != nil {
 		m.Stop()
 		s.log.Info("CUE: the recording takes the card; listening without recording again once it stops")
 	}
@@ -300,30 +329,30 @@ func (s *Server) yieldMonitor() {
 // resumeMonitor starts the monitor again after a recording, if it gave
 // the card to it.
 func (s *Server) resumeMonitor() {
-	s.mu.Lock()
+	s.cue.mu.Lock()
 	again := s.cue.resume && !s.cue.closed && !s.act.isRecording()
-	s.mu.Unlock()
+	s.cue.mu.Unlock()
 	if !again {
 		return
 	}
 	if _, err := s.startMonitor(); err != nil {
 		s.log.Warn("CUE: listening without recording does not start again", "err", err)
-		s.mu.Lock()
+		s.cue.mu.Lock()
 		if !s.act.isRecording() { // else it waits for this recording too
 			s.cue.resume = false
 		}
-		s.mu.Unlock()
+		s.cue.mu.Unlock()
 	}
 }
 
 // StopCue ends every CUE: tabula is ending.
 func (s *Server) StopCue() {
 	s.cue.laptopMu.Lock()
-	s.mu.Lock()
+	s.cue.mu.Lock()
 	s.cue.closed = true
 	l := s.cue.laptop
 	s.cue.laptop = nil
-	s.mu.Unlock()
+	s.cue.mu.Unlock()
 	l.stop()
 	s.cue.laptopMu.Unlock()
 	s.stopMonitor()
@@ -372,9 +401,7 @@ func (s *Server) cueStream(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusInternalServerError, errors.New("streaming unsupported"))
 		return
 	}
-	s.mu.Lock()
-	c, _ := s.cueSourceLocked()
-	s.mu.Unlock()
+	c, _ := s.cueSource()
 	if c == nil {
 		httpError(w, http.StatusConflict, errors.New("the card is not captured: record, or listen without recording"))
 		return
@@ -385,14 +412,8 @@ func (s *Server) cueStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer c.Untap(tp)
-	s.mu.Lock()
-	s.cue.streams++
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		s.cue.streams--
-		s.mu.Unlock()
-	}()
+	s.cue.listener(1)
+	defer s.cue.listener(-1)
 	h := w.Header()
 	h.Set("Content-Type", "application/octet-stream")
 	h.Set("Cache-Control", "no-store")
@@ -450,14 +471,13 @@ func (s *Server) cueLaptopPut(w http.ResponseWriter, r *http.Request) {
 func (s *Server) playOnLaptop(chans []int) (int, error) {
 	s.cue.laptopMu.Lock()
 	defer s.cue.laptopMu.Unlock()
-	s.mu.Lock()
-	cfg := s.audio.cfg.Normalized()
+	cfg := s.audio.config()
 	for _, ch := range chans {
 		if ch < 1 || ch > cfg.Channels {
-			s.mu.Unlock()
 			return http.StatusBadRequest, fmt.Errorf("channel %d: the card sends %d", ch, cfg.Channels)
 		}
 	}
+	s.cue.mu.Lock()
 	old := s.cue.laptop
 	if old != nil && len(chans) > 0 && doneOpen(old.done) {
 		// the player goes on: the new channels crossfade with the old ones
@@ -465,12 +485,12 @@ func (s *Server) playOnLaptop(chans []int) (int, error) {
 		old.chans = chans
 		old.mu.Unlock()
 		old.choose(chans)
-		s.mu.Unlock()
+		s.cue.mu.Unlock()
 		return 0, nil
 	}
 	s.cue.laptop = nil
 	closed, sink := s.cue.closed, s.cue.sink
-	s.mu.Unlock()
+	s.cue.mu.Unlock()
 	old.stop()
 	if len(chans) > 0 && !closed {
 		cfg.PlayTo, cfg.PlayCommand = listenDevice(cfg.Recorder), ""
@@ -480,9 +500,9 @@ func (s *Server) playOnLaptop(chans []int) (int, error) {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		l := &cueLaptop{chans: chans, change: make(chan []int, 1), player: pl, cancel: cancel, done: make(chan struct{}), device: cfg.PlayTo}
-		s.mu.Lock()
+		s.cue.mu.Lock()
 		s.cue.laptop = l
-		s.mu.Unlock()
+		s.cue.mu.Unlock()
 		go s.playLaptop(ctx, l, pl)
 	}
 	return 0, nil
@@ -555,9 +575,7 @@ func (s *Server) playLaptop(ctx context.Context, l *cueLaptop, pl *audio.Player)
 	faded := 0 // frames of the fade in played
 outer:
 	for ctx.Err() == nil {
-		s.mu.Lock()
-		c, _ := s.cueSourceLocked()
-		s.mu.Unlock()
+		c, _ := s.cueSource()
 		var tp *audio.Tap
 		if c != nil {
 			tp, _ = c.Tap(chans)
