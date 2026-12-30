@@ -4,6 +4,11 @@ name: Latest
 # last commit, under names without a version (tabula-linux-amd64.tar.gz…), so
 # https://github.com/yoda-jm/tabula/releases/download/latest/<file> always
 # gives the newest build.
+#
+# Only for the last commit of main (github.sha, here): when several PRs are
+# merged in a row, the CI of an older commit can end after a newer one's.
+# Such a run does nothing, and has a group of its own so as not to cancel the
+# newest one's.
 on:
   workflow_run:
     workflows: [CI]
@@ -14,18 +19,18 @@ permissions:
   contents: write
 
 concurrency:
-  group: latest
+  group: latest-${{ github.event.workflow_run.head_sha == github.sha && 'newest' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   ffmpeg:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha == github.sha
     uses: ./.github/workflows/ffmpeg.yml
 
   latest:
     needs: ffmpeg
     # without ffmpeg (its build failed), the archives are published without it
-    if: always() && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: always() && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha == github.sha
     runs-on: ubuntu-latest
     env:
       SHA: ${{ github.event.workflow_run.head_sha }}
