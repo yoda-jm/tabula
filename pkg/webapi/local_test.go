@@ -163,7 +163,7 @@ func TestLocalReplay(t *testing.T) {
 		t.Errorf("after the seek: %+v", l)
 	}
 	// the meters: Hang is silent before 1 s, at half level after
-	l := api.localNow()
+	l := api.local.now()
 	if in := l.inputs(); in[hang] < 0.49 || in[hang] > 0.51 {
 		t.Errorf("Hang at 1.5 s: %v", in[hang])
 	}
@@ -310,7 +310,7 @@ func TestLocalOpenOnce(t *testing.T) {
 		t.Errorf("%d local replays opened", ok)
 	}
 	api.CloseLocal(false)
-	local, opening := api.localNow(), api.act.reads("show")
+	local, opening := api.local.now(), api.act.reads("show")
 	if opening || local != nil {
 		t.Errorf("after closing: opening %v, local %v", opening, local)
 	}
@@ -331,7 +331,7 @@ func TestLocalSessionSolosLeftOut(t *testing.T) {
 		t.Fatalf("%d %v", code, err)
 	}
 	defer api.CloseLocal(false)
-	l := api.localNow()
+	l := api.local.now()
 	if v, _, _ := l.srv.Store().Get("/-stat/solosw/01"); v.Int != 0 {
 		t.Error("the session's solo is on in the session console")
 	}

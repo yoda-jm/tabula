@@ -109,7 +109,7 @@ func TestCompressSession(t *testing.T) {
 		t.Fatalf("local replay of the compressed session: %d %v", code, err)
 	}
 	defer api.CloseLocal(false)
-	l := api.localNow()
+	l := api.local.now()
 	tracks := l.inputs()
 	peak := 0.0
 	for _, v := range tracks {
