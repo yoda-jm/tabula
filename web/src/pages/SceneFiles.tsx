@@ -3,14 +3,17 @@
 // Mixer does), the console's settings are saved as one, and a file of this
 // computer (GVO-2026.scn from M32-Edit, a USB stick…) is kept with them.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ConfirmDialog } from "../components/shell";
 import { ApiError } from "../lib/api";
 import { formatBytes } from "../lib/audio";
+import { previewOf } from "../lib/scenechanges";
+import type { SceneChanges } from "../lib/scenechanges";
 import type { SceneFile, SceneFiles as Listing } from "../lib/scenefiles";
 import { headerOf, isBackup, looksLikeScene, sceneFileName, sceneFilesApi } from "../lib/scenefiles";
 import { useCanWrite, useSceneLoad, useStatus } from "../store/hooks";
+import { lookup } from "../store/lookup";
 import { store } from "../store/store";
 
 /** KEEP_BACKUPS is how many backups tabula keeps (keepBackups in pkg/webapi/scenebackup.go). */
@@ -27,6 +30,7 @@ export function SceneFiles() {
   const [list, setList] = useState<Listing | null>(null);
   const [error, setError] = useState("");
   const [ask, setAsk] = useState<Ask | null>(null);
+  const [preview, setPreview] = useState<SceneFile | null>(null);
   const can = useCanWrite();
   const status = useStatus();
   const loading = useSceneLoad();
@@ -65,26 +69,10 @@ export function SceneFiles() {
   };
 
   const load = (f: SceneFile) =>
-    setAsk({
-      title: `Load ${f.name || f.file} into the console?`,
-      confirm: "Load",
-      body: (
-        <>
-          <p>
-            <strong>Every parameter of the file changes at once on the console</strong> (faders, routing, effects, preamps,
-            phantom power…), as M32-Edit's PC → Mixer does.
-          </p>
-          <p className="muted">
-            The console's scene safes do not apply. tabula first saves the current settings as a backup (listed under Backups),
-            to put them back if needed.
-          </p>
-        </>
-      ),
-      go: async () => {
-        const p = await sceneFilesApi.load(f.file);
-        store.setSceneLoad(p);
-        if (p.error) throw new Error(p.error);
-      },
+    void act(`Load ${f.name || f.file} into the console`, async () => {
+      const p = await sceneFilesApi.load(f.file);
+      store.setSceneLoad(p);
+      if (p.error) throw new Error(p.error);
     });
 
   return (
@@ -110,10 +98,10 @@ export function SceneFiles() {
         {list && !files.length && <p className="muted">No scene file yet: open one from this computer, or save the console's settings.</p>}
         <div className="slots">
           {files.map((f) => (
-            <FileRow key={f.file} f={f} can={can} busy={busy} onLoad={load} ask={setAsk} />
+            <FileRow key={f.file} f={f} connected={status.connected} busy={busy} onLoad={setPreview} ask={setAsk} />
           ))}
         </div>
-        {!can && files.length ? <p className="muted lib-note">Loading a file changes the console: it needs armed writes.</p> : null}
+        {!can && files.length ? <p className="muted lib-note">Load… shows what a file changes; sending it to the console needs armed writes.</p> : null}
       </section>
       {(backups.length > 0 || list?.backup_error) && (
         <section className="card">
@@ -129,12 +117,24 @@ export function SceneFiles() {
             </p>
             <div className="slots">
               {backups.map((f) => (
-                <FileRow key={f.file} f={f} can={can} busy={busy} onLoad={load} ask={setAsk} />
+                <FileRow key={f.file} f={f} connected={status.connected} busy={busy} onLoad={setPreview} ask={setAsk} />
               ))}
             </div>
           </details>
           {list?.backup_error && <p className="error">{list.backup_error}</p>}
         </section>
+      )}
+      {preview && (
+        <LoadDialog
+          key={preview.file}
+          f={preview}
+          can={can}
+          onCancel={() => setPreview(null)}
+          onLoad={() => {
+            setPreview(null);
+            load(preview);
+          }}
+        />
       )}
       {ask && (
         <ConfirmDialog title={ask.title} confirm={ask.confirm} onCancel={() => setAsk(null)} onConfirm={() => void act(ask.title.replace(/\?$/, ""), ask.go)}>
@@ -145,8 +145,115 @@ export function SceneFiles() {
   );
 }
 
+/** LoadDialog says what a scene file changes on the console, then loads it. Looking needs no armed writes. */
+function LoadDialog({ f, can, onCancel, onLoad }: { f: SceneFile; can: boolean; onCancel(): void; onLoad(): void }) {
+  const [changes, setChanges] = useState<SceneChanges | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let gone = false;
+    sceneFilesApi.changes(f.file).then(
+      (c) => !gone && setChanges(c),
+      (e: Error) => !gone && setError(e.message),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [f.file]);
+  return (
+    <ConfirmDialog
+      title={`Load ${f.name || f.file} into the console?`}
+      confirm="Load"
+      wide
+      disabled={!can || (!changes && !error)}
+      onCancel={onCancel}
+      onConfirm={onLoad}
+    >
+      {!can && <p className="note">To load it, arm writes first.</p>}
+      {error ? (
+        <p className="error">What it changes could not be told: {error}</p>
+      ) : changes ? (
+        <Changes changes={changes} />
+      ) : (
+        <p className="muted">Comparing with the console…</p>
+      )}
+      <p className="muted">
+        Everything changes at once, without the console's scene safes. The current settings are saved first, under Backups.
+      </p>
+    </ConfirmDialog>
+  );
+}
+
+/** SHOWN is how many changes of a kind are named at the top; the others are in the full list. */
+const SHOWN = 6;
+
+const plural = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+
+/** Changes shows what a scene file changes: what to check first, then every parameter by strip. */
+export function Changes({ changes }: { changes: SceneChanges }) {
+  // the names as they were when the file was compared
+  const p = useMemo(() => previewOf(lookup, changes.changes), [changes]);
+  return (
+    <div className="changes">
+      {p.count ? (
+        <p>
+          <strong>{plural(p.count, "setting")} will change</strong> on the console as it is now.
+        </p>
+      ) : (
+        <p>
+          <strong>Nothing changes:</strong> the console is already set as this file.
+        </p>
+      )}
+      {p.highlights.length > 0 && (
+        <dl className="changes-first">
+          {p.highlights.map((h) => (
+            <div key={h.label} className={h.hot ? "hot" : undefined}>
+              <dt>
+                {h.label} <span className="muted">({h.items.length})</span>
+              </dt>
+              <dd>
+                {h.items.slice(0, SHOWN).map((t, i) => (
+                  <span key={i}>{t}</span>
+                ))}
+                {h.items.length > SHOWN && <span className="muted">and {h.items.length - SHOWN} more</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {p.count > 0 && (
+        <details>
+          <summary>Every change, strip by strip</summary>
+          {p.groups.map((g) => (
+            <details key={g.id} className="changes-group">
+              <summary>
+                {g.label} <span className="muted">({g.items.length})</span>
+              </summary>
+              <ul>
+                {g.items.map((it, i) => (
+                  <li key={i}>
+                    <span>{it.label}</span>
+                    <span>
+                      <span className="muted">{it.before} →</span> {it.after}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </details>
+      )}
+      {changes.skipped?.length ? (
+        <details>
+          <summary className="note">{plural(changes.skipped.length, "line")} will be skipped: not known by this console, or no scene setting</summary>
+          <pre className="skipped">{changes.skipped.join("\n")}</pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 /** FileRow is one scene file: Load, download, delete. */
-function FileRow(props: { f: SceneFile; can: boolean; busy: boolean; onLoad(f: SceneFile): void; ask(a: Ask): void }) {
+function FileRow(props: { f: SceneFile; connected: boolean; busy: boolean; onLoad(f: SceneFile): void; ask(a: Ask): void }) {
   const { f } = props;
   const loading = useSceneLoad();
   return (
@@ -159,8 +266,8 @@ function FileRow(props: { f: SceneFile; can: boolean; busy: boolean; onLoad(f: S
             {f.file} · {formatBytes(f.size)} · {new Date(f.modified).toLocaleString()}
           </span>
         </span>
-        <button type="button" className="btn primary" disabled={!props.can || props.busy} onClick={() => props.onLoad(f)}>
-          {loading && !loading.done && loading.file === f.file ? "Loading…" : "Load"}
+        <button type="button" className="btn primary" disabled={!props.connected || props.busy} onClick={() => props.onLoad(f)}>
+          {loading && !loading.done && loading.file === f.file ? "Loading…" : "Load…"}
         </button>
         <a className="btn" href={sceneFilesApi.downloadUrl(f.file)} download={f.file} title="Download the file">
           ⤓

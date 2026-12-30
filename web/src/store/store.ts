@@ -74,7 +74,7 @@ export class Store {
   sceneLoad: SceneProgress | null = null;
   /** which devices have a page open ("online" events, engineers only); null until one comes */
   online: Online | null = null;
-  /** what Undo would undo (engineers only) */
+  /** what Undo would undo and Redo do again (engineers only) */
   undo: UndoView | null = null;
   /** the setlist and its next song (engineers only) */
   setlist: Setlist | null = null;

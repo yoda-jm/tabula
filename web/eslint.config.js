@@ -30,4 +30,19 @@ export default tseslint.config(
       "react-hooks/exhaustive-deps": "error",
     },
   },
+  {
+    // The build rewrites syntax for older browsers, not methods they do not
+    // have: one of these calls leaves the whole page empty there.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name=/^(at|findLast|findLastIndex|toSorted|toReversed|toSpliced|hasOwn)$/]",
+          message: "Missing in browsers tabula supports (Safari 14, Chrome 87).",
+        },
+      ],
+    },
+  },
 );

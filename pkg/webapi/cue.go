@@ -44,6 +44,10 @@ type cueState struct {
 	resume bool
 	closed bool // tabula is ending: no monitor any more
 	laptop *cueLaptop
+	// laptopMu is held while the laptop's player is started, replaced or
+	// stopped, taken before Server.mu: two choices at once would each start
+	// one, and the first would play on with nothing to stop it.
+	laptopMu sync.Mutex
 	// streams is how many browsers listen now
 	streams int
 	sink    func() (io.WriteCloser, error) // tests: replaces the laptop's player
@@ -320,12 +324,14 @@ func (s *Server) resumeMonitor() {
 
 // StopCue ends every CUE: tabula is ending.
 func (s *Server) StopCue() {
+	s.cue.laptopMu.Lock()
 	s.mu.Lock()
 	s.cue.closed = true
 	l := s.cue.laptop
 	s.cue.laptop = nil
 	s.mu.Unlock()
 	l.stop()
+	s.cue.laptopMu.Unlock()
 	s.stopMonitor()
 }
 
@@ -438,45 +444,54 @@ func (s *Server) cueLaptopPut(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, errors.New("CUE takes one channel, or two (left and right)"))
 		return
 	}
+	if code, err := s.playOnLaptop(body.Channels); err != nil {
+		httpError(w, code, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.cueView())
+}
+
+// playOnLaptop plays channels on this machine's output in place of those
+// playing; none stops. It returns the HTTP status of an error.
+func (s *Server) playOnLaptop(chans []int) (int, error) {
+	s.cue.laptopMu.Lock()
+	defer s.cue.laptopMu.Unlock()
 	s.mu.Lock()
 	cfg := s.audio.cfg.Normalized()
-	for _, ch := range body.Channels {
+	for _, ch := range chans {
 		if ch < 1 || ch > cfg.Channels {
 			s.mu.Unlock()
-			httpError(w, http.StatusBadRequest, fmt.Errorf("channel %d: the card sends %d", ch, cfg.Channels))
-			return
+			return http.StatusBadRequest, fmt.Errorf("channel %d: the card sends %d", ch, cfg.Channels)
 		}
 	}
 	old := s.cue.laptop
-	if old != nil && len(body.Channels) > 0 && doneOpen(old.done) {
+	if old != nil && len(chans) > 0 && doneOpen(old.done) {
 		// the player goes on: the new channels crossfade with the old ones
 		old.mu.Lock()
-		old.chans = body.Channels
+		old.chans = chans
 		old.mu.Unlock()
-		old.choose(body.Channels)
+		old.choose(chans)
 		s.mu.Unlock()
-		writeJSON(w, http.StatusOK, s.cueView())
-		return
+		return 0, nil
 	}
 	s.cue.laptop = nil
 	closed, sink := s.cue.closed, s.cue.sink
 	s.mu.Unlock()
 	old.stop()
-	if len(body.Channels) > 0 && !closed {
+	if len(chans) > 0 && !closed {
 		cfg.PlayTo, cfg.PlayCommand = listenDevice(cfg.Recorder), ""
 		pl, err := audio.StartPlayer(cfg, 2, cfg.Rate, sink, s.log)
 		if err != nil {
-			httpError(w, http.StatusConflict, fmt.Errorf("playing on this machine: %w", err))
-			return
+			return http.StatusConflict, fmt.Errorf("playing on this machine: %w", err)
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		l := &cueLaptop{chans: body.Channels, change: make(chan []int, 1), player: pl, cancel: cancel, done: make(chan struct{}), device: cfg.PlayTo}
+		l := &cueLaptop{chans: chans, change: make(chan []int, 1), player: pl, cancel: cancel, done: make(chan struct{}), device: cfg.PlayTo}
 		s.mu.Lock()
 		s.cue.laptop = l
 		s.mu.Unlock()
 		go s.playLaptop(ctx, l, pl)
 	}
-	writeJSON(w, http.StatusOK, s.cueView())
+	return 0, nil
 }
 
 // doneOpen tells whether a done channel is still open.

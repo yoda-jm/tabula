@@ -166,7 +166,7 @@ export const PROFILES: Profile[] = PRESETS_DATA.instruments.map((i) => ({
   dynamics: i.say.dynamics,
 }));
 
-export const profileById = (id: string | undefined) => PROFILES.find((p) => p.id === id) ?? PROFILES.at(-1)!;
+export const profileById = (id: string | undefined) => PROFILES.find((p) => p.id === id) ?? PROFILES[PROFILES.length - 1];
 
 const guessFromName = guesser(PRESETS_DATA.recogniseInstruments, (r) => r.instrument);
 
@@ -287,7 +287,7 @@ export class PeakWindow {
   /** seconds the window holds a sound for */
   heardFor(): number {
     const heard = this.points.filter((p) => p.db > SIGNAL);
-    return heard.length < 2 ? 0 : (heard.at(-1)!.t - heard[0].t) / 1000;
+    return heard.length < 2 ? 0 : (heard[heard.length - 1].t - heard[0].t) / 1000;
   }
 }
 

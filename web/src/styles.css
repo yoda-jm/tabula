@@ -147,10 +147,15 @@ h4 {
 .btn.undo {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--tap);
+  min-width: 7.2em; /* "Undo (50)": the counts change without moving the buttons under the pointer */
   gap: 6px;
 }
 @media (max-width: 640px) {
+  .btn.undo {
+    min-width: var(--tap);
+  }
   .undo-text {
     display: none; /* the arrow alone on a phone's top bar */
   }
@@ -321,6 +326,11 @@ h4 {
   overflow-x: auto;
   scrollbar-width: none;
 }
+/* with a More menu the bar never scrolls: every page of the show is in sight */
+.nav.grouped {
+  position: relative;
+  overflow: visible;
+}
 .nav-item {
   display: flex;
   align-items: baseline;
@@ -347,6 +357,78 @@ h4 {
   max-width: 9em;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.nav-more {
+  display: flex;
+  margin-left: auto; /* above its menu */
+}
+.nav-more-btn {
+  background: none;
+  border-width: 0 0 3px;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+.nav-menu {
+  position: absolute;
+  top: 100%;
+  right: 12px;
+  z-index: 11;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 60%);
+}
+.nav-menu[hidden] {
+  display: none;
+}
+.nav-menu h2 {
+  margin: 8px 10px 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+.nav-link:hover {
+  background: var(--panel-2);
+}
+.nav-link.active {
+  color: var(--accent);
+}
+.nav-link-name {
+  white-space: nowrap;
+}
+.nav-hint {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+  text-align: right;
+}
+.not-loaded {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.not-loaded p {
+  flex: 1 1 260px;
+  margin: 0;
 }
 .main {
   flex: 1;
@@ -530,6 +612,15 @@ input[type="range"] {
 }
 .dialog.wide {
   width: min(560px, 100%);
+}
+.dialog.scrolls {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+}
+.dialog.scrolls .dialog-body {
+  overflow-y: auto;
+  min-height: 0;
 }
 .toasts {
   position: fixed;
@@ -2673,6 +2764,55 @@ button.iem-pan:disabled {
   border-color: var(--ok);
   color: #eaffef;
 }
+.changes {
+  margin-bottom: 12px;
+}
+.changes summary {
+  padding: 6px 0;
+  cursor: pointer;
+}
+.changes-first {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.changes-first > div {
+  padding: 6px 10px;
+  border-left: 3px solid var(--line);
+  background: var(--panel-2);
+}
+.changes-first > .hot {
+  border-left-color: var(--accent);
+}
+.changes-first dt {
+  font-weight: 600;
+}
+.changes-first dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.changes-group {
+  padding-left: 14px;
+}
+.changes-group ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+.changes-group li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  border-bottom: 1px solid #20242d;
+}
+.changes-group li > :last-child {
+  text-align: right;
+}
 pre.skipped {
   max-height: 12em;
   overflow: auto;
@@ -2815,7 +2955,7 @@ code.wrap {
 @media (max-width: 720px) {
   :root {
     --strip-w: 70px;
-    --fader-h: clamp(170px, calc(100vh - 420px), 560px);
+    --fader-h: clamp(170px, calc(100vh - 456px), 560px);
   }
   .btn.mute {
     font-size: 0.75rem;
@@ -2823,7 +2963,7 @@ code.wrap {
   }
   /* the mute groups and Clear solo on one row */
   .page.mixer {
-    --fader-h: clamp(170px, calc(100vh - 504px), 560px);
+    --fader-h: clamp(170px, calc(100vh - 540px), 560px);
   }
   .tools-label {
     display: none;
@@ -4682,4 +4822,44 @@ h2 .guided-crew {
 }
 .guided-experimental {
   margin-bottom: 10px;
+}
+
+/* ---------- the menu on narrow screens (after the rules it changes) ---------- */
+
+@media (max-width: 1000px) {
+  .nav.grouped {
+    padding: 0 8px;
+  }
+  .nav.grouped .nav-item {
+    padding: 12px 9px 10px;
+  }
+  .nav.grouped .nav-sub {
+    display: none;
+  }
+}
+/* a phone: two rows of five, all in reach of a thumb without scrolling */
+@media (max-width: 720px) {
+  .nav.grouped {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0 4px;
+  }
+  .nav.grouped .nav-item {
+    justify-content: center;
+    align-items: center;
+    min-height: 40px;
+    padding: 6px 2px 4px;
+    font-size: 0.85rem;
+  }
+  .nav-more {
+    margin-left: 0;
+  }
+  .nav-more-btn {
+    width: 100%;
+    gap: 3px;
+  }
+  .nav-more-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }

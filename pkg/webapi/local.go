@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -140,6 +139,8 @@ func (s *Server) OpenLocal(name string, from float64) (int, error) {
 		err = errors.New("a local replay is open: close it first")
 	case s.rec != nil || s.recStarting != nil:
 		err = errors.New("a recording is running: stop it before a local replay")
+	case s.finishing[name] > 0:
+		err = errEnding
 	case s.replayCancel != nil:
 		err = errors.New("a replay to the console is running: stop it first")
 	case s.audio.testing:
@@ -689,7 +690,7 @@ func (s *Server) putMarkers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	recording := s.rec != nil && filepath.Base(s.rec.Dir()) == name
+	recording := s.writingLocked(name)
 	s.mu.Unlock()
 	if recording {
 		httpError(w, http.StatusConflict, errors.New("this session is being recorded: its markers are edited once it stops"))

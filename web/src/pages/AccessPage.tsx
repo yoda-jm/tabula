@@ -30,7 +30,7 @@ export const TABLET = "Tablet";
 
 /** tabletGrant is the engineer of the tablet card: the last one named Tablet. */
 export function tabletGrant(grants: Grant[]): Grant | undefined {
-  return grants.filter((g) => !g.session && g.role === "engineer" && g.name === TABLET).at(-1);
+  return grants.filter((g) => !g.session && g.role === "engineer" && g.name === TABLET).pop();
 }
 
 export function AccessPage({ tablet = false }: { tablet?: boolean }) {
@@ -45,13 +45,18 @@ export function AccessPage({ tablet = false }: { tablet?: boolean }) {
   const live = useOnline();
   const online = live ?? st?.online;
 
+  const asked = useRef(0);
   const refresh = useCallback(() => {
+    // the first list takes a moment (the laptop's name is looked up): one
+    // asked before a person was added must not replace the one asked after
+    const n = ++asked.current;
     accessApi.list().then(
       (s) => {
+        if (n !== asked.current) return;
         setSt(s);
         setError("");
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => n === asked.current && setError(e.message),
     );
   }, []);
   // a device that connects, or leaves, changes the list
@@ -277,7 +282,7 @@ function useLeft(invite: Invite | undefined, onExpired: () => void): number {
 
 /** CodeDone says what became of the code that was on screen: who used it up, or nobody in time. */
 export function CodeDone({ grant, before }: { grant: Grant; before: string[] }) {
-  const d = grant.devices?.filter((x) => !before.includes(x.id)).at(-1);
+  const d = grant.devices?.filter((x) => !before.includes(x.id)).pop();
   if (!d) return <p className="muted code">The code does not work any more. Connect a device shows a new one.</p>;
   const at = new Date(d.created).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return (
