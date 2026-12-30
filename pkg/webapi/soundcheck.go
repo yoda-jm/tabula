@@ -69,7 +69,7 @@ func (s *Server) newSoundcheck(c *console.Client, ses *session.Session, speed fl
 		return nil, http.StatusConflict, err
 	}
 	s.mu.Lock()
-	cfg, recording, sink := s.audio.cfg.Normalized(), s.rec != nil || s.recStarting != nil, s.sc.sink
+	cfg, recording, sink := s.audio.cfg.Normalized(), s.act.isRecording(), s.sc.sink
 	s.mu.Unlock()
 	if recording {
 		return nil, http.StatusConflict, errors.New("a recording is running: stop it before a virtual soundcheck")

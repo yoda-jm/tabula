@@ -377,7 +377,7 @@ func (s *Server) loadSceneFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	c, mirror, connecting, replaying := s.client, s.mirror, s.connecting, s.replayCancel != nil
+	c, mirror, connecting := s.client, s.mirror, s.connecting
 	s.mu.Unlock()
 	switch {
 	case c == nil || mirror == nil || connecting:
@@ -385,9 +385,6 @@ func (s *Server) loadSceneFile(w http.ResponseWriter, r *http.Request) {
 		return
 	case !c.Status().Armed:
 		httpError(w, http.StatusForbidden, console.ErrReadOnly)
-		return
-	case replaying:
-		httpError(w, http.StatusConflict, errors.New("a session is being replayed onto the console"))
 		return
 	}
 
@@ -397,6 +394,11 @@ func (s *Server) loadSceneFile(w http.ResponseWriter, r *http.Request) {
 	if cur := s.scenes.progress; cur != nil && !cur.Done {
 		s.scenes.mu.Unlock()
 		httpError(w, http.StatusConflict, fmt.Errorf("%s is being loaded", cur.File))
+		return
+	}
+	if err := s.act.startLoad(); err != nil {
+		s.scenes.mu.Unlock()
+		httpError(w, http.StatusConflict, err)
 		return
 	}
 	prog := &sceneProgress{File: filepath.Base(p), Total: len(send), Skipped: skipped}
@@ -430,6 +432,7 @@ func (s *Server) loadSceneFile(w http.ResponseWriter, r *http.Request) {
 	}
 	s.scenes.mu.Lock()
 	prog.Done = true
+	s.act.endLoad()
 	if failed != nil {
 		prog.Error = failed.Error()
 	}

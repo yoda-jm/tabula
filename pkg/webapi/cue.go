@@ -217,28 +217,22 @@ func (s *Server) startMonitor() (int, error) {
 	s.audio.probeMu.Lock() // a recording starting holds it: one opens the card at a time
 	defer s.audio.probeMu.Unlock()
 	s.mu.Lock()
-	ending := s.audio.ending
 	busy := ""
 	switch {
 	case s.cue.closed:
 		busy = "tabula is ending"
-	case s.rec != nil || s.recStarting != nil:
+	case s.act.isRecording():
 		// CUE listens to the recording's capture: the monitor waits for it
 		s.cue.resume = true
 		s.mu.Unlock()
 		return 0, nil
-	case s.audio.testing:
+	case s.act.inputTested():
 		busy = "the audio input is being tested: try again in a few seconds"
 	case running(s.cue.mon):
 		s.mu.Unlock()
 		return 0, nil
-	}
-	if ending != nil {
-		select {
-		case <-ending:
-		default:
-			busy = "the last recording is still being finished: try again in a few seconds"
-		}
+	case s.act.isFinishing():
+		busy = errEnding.Error()
 	}
 	cfg, source, mirror := s.audio.cfg.Normalized(), s.audio.source, s.mirror
 	s.mu.Unlock()
@@ -261,7 +255,7 @@ func (s *Server) startMonitor() (int, error) {
 		return http.StatusConflict, errors.New(msg)
 	}
 	s.mu.Lock()
-	if s.cue.closed || s.rec != nil {
+	if s.cue.closed || s.act.isRecording() {
 		if !s.cue.closed {
 			s.cue.resume = true // a recording started meanwhile: after it
 		}
@@ -307,7 +301,7 @@ func (s *Server) yieldMonitor() {
 // the card to it.
 func (s *Server) resumeMonitor() {
 	s.mu.Lock()
-	again := s.cue.resume && !s.cue.closed && s.rec == nil && s.recStarting == nil
+	again := s.cue.resume && !s.cue.closed && !s.act.isRecording()
 	s.mu.Unlock()
 	if !again {
 		return
@@ -315,7 +309,7 @@ func (s *Server) resumeMonitor() {
 	if _, err := s.startMonitor(); err != nil {
 		s.log.Warn("CUE: listening without recording does not start again", "err", err)
 		s.mu.Lock()
-		if s.rec == nil { // else it waits for this recording too
+		if !s.act.isRecording() { // else it waits for this recording too
 			s.cue.resume = false
 		}
 		s.mu.Unlock()

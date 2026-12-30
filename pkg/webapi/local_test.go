@@ -310,9 +310,7 @@ func TestLocalOpenOnce(t *testing.T) {
 		t.Errorf("%d local replays opened", ok)
 	}
 	api.CloseLocal(false)
-	api.mu.Lock()
-	opening, local := api.localOpening, api.local
-	api.mu.Unlock()
+	local, opening := api.localNow(), api.act.reads("show")
 	if opening || local != nil {
 		t.Errorf("after closing: opening %v, local %v", opening, local)
 	}

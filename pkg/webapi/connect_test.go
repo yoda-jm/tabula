@@ -163,14 +163,12 @@ func TestRecordWaitsForTheInputTest(t *testing.T) {
 	post(t, ts.URL+"/api/connect", `{"addr":"`+emuAddr+`"}`)
 	connected(t, ts.URL)
 
-	api.mu.Lock()
-	api.audio.testing = true
-	api.mu.Unlock()
+	if err := api.act.startTest(); err != nil {
+		t.Fatal(err)
+	}
 	go func() {
 		time.Sleep(300 * time.Millisecond)
-		api.mu.Lock()
-		api.audio.testing = false
-		api.mu.Unlock()
+		api.act.endTest()
 	}()
 	start := time.Now()
 	if err := api.StartRecording(""); err != nil {
@@ -184,9 +182,9 @@ func TestRecordWaitsForTheInputTest(t *testing.T) {
 	old := audioFreeWait
 	audioFreeWait = 100 * time.Millisecond
 	t.Cleanup(func() { audioFreeWait = old })
-	api.mu.Lock()
-	api.audio.testing = true
-	api.mu.Unlock()
+	if err := api.act.startTest(); err != nil {
+		t.Fatal(err)
+	}
 	if err := api.StartRecording(""); err == nil || !strings.Contains(err.Error(), "being tested") {
 		t.Errorf("recording during a test that does not end: %v", err)
 	}

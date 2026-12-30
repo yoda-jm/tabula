@@ -98,14 +98,10 @@ func (s *Server) compressInterrupt() {
 
 // compressBusy says why a session cannot be compressed now, "" if it can.
 func (s *Server) compressBusy(name string) string {
-	s.mu.Lock()
-	recording := s.rec != nil || s.recStarting != nil || len(s.finishing) > 0
-	inUse := s.replayCancel != nil && s.replayOf == name || s.local != nil && s.local.name == name || s.localOpening
-	s.mu.Unlock()
 	switch {
-	case recording:
+	case s.act.isRecording() || s.act.isFinishing():
 		return "recording"
-	case inUse:
+	case s.act.reads(name):
 		return "in use"
 	}
 	s.home.mu.Lock()
@@ -332,10 +328,7 @@ func (s *Server) compressRoutes(mux *http.ServeMux) {
 			httpError(w, http.StatusNotFound, err)
 			return
 		}
-		s.mu.Lock()
-		recordingThis := s.writingLocked(name)
-		s.mu.Unlock()
-		if recordingThis {
+		if s.act.writes(name) {
 			httpError(w, http.StatusConflict, errors.New("this session is being recorded"))
 			return
 		}
