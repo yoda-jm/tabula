@@ -1,0 +1,99 @@
+Third-party notices of tabula
+=============================
+
+tabula is free software under the GNU AGPL, version 3 or later (LICENSE).
+Its programs, tabula and tabula-emu, also contain the software below, each
+under its own licence.
+
+
+React (react, react-dom, scheduler)
+-----------------------------------
+https://react.dev - in the web GUI. MIT licence, below.
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+
+qrcode-generator
+----------------
+https://github.com/kazuhikoarase/qrcode-generator - in the web GUI.
+MIT licence, below.
+Copyright (c) 2009 Kazuhiko Arase
+"QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
+
+
+Vite
+----
+https://vite.dev - its small page loader, in the web GUI. MIT licence, below.
+Copyright (c) 2019-present, VoidZero Inc. and Vite contributors
+
+
+The MIT licence, for the software above
+---------------------------------------
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Go (runtime and standard library)
+---------------------------------
+https://go.dev - in both programs. BSD 3-clause licence:
+
+Copyright 2009 The Go Authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+Not included, with thanks: Patrick-Gilles Maillot's work on the X32
+-------------------------------------------------------------------
+https://sites.google.com/site/patrickmaillot/x32
+https://github.com/pmaillot/X32-Behringer
+Copyright (C) 2013-2021 Patrick-Gilles Maillot
+
+tabula's parameter tree follows his document, "Unofficial X32/M32 OSC Remote
+Protocol". Some names and field orders the document does not give follow his
+X32 emulator, which is free software under the GNU GPL, version 3 or later:
+https://www.gnu.org/licenses/gpl-3.0.html
+
+
+ffmpeg
+------
+The ffmpeg in the macOS and Windows archives is a separate program, under
+the GNU LGPL: see FFMPEG-NOTICE.txt, next to it.

@@ -105,6 +105,6 @@ Driven by the unknown-request log while connecting the real editors:
 - Node text is the scene-file format. Numbers round ties away from zero (`-8.25` → `-8.3`); positive levels carry a sign (`+0.3`), zero does not (`0.0`).
 - Unverified text formats, to check against a real-console `/node` dump: hold below 10 ms, release below 10 ms or above 999 ms, positive fader levels.
 
-## Open decisions
+## Decisions
 
-- License: if parameter tables are ported from Maillot's GPLv3 code, tabula must be GPLv3.
+- License: GNU AGPL, version 3 or later. Its section 13 allows combining it with code under the GPL version 3, such as Maillot's, which would stay under the GPL. Third-party licences: `THIRD-PARTY-NOTICES.txt`.
