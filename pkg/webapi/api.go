@@ -269,6 +269,13 @@ func (s *Server) RecordOnSync(on bool) {
 	s.mu.Unlock()
 }
 
+// mirrorNow is the mirror of the console connected, nil if none.
+func (s *Server) mirrorNow() *state.Store {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mirror
+}
+
 func (s *Server) closeLocked() {
 	s.endRecordingLocked()
 	if s.replayCancel != nil {

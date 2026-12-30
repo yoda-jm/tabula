@@ -54,7 +54,7 @@ type usbBackupState struct {
 
 // startUSBBackupLocked starts the backup of rec, if the setting is on.
 func (s *Server) startUSBBackupLocked(rec *session.Recorder) {
-	if !s.audio.cfg.USBBackup || s.client == nil {
+	if !s.audio.config().USBBackup || s.client == nil {
 		return
 	}
 	s.backup = usbBackupState{rec: rec, view: usbBackupView{Starting: true}}
@@ -173,9 +173,8 @@ func (s *Server) setUSBBackup(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, errors.New(`expects {"on": true|false}`))
 		return
 	}
+	cfg, file := s.audio.setConfig(func(c *audio.Config) { c.USBBackup = req.On })
 	s.mu.Lock()
-	s.audio.cfg.USBBackup = req.On
-	cfg, file := s.audio.cfg, s.audio.file
 	// started now, or again after it failed (a stick put in since)
 	if b := s.backup; req.On && s.rec != nil && (b.rec != s.rec || b.view.Error != "" && !b.sent) {
 		s.startUSBBackupLocked(s.rec)

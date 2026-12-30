@@ -323,9 +323,7 @@ func (s *Server) startListenLocked(l *localState) {
 	if len(mix) == 0 || l.speed != 1 || info == nil {
 		return
 	}
-	s.mu.Lock()
-	cfg, sink := s.audio.cfg.Normalized(), s.sc.sink
-	s.mu.Unlock()
+	cfg, sink := s.audio.config(), s.sc.sink
 	cfg.PlayTo, cfg.PlayCommand = listenDevice(cfg.Recorder), ""
 	pb, err := audio.StartPlayback(cfg, l.ses.Dir, *info, audio.PlayOptions{
 		From: info.AudioTime(l.position()), Log: s.log, Sink: sink, Mix: mix})

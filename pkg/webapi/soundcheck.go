@@ -32,7 +32,7 @@ func routingSwitch(path string) bool { return path == "/config/routing" || path 
 // soundcheckState is the soundcheck running with a replay (under Server.mu).
 type soundcheckState struct {
 	on   bool                           // the tracks play with the replay
-	sink func() (io.WriteCloser, error) // tests: replaces the player program
+	sink func() (io.WriteCloser, error) // tests, before tabula serves: replaces the player program
 }
 
 // soundcheck plays a session's tracks with its replay.
@@ -68,10 +68,8 @@ func (s *Server) newSoundcheck(c *console.Client, ses *session.Session, speed fl
 	if err := s.waitAudioFree(); err != nil {
 		return nil, http.StatusConflict, err
 	}
-	s.mu.Lock()
-	cfg, recording, sink := s.audio.cfg.Normalized(), s.act.isRecording(), s.sc.sink
-	s.mu.Unlock()
-	if recording {
+	cfg, sink := s.audio.config(), s.sc.sink
+	if s.act.isRecording() {
 		return nil, http.StatusConflict, errors.New("a recording is running: stop it before a virtual soundcheck")
 	}
 	if _, err := cfg.PlayCommandLine(info.Channels, info.Rate); err != nil && sink == nil {
@@ -101,9 +99,7 @@ func (sc *soundcheck) toCard() error {
 // start plays the tracks: called as the replay's timed changes start.
 func (sc *soundcheck) start() error {
 	info := *sc.ses.Meta.Audio
-	sc.s.mu.Lock()
 	sink := sc.s.sc.sink
-	sc.s.mu.Unlock()
 	pb, err := audio.StartPlayback(sc.cfg, sc.ses.Dir, info, audio.PlayOptions{From: info.AudioTime(sc.from), Log: sc.s.log, Sink: sink})
 	if err != nil {
 		msg := "virtual soundcheck: " + err.Error()

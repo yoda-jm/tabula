@@ -13,7 +13,6 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/yoda-jm/tabula/pkg/audio"
@@ -25,30 +24,6 @@ import (
 // the capture running with a recording, a test of the input, and the
 // exports of a session for audio editors. These routes are the engineer's
 // (access.go); the record status carries a summary of the capture.
-
-type audioState struct {
-	cfg     audio.Config
-	file    string         // where changes are saved; "" keeps them in memory
-	cap     *audio.Capture // running with the recording
-	last    *audio.Status  // the capture of the last recording, once over
-	saved   string         // capture state last written to meta.json
-	savedAt time.Time
-	source  func() (io.ReadCloser, error) // tests: replaces the recorder
-	// ending is closed once the last recording stopped has its files
-	// finished: until then its capture may hold the card, so a recording
-	// or a test starting waits for it
-	ending chan struct{}
-	// problems of the device of the running capture (audio.CheckDevice),
-	// shown as warnings of its status
-	problems []string
-	devices  func(context.Context) []audio.Device // tests: replaces audio.ListDevices
-	// probeMu is held while the cards are probed (audio.ProbeChannels),
-	// taken before Server.mu: a capture or a test starting meanwhile could
-	// find its card busy, so they wait for the probe to end.
-	probeMu sync.Mutex
-	// restarting: the capture of the recording is being started again (restartAudio)
-	restarting bool
-}
 
 func (s *Server) audioRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/audio", s.getAudio)
@@ -63,9 +38,9 @@ func (s *Server) audioRoutes(mux *http.ServeMux) {
 // through the API are saved ("" keeps them in memory).
 func (s *Server) SetAudioConfig(cfg audio.Config, file string) {
 	cfg = cfg.Normalized()
-	s.mu.Lock()
+	s.audio.mu.Lock()
 	s.audio.cfg, s.audio.file = cfg, file
-	s.mu.Unlock()
+	s.audio.mu.Unlock()
 	if args, err := cfg.CommandLine(); err == nil && cfg.Enabled {
 		s.log.Info("audio recorded with every session", "command", audio.QuoteArgs(args), "tracks", cfg.Tracks)
 	}
@@ -76,8 +51,8 @@ func (s *Server) SetAudioConfig(cfg audio.Config, file string) {
 // (phones and pages keep their answers meanwhile). It returns the capture,
 // or the status of one that could not start: the recording goes on
 // without audio, saying why.
-func (s *Server) startCapture(cfg audio.Config, rec *session.Recorder, mirror *state.Store, source func() (io.ReadCloser, error)) (*audio.Capture, *audio.Status) {
-	opt := audio.Options{Ref: rec.Started(), Log: s.log, Source: source, Notify: func(event string) {
+func (s *Server) startCapture(cfg audio.Config, rec *session.Recorder, mirror *state.Store) (*audio.Capture, *audio.Status) {
+	opt := audio.Options{Ref: rec.Started(), Log: s.log, Source: s.audio.source, Notify: func(event string) {
 		rec.Mark(event) // "audio lost (…)", "audio back after 4.2s": the session says where the gap is
 		s.publishRecord()
 	}}
@@ -95,16 +70,6 @@ func (s *Server) startCapture(cfg audio.Config, rec *session.Recorder, mirror *s
 			Device: cfg.Device, Error: msg}, Free: -1, Remaining: -1}
 	}
 	return c, nil
-}
-
-// useCaptureLocked makes c (or the failed status) the audio of the
-// recording; afterwards, without s.mu, call noteCapture.
-func (s *Server) useCaptureLocked(c *audio.Capture, failed *audio.Status) {
-	a := &s.audio
-	a.last, a.saved, a.problems = failed, "", nil
-	if c != nil {
-		a.cap, a.saved, a.savedAt = c, audio.Starting, time.Now()
-	}
 }
 
 // noteCapture writes the audio of a recording just started in its
@@ -125,11 +90,7 @@ func (s *Server) noteCapture(rec *session.Recorder, cfg audio.Config, c *audio.C
 		for _, p := range problems {
 			s.log.Warn("audio device", "problem", p)
 		}
-		s.mu.Lock()
-		if s.audio.cap == c {
-			s.audio.problems = problems
-		}
-		s.mu.Unlock()
+		s.audio.setProblems(c, problems)
 	}()
 }
 
@@ -138,13 +99,10 @@ func (s *Server) listDevices(ctx context.Context, probe bool) []audio.Device {
 		s.audio.probeMu.Lock()
 		defer s.audio.probeMu.Unlock()
 	}
-	s.mu.Lock()
-	list := s.audio.devices
-	busy := s.act.inputTested() || s.audio.cap != nil && s.audio.cap.Status().State != audio.Failed || running(s.cue.mon)
-	s.mu.Unlock()
-	if list != nil {
+	if list := s.audio.devices; list != nil {
 		return list(ctx)
 	}
+	busy := s.act.inputTested() || s.audio.holdsCard() || running(s.cue.monitor())
 	devs := audio.ListDevices(ctx)
 	if probe && !busy {
 		probeCards(ctx, devs)
@@ -162,9 +120,7 @@ var audioStartWait = 3 * time.Second
 // waitAudioStart waits until the audio of the recording runs or has
 // failed (at most audioStartWait) and writes its state in meta.json.
 func (s *Server) waitAudioStart() {
-	s.mu.Lock()
-	rec, c := s.rec, s.audio.cap
-	s.mu.Unlock()
+	rec, c := s.audio.current()
 	if rec == nil || c == nil {
 		return
 	}
@@ -183,18 +139,16 @@ func (s *Server) waitAudioStart() {
 // timed from its start as always. Audio already recorded is never
 // replaced: then a new recording is the way to record more.
 func (s *Server) restartAudio(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	rec, old, st := s.rec, s.audio.cap, s.audioStatusLocked()
-	enabled, testing := s.audio.cfg.Enabled, s.act.inputTested()
-	s.mu.Unlock()
+	rec, old := s.audio.current()
+	st := s.audio.status()
 	switch {
 	case rec == nil:
 		httpError(w, http.StatusConflict, errors.New("not recording"))
 		return
-	case testing:
+	case s.act.inputTested():
 		httpError(w, http.StatusConflict, errors.New("the input is being tested"))
 		return
-	case !enabled:
+	case !s.audio.config().Enabled:
 		httpError(w, http.StatusBadRequest, errors.New("audio tracks are off: turn them on first"))
 		return
 	case st != nil && st.State != audio.Failed && st.State != audio.Stopped:
@@ -214,15 +168,11 @@ func (s *Server) restartAudio(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audio.probeMu.Lock()
 	defer s.audio.probeMu.Unlock()
-	s.mu.Lock()
-	if s.rec != rec || s.audio.cap != old || s.audio.restarting {
-		s.mu.Unlock()
+	if !s.audio.beginRestart(rec, old) {
 		answer() // stopped or restarted meanwhile: say how it is
 		return
 	}
-	s.audio.cap, s.audio.restarting = nil, true
-	cfg, mirror, source := s.audio.cfg.Normalized(), s.mirror, s.audio.source
-	s.mu.Unlock()
+	cfg := s.audio.config()
 	if st != nil {
 		for _, t := range st.Tracks { // headers without samples
 			if t.File != "" {
@@ -231,18 +181,11 @@ func (s *Server) restartAudio(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.log.Info("audio restarted", "session", rec.Dir())
-	c, failed := s.startCapture(cfg, rec, mirror, source)
-	s.mu.Lock()
-	s.audio.restarting = false
-	current := s.rec == rec
-	if current {
-		s.useCaptureLocked(c, failed)
-	}
-	s.mu.Unlock()
-	if !current && c != nil { // stopped meanwhile
-		c.Stop()
-	} else if current {
+	c, failed := s.startCapture(cfg, rec, s.mirrorNow())
+	if s.audio.endRestart(rec, c, failed) {
 		s.noteCapture(rec, cfg, c, failed)
+	} else if c != nil { // stopped meanwhile
+		c.Stop()
 	}
 	answer()
 }
@@ -250,19 +193,7 @@ func (s *Server) restartAudio(w http.ResponseWriter, r *http.Request) {
 // tickAudio keeps the session's meta.json up to date with the capture:
 // when its state changes, and every 30 seconds.
 func (s *Server) tickAudio(rec *session.Recorder) {
-	s.mu.Lock()
-	c := s.audio.cap
-	if c == nil || s.rec != rec {
-		s.mu.Unlock()
-		return
-	}
-	st := c.Status()
-	due := st.State != s.audio.saved || time.Since(s.audio.savedAt) > 30*time.Second
-	if due {
-		s.audio.saved, s.audio.savedAt = st.State, time.Now()
-	}
-	s.mu.Unlock()
-	if due {
+	if st := s.audio.toSave(rec); st != nil {
 		rec.SetAudio(&st.Info)
 	}
 }
@@ -273,11 +204,11 @@ func (s *Server) tickAudio(rec *session.Recorder) {
 // card (audioState.ending). It returns the end of the recording before it,
 // to wait for, nil if none; done is closed once this one is finished.
 func (s *Server) detachLocked() (rec *session.Recorder, c *audio.Capture, prev, done chan struct{}) {
-	rec, c, prev = s.rec, s.audio.cap, s.audio.ending
-	s.rec, s.audio.cap = nil, nil
-	s.stopUSBBackupLocked()
 	done = make(chan struct{})
-	s.audio.ending = done
+	rec = s.rec
+	s.rec = nil
+	c, prev = s.audio.detach(done)
+	s.stopUSBBackupLocked()
 	s.act.recordingStopped(filepath.Base(rec.Dir()))
 	return rec, c, prev, done
 }
@@ -303,10 +234,7 @@ func (s *Server) endRecording(rec *session.Recorder, c *audio.Capture) (*audio.S
 		if oerr != nil {
 			s.log.Error("session exports", "err", oerr)
 		}
-		s.mu.Lock()
-		compress := s.audio.cfg.Compress
-		s.mu.Unlock()
-		if compress { // once the recording is over (compressBusy waits for it)
+		if s.audio.config().Compress { // once the recording is over (compressBusy waits for it)
 			s.CompressSession(filepath.Base(rec.Dir()))
 		}
 	}
@@ -331,11 +259,7 @@ func (s *Server) endRecordingLocked() {
 		if err != nil {
 			s.log.Error("recording", "err", err)
 		}
-		if last != nil {
-			s.mu.Lock()
-			s.audio.last = last
-			s.mu.Unlock()
-		}
+		s.audio.setLast(last)
 		close(done) // the card is free: the monitor may take it back
 		s.publishRecord()
 		s.resumeMonitor()
@@ -347,9 +271,7 @@ func (s *Server) endRecordingLocked() {
 func (s *Server) waitAudioFree() error {
 	deadline := time.Now().Add(audioFreeWait)
 	for {
-		s.mu.Lock()
-		ending := s.audio.ending
-		s.mu.Unlock()
+		ending := s.audio.lastEnding()
 		if ending != nil && doneOpen(ending) {
 			select {
 			case <-ending:
@@ -369,19 +291,6 @@ func (s *Server) waitAudioFree() error {
 
 // audioFreeWait is how long a recording or a test waits for the card.
 var audioFreeWait = 5 * time.Second
-
-// audioStatusLocked is the status of the capture running, or of the last
-// one; nil without audio.
-func (s *Server) audioStatusLocked() *audio.Status {
-	if s.audio.cap != nil {
-		st := s.audio.cap.Status()
-		if len(s.audio.problems) > 0 {
-			st.Warnings = append(slices.Clone(s.audio.problems), st.Warnings...)
-		}
-		return &st
-	}
-	return s.audio.last
-}
 
 // publicAudio is the capture summary of the record status, which viewers
 // see too: without the device and the command line.
@@ -423,11 +332,11 @@ type audioView struct {
 
 func (s *Server) audioView() audioView {
 	s.mu.Lock()
-	cfg, dir, st, testing := s.audio.cfg.Normalized(), s.sessionsDir, s.audioStatusLocked(), s.act.inputTested()
-	mirror := s.mirror
+	dir, mirror := s.sessionsDir, s.mirror
 	s.mu.Unlock()
+	cfg := s.audio.config()
 	v := audioView{Config: cfg, Templates: map[string]string{}, ByteRate: cfg.ByteRate(), Free: -1, Remaining: -1,
-		Status: st, Testing: testing}
+		Status: s.audio.status(), Testing: s.act.inputTested()}
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
 	}
@@ -496,9 +405,7 @@ func (s *Server) checkCustom(r *http.Request, cfg audio.Config) error {
 	if c := callerFrom(r); c.Local && c.Role == RoleEngineer {
 		return nil
 	}
-	s.mu.Lock()
-	cur := s.audio.cfg
-	s.mu.Unlock()
+	cur := s.audio.config()
 	same := func(a, b string) bool { return strings.TrimSpace(a) == strings.TrimSpace(b) }
 	if cfg.Recorder == "custom" && !(cur.Recorder == "custom" && same(cur.Command, cfg.Command)) {
 		return errors.New("a custom recorder command can only be chosen on the machine running tabula")
@@ -549,11 +456,10 @@ func (s *Server) setAudioConfig(w http.ResponseWriter, r *http.Request) {
 		httpError(w, http.StatusBadRequest, errors.New(msg))
 		return
 	}
-	s.mu.Lock()
-	cfg.USBBackup = s.audio.cfg.USBBackup // set with POST /api/record/usb
-	s.audio.cfg = cfg
-	file := s.audio.file
-	s.mu.Unlock()
+	cfg, file := s.audio.setConfig(func(cur *audio.Config) {
+		cfg.USBBackup = cur.USBBackup // set with POST /api/record/usb
+		*cur = cfg
+	})
 	if file != "" {
 		if err := audio.SaveConfig(file, cfg); err != nil {
 			httpError(w, http.StatusInternalServerError, err)
@@ -575,32 +481,23 @@ func (s *Server) audioDevices(w http.ResponseWriter, r *http.Request) {
 // format, the levels of the tracks, or why it does not work. The body may
 // carry a configuration to try (default: the current one).
 func (s *Server) audioTest(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	ending := s.audio.ending
-	s.mu.Unlock()
-	if ending != nil {
+	if ending := s.audio.lastEnding(); ending != nil {
 		select { // the last recording may still hold the card
 		case <-ending:
 		case <-time.After(audioFreeWait):
 		}
 	}
 	s.audio.probeMu.Lock()
-	s.mu.Lock()
-	cfg := s.audio.cfg
-	// a capture that failed holds no device: test the fix before restarting it
-	busy := s.audio.cap != nil && s.audio.cap.Status().State != audio.Failed
-	listened := running(s.cue.mon)
-	source, mirror := s.audio.source, s.mirror
+	cfg := s.audio.config()
 	var err error
 	switch {
-	case busy:
+	case s.audio.holdsCard(): // one that failed does not: test the fix before restarting it
 		err = errInputInUse
-	case listened:
+	case running(s.cue.monitor()):
 		err = errors.New("the card is listened to without recording (CUE): stop it to test the input")
 	default:
 		err = s.act.startTest()
 	}
-	s.mu.Unlock()
 	s.audio.probeMu.Unlock()
 	if err != nil {
 		httpError(w, http.StatusConflict, err)
@@ -617,8 +514,8 @@ func (s *Server) audioTest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	opt := audio.Options{Log: s.log, Source: source}
-	if mirror != nil {
+	opt := audio.Options{Log: s.log, Source: s.audio.source}
+	if mirror := s.mirrorNow(); mirror != nil {
 		opt.Names = audio.TrackNames(mirror)
 	}
 	c, err := audio.Start(cfg, "", opt)
